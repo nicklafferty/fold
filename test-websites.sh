@@ -2,6 +2,7 @@
 set -eu
 cd "$(dirname "$0")"
 temp=$(mktemp -d)
+cp Resources/marked.min.js "$temp/"
 sed '/^@main/,$d' Sources/App.swift > "$temp/Desk.swift"
 sources=()
 for file in Sources/*.swift; do

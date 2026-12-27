@@ -12,7 +12,7 @@ A focused writing surface with repository navigation and optional sentence feedb
 ## Operating Context
 Local first. Existing Git checkouts can contain unrelated work.
 ## Capabilities and Constraints
-Preserve front matter, keep private revision examples, push only the selected post to a review branch, then open GitHub's PR form.
+Preserve front matter, keep private revision examples, push the selected post and its approved artwork to a review branch, then open GitHub's PR form.
 ## Brand Commitments
 Use the supplied Profound design system.
 ## Evidence on Hand

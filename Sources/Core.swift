@@ -97,7 +97,7 @@ struct Git {
       destination ?? (site.ssh == true ? "git@github.com:" + site.slug : site.remote) + ".git"
   }
   @discardableResult
-  func run(_ args: [String], input: String? = nil, index: String? = nil) throws -> String {
+  func run(_ args: [String], input: String? = nil, index: String? = nil, binary: Data? = nil) throws -> String {
     let p = Process()
     let pipe = Pipe()
     p.executableURL = URL(fileURLWithPath: "/usr/bin/git")
@@ -120,12 +120,12 @@ struct Git {
     let err = tmp.appendingPathComponent("err")
     try Data().write(to: err)
     p.standardError = try FileHandle(forWritingTo: err)
-    if let input {
+    if let bytes = binary ?? input.map({ Data($0.utf8) }) {
       let file = tmp.appendingPathComponent("in")
-      try Data(input.utf8).write(to: file)
+      try bytes.write(to: file)
       p.standardInput = try FileHandle(forReadingFrom: file)
     }
-    if input == nil { p.standardInput = FileHandle.nullDevice }
+    if input == nil && binary == nil { p.standardInput = FileHandle.nullDevice }
     p.standardOutput = pipe
     try p.run()
     let data = pipe.fileHandleForReading.readDataToEndOfFile()
@@ -200,7 +200,7 @@ struct Git {
     }
     return result.sorted { $0.date == $1.date ? $0.title < $1.title : $0.date > $1.date }
   }
-  func push(_ post: Post, base: String, creating: Bool = false) throws -> URL {
+  func push(_ post: Post, base: String, creating: Bool = false, images: [String: Data] = [:]) throws -> URL {
     try fetch()
     let parent = try run(["rev-parse", ref]).trimmingCharacters(in: .newlines)
     if creating {
@@ -218,6 +218,19 @@ struct Git {
     let blob = try run(["hash-object", "-w", "--stdin"], input: post.text).trimmingCharacters(
       in: .newlines)
     try run(["update-index", "--add", "--cacheinfo", "100644", blob, post.path], index: idx.path)
+    for (path, bytes) in images {
+      let prefix = site.slug == Site.all[0].slug ? "static" : "public"
+      guard path.hasPrefix(prefix + "/"), post.meta.contains(String(path.dropFirst(prefix.count))),
+        path.range(of: #"^(static/uploads|public/blog/[a-zA-Z0-9_-]+/img)/fold-[a-f0-9-]{36}\.jpg$"#, options: .regularExpression) != nil,
+        bytes.starts(with: [0xff, 0xd8]), bytes.count < 12_000_000
+      else { throw Failure("Invalid image for this draft.") }
+      let hash = try run(["hash-object", "-w", "--stdin"], binary: bytes).trimmingCharacters(in: .newlines)
+      let existing = try run(["ls-tree", parent, "--", ":(literal)" + path])
+      guard existing.isEmpty || existing.hasPrefix("100644 blob " + hash + "\t") else {
+        throw Failure("Image already exists on GitHub. Choose a new image.")
+      }
+      try run(["update-index", "--add", "--cacheinfo", "100644", hash, path], index: idx.path)
+    }
     let tree = try run(["write-tree"], index: idx.path).trimmingCharacters(in: .newlines)
     let commit = try run([
       "commit-tree", tree, "-p", parent, "-m", (creating ? "Create " : "Edit ") + post.title,
@@ -238,6 +251,7 @@ struct Draft: Codable {
   var isNew: Bool?
   var review: String?
   var sent: String?
+  var artwork: [String: UUID]?
 }
 struct Revision: Codable {
   let time: Date

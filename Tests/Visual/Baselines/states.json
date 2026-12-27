@@ -180,6 +180,16 @@
     "title" : "Identify the active view"
   },
   {
+    "flow" : "Post images",
+    "id" : "art-hero",
+    "title" : "Choose hero art direction"
+  },
+  {
+    "flow" : "Post images",
+    "id" : "art-social",
+    "title" : "Review the social crop"
+  },
+  {
     "flow" : "Preview the website",
     "id" : "preview-markdown",
     "title" : "Read the lightweight Markdown preview"

@@ -50,6 +50,16 @@ import Foundation
       _ = try git.push(Post(path, new), base: "", creating: true)
       fatalError("Overwrote a file")
     } catch { precondition(error.localizedDescription.contains("already exists")) }
+    let imagePath = "public/blog/sample/img/fold-" + UUID().uuidString.lowercased() + ".jpg"
+    let image = Data([0xff, 0xd8, 0x00, 0x80, 0xff, 0xd9])
+    let withImage = Post(path, "---\nheroImage: " + imagePath.dropFirst(6) + "\n---\nImage test")
+    let review = try git.push(withImage, base: old, images: [imagePath: image])
+    let files = try git.run(["--git-dir=" + git.destination, "diff", "--name-only", "main",
+      "folio/" + review.lastPathComponent])
+    precondition(Set(files.split(separator: "\n").map(String.init)) == [path, imagePath])
+    let current = try git.run(["diff", "--cached", "--name-only"])
+    precondition(current == staged)
+    print("Artwork committed with its post in an isolated review branch")
     let store = Store(root: tmp)
     for _ in 0..<2 {
       try store.record(Revision(time: Date(), site: "a", path: path, before: old, after: new))

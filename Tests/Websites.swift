@@ -22,7 +22,7 @@ import WebKit
       let path = site.personal ? "/ads/monday_300_a.png" : "/apple-touch-icon.png"
       let article = Post(
         base.path,
-        base.text + "\n![Test image](\(path))\n\n"
+        base.text + "\nA **bold** example\n\nQuick test sentence\n\n![Test image](\(path))\n\n"
           + String(repeating: "Some text for scrolling.\n\n", count: 55))
       model.warmEnabled = true
       model.open(article)
@@ -49,6 +49,8 @@ import WebKit
           }
           try await Task.sleep(for: .milliseconds(100))
         }
+        let shown = try? await model.previewWeb?.evaluateJavaScript("document.body.innerText.slice(0,100)")
+        print("Preview diagnostic", model.mode, model.post.path, model.previewWeb?.bounds.width ?? -1, shown ?? "nil")
         throw Failure("Missing preview of " + phrase + " on " + site.name)
       }
       let web = try await waitFor("What I tested")
@@ -63,6 +65,38 @@ import WebKit
       let right = web.convert(web.bounds, to: nil)
       print("Pane widths", left.width, right.width)
       precondition(left.midX < right.midX && min(left.width, right.width) > 280)
+      let phrase = "What I tested"
+      let range = (editor.string as NSString).range(of: phrase)
+      window.makeFirstResponder(editor)
+      editor.setSelectedRange(range)
+      try await Task.sleep(for: .milliseconds(120))
+      func mirrored() async throws -> String {
+        try await withCheckedThrowingContinuation { continuation in
+          web.callAsyncJavaScript(
+          "return [...(CSS.highlights.get('fold-selection') || [])].map(r=>r.toString()).join('')",
+            arguments: [:], in: nil, in: .defaultClient) { result in
+              continuation.resume(with: result.map { $0 as? String ?? "" })
+            }
+        }
+      }
+      let selected = try await mirrored()
+      guard selected == phrase else { throw Failure("Selection mismatch: " + selected) }
+      editor.setSelectedRange(NSRange(location: range.location, length: 0))
+      try await Task.sleep(for: .milliseconds(100))
+      let cleared = try await mirrored()
+      precondition(cleared.isEmpty)
+      let prose = (editor.string as NSString).range(of: "A **bold** example")
+      editor.setSelectedRange(prose)
+      try await Task.sleep(for: .milliseconds(100))
+      let rich = try await mirrored()
+      precondition(rich == "A bold example")
+      let replace = (editor.string as NSString).range(of: "Quick test sentence")
+      editor.insertText("Live preview sentence", replacementRange: replace)
+      try await Task.sleep(for: .milliseconds(160))
+      let live = try await web.evaluateJavaScript("document.body.innerText.includes('Live preview sentence')") as? Bool
+      guard live == true else { throw Failure("No immediate edit in preview") }
+      editor.insertText("Quick test sentence", replacementRange: (editor.string as NSString).range(of: "Live preview sentence"))
+      print("Mirrored selection, Markdown, clearing and live edits passed")
       let css = try await web.evaluateJavaScript("document.styleSheets.length") as! Int
       precondition(css > 0)
       _ = try await web.evaluateJavaScript(
@@ -113,15 +147,31 @@ import WebKit
       try NSBitmapImageRep(data: image.tiffRepresentation!)!.representation(
         using: .png, properties: [:])!.write(
           to: URL(fileURLWithPath: "/private/tmp/folio-live-" + site.folder + ".png"))
+      let asset = try ArtKind.hero.crop(Data(contentsOf: URL(fileURLWithPath: "Resources/FolioMark.png")))
+      try model.applyArtwork(asset, kind: .hero, alt: "Fold test image")
+      await model.prepared.queue.settle()
+      if !model.prepared.queue.issue.isEmpty { throw Failure(model.prepared.queue.issue) }
+      guard let link = PostArt.path(model.post, .hero), let page = model.prepared.queue.value else {
+        throw Failure("Missing hero metadata")
+      }
+      let previewBytes = try Data(contentsOf: page.assets.appendingPathComponent(link))
+      precondition(previewBytes == asset)
+      print("Approved hero loaded in the isolated site preview")
       model.perform(.write)
       try await Task.sleep(for: .milliseconds(250))
       model.open(Post("content/blog/switch-post.md", article.text))
       let obsolete = model.prepared
       model.edit(article.text + "\nchanged")
-      model.open(Post("README.md", "No website"))
+      model.open(Post("README.md", "# Notes\n\nFirst version"))
       precondition(
         obsolete !== model.prepared && obsolete.queue.value == nil && !obsolete.queue.building
           && !model.prepared.queue.building)
+      model.perform(.split)
+      let fallback = try await waitFor("First version")
+      model.edit("# Notes\n\nSecond version")
+      let refreshed = try await waitFor("Second version")
+      precondition(fallback === refreshed)
+      print("Markdown fallback updated in place")
       window.orderOut(nil)
       window.contentView = nil
     }

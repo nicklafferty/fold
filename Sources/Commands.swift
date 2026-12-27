@@ -14,6 +14,8 @@ enum DeskAction: String, CaseIterable {
   case topics = "Explore topic map"
   case library = "Toggle sidebar"
   case voice = "Voice studio"
+  case hero = "Generate hero image"
+  case social = "Generate social image"
   case settings = "Writing settings"
   var symbol: String {
     switch self {
@@ -29,11 +31,15 @@ enum DeskAction: String, CaseIterable {
     case .topics: return "point.3.connected.trianglepath.dotted"
     case .library: return "sidebar.left"
     case .voice: return "waveform"
+    case .hero: return "photo"
+    case .social: return "rectangle.on.rectangle"
     case .settings: return "gearshape"
     }
   }
   var hint: String {
     switch self {
+    case .hero: return "cover artwork picture"
+    case .social: return "og og:image open graph share card artwork"
     case .chat: return "chat assistant question"
     case .split: return "split website side by side"
     case .write: return "editor focus close split"
@@ -121,6 +127,8 @@ extension Model {
       } else {
         sidebar.toggle()
       }
+    case .hero, .social:
+      if selected != nil && !busy && save(true) { artworkPanel = action == .hero ? .hero : .social }
     case .voice: openStudio()
     case .settings:
       settingsTab = .prompt

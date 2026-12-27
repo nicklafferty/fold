@@ -52,4 +52,13 @@ To test packaging locally without publishing, use `VERSION=0.1.0 SIGN_IDENTITY="
 
 ## Website
 
-Run `cd website && wrangler deploy` with the authenticated Cloudflare account to update the static site. Only public/ is uploaded. The site checks GitHub for the latest stable Fold.zip on load. If no release is available or GitHub cannot respond, visitors see source instructions. No website deploy is required for a release.
+Run `cd website && wrangler deploy` with the authenticated Cloudflare account to update the static site. Only public/ is uploaded. The site checks GitHub for the latest stable Fold.zip on load. If the API cannot respond, the button uses the latest stable download URL. No website deploy is required for a release.
+
+To refresh the product tour, use the published Growth Circuit Markdown and the existing local Astro setup. Review all five images in .build/tour before copying them to website/public. The sample revision and voice scores use temporary data.
+
+```sh
+mkdir -p .build
+git -C ../growth-circuit show HEAD:src/content/blog/how-ai-pilled-marketers-use-ai.md > .build/article.md
+Tests/Visual/compile.sh
+SWIFT_DETERMINISTIC_HASHING=1 TZ=UTC .build/visual/capture --tour
+```

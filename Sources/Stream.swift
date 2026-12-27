@@ -17,11 +17,23 @@ final class StreamJob: @unchecked Sendable {
     stopped = true
     if process.isRunning { process.terminate() }
   }
+  private(set) var artwork: Data?
+  static func imageData(_ item: Object) -> Data? {
+    guard item["type"] as? String == "imageGeneration" else { return nil }
+    if let raw = item["result"] as? String, !raw.isEmpty,
+      let bytes = Data(base64Encoded: raw) { return bytes }
+    if let path = item["savedPath"] as? String {
+      let url = URL(fileURLWithPath: path).resolvingSymlinksInPath()
+      let folder = home.appendingPathComponent(".codex/generated_images").resolvingSymlinksInPath()
+      if url.path.hasPrefix(folder.path + "/") { return try? Data(contentsOf: url) }
+    }
+    return nil
+  }
   func run(
     _ engine: Provider, _ prompt: String,
     system: String = "You are a writing editor. Respond with text only.",
     choice: EngineChoice = EngineChoice(),
-    catalog: Bool = false, receive: (String) -> Void
+    catalog: Bool = false, imageReferences: [URL]? = nil, receive: (String) -> Void
   ) throws {
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     try FileManager.default.createDirectory(
@@ -151,6 +163,11 @@ final class StreamJob: @unchecked Sendable {
               try send(["id": id, "error": ["code": -32601, "message": "No tools available"]])
               continue
             }
+            if imageReferences != nil, method == "item/completed", let item = params["item"] as? Object,
+              let bytes = Self.imageData(item) {
+              artwork = bytes
+              emitted = true
+            }
             if method == "item/agentMessage/delta" { delta = params["delta"] as? String }
             if method == "turn/completed", let turn = params["turn"] as? Object {
               guard turn["status"] as? String == "completed", emitted else {
@@ -182,7 +199,9 @@ final class StreamJob: @unchecked Sendable {
           } else if obj["id"] as? Int == 2, let result = obj["result"] as? Object,
             let thread = result["thread"] as? Object, let id = thread["id"] as? String
           {
-            var turn: Object = ["threadId": id, "input": [["type": "text", "text": prompt]]]
+            var inputs: [Object] = [["type": "text", "text": prompt]]
+            for ref in imageReferences ?? [] { inputs.append(["type": "localImage", "path": ref.path]) }
+            var turn: Object = ["threadId": id, "input": inputs]
             if !choice.effort.isEmpty { turn["effort"] = choice.effort }
             try send(["id": 3, "method": "turn/start", "params": turn])
           }

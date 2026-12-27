@@ -31,6 +31,10 @@ import Foundation
     try check("Down • wrap to AI chat", search.current == .chat)
     search.query = "sPLit"
     try check("Filter by alias • reset cursor", search.current == .split && search.index == 0)
+    search.query = "og:image"
+    try check("OG image command", search.current == .social)
+    search.query = "cover"
+    try check("Hero image command", search.current == .hero)
     search.query = "absent command"
     search.step(1)
     try check("No result • no default action", search.current == nil)

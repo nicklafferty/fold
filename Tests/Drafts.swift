@@ -3,6 +3,7 @@ import Foundation
 
 @main struct Drafts {
   @MainActor static func main() async throws {
+    try checkArtwork()
     try checkNewPosts()
     try await Flows.run()
     try checkLinks()
@@ -178,6 +179,36 @@ import Foundation
 }
 
 extension Drafts {
+  @MainActor static func checkArtwork() throws {
+    let model = Model()
+    model.store = Store(root: PreviewWorkspace.temporary())
+    defer { try? FileManager.default.removeItem(at: model.store.root) }
+    let original = try Data(contentsOf: URL(fileURLWithPath: "Resources/FolioMark.png"))
+    let event: Object = ["type": "imageGeneration", "result": original.base64EncodedString()]
+    precondition(StreamJob.imageData(event) == original)
+    let jpeg = try ArtKind.social.crop(original)
+    let bitmap = NSBitmapImageRep(data: jpeg)!
+    precondition(bitmap.pixelsWide == 1200 && bitmap.pixelsHigh == 630)
+    model.site = Site.all[1]
+    let post = Post("src/content/blog/example.md", "---\ntitle: Example\nheroImage: /old.jpg\nheroImageAlt: Old\n---\nBody")
+    model.open(post)
+    model.perform(.social)
+    precondition(model.artworkPanel == .social)
+    try model.applyArtwork(jpeg, kind: .social, alt: "Article card")
+    try model.applyArtwork(ArtKind.hero.crop(original), kind: .hero, alt: "A \"hero\"")
+    precondition(model.post.body == "Body" && model.pendingArtwork.count == 2)
+    precondition(!model.post.meta.contains("/old.jpg") && model.post.meta.contains("socialImageAlt: \"Article card\""))
+    let saved = try model.store.draft(model.site, post.path)
+    precondition(saved?.artwork?.count == 2)
+    let personal = Post("content/blog/example.md", "+++\ntitle = \"One\"\n[[faqs]]\nanswer = \"Yes\"\n+++\nBody")
+    let (first, _) = try PostArt.update(personal, site: Site.all[0], kind: .social, id: UUID(), alt: "Card")
+    precondition(first.contains("images = [") && first.contains("]"+String("\n[[faqs]]")))
+    let (cover, _) = try PostArt.update(personal, site: Site.all[0], kind: .hero, id: UUID(), alt: "Example")
+    let hero = Post(personal.path, cover)
+    precondition(cover.contains("[cover]\nimage = ") && hero.body == "Body")
+    precondition((try? PostArt.update(hero, site: Site.all[0], kind: .social, id: UUID(), alt: "Card")) == nil)
+    print("Image event, crop, metadata, draft persistence and cover protection passed")
+  }
   @MainActor static func checkNewPosts() throws {
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: dir) }

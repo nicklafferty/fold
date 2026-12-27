@@ -4,7 +4,8 @@ import WebKit
 
 @main @MainActor struct Capture {
   static let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-  static let output = root.appendingPathComponent(".build/visual/actual")
+  static let tour = CommandLine.arguments.contains("--tour")
+  static let output = root.appendingPathComponent(tour ? ".build/tour" : ".build/visual/actual")
   static var entries = [[String: String]]()
   static let date = Date(timeIntervalSince1970: 1_781_956_800)
   static let profile =
@@ -83,7 +84,24 @@ import WebKit
       window.orderOut(nil)
       window.contentView = nil
     }
-    try await Task.sleep(for: .milliseconds(key.hasPrefix("chat-") ? 410 : 170))
+    // Allow native focus and text field layout to settle before sampling the sheet.
+    let focusSheet = ["chat-", "commands-", "new-", "art-"].contains { key.hasPrefix($0) }
+    try await Task.sleep(for: .milliseconds(focusSheet ? 450 : 170))
+    if tour, key == "write-highlights" {
+      func editor(_ view: NSView) -> NSTextView? {
+        if let text = view as? WritingView { return text }
+        for child in view.subviews { if let text = editor(child) { return text } }
+        return nil
+      }
+      if let text = editor(host), let layout = text.layoutManager {
+        let start = (text.string as NSString).range(of: "Taste and judgement").location
+        guard start != NSNotFound else { throw Failure("Missing writing sample") }
+        let glyph = layout.glyphIndexForCharacter(at: start)
+        let y = layout.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil).minY
+        text.scroll(NSPoint(x: 0, y: y))
+        try await Task.sleep(for: .milliseconds(160))
+      }
+    }
     if let alert {
       alert()
       try await Task.sleep(for: .milliseconds(420))
@@ -100,7 +118,7 @@ import WebKit
       for _ in 0..<300 {
         if let page = web.previewWeb, !page.isLoading, page.bounds.width > 100,
           let text = try? await page.evaluateJavaScript("document.body.innerText") as? String,
-          text.contains("Friday")
+          text.contains(tour ? "80% use AI" : "Friday")
         {
           break
         }
@@ -153,6 +171,7 @@ import WebKit
     m.settings = PromptSettings()
     m.settings.enabled = []
     m.settings.voice = false
+    if tour { m.site = Site.all[1] }
     let site = m.site
     let list = posts(site)
     let p = list[0]
@@ -178,6 +197,50 @@ import WebKit
       _ height: Int = 790, _ web: Bool = false
     ) async throws {
       try await render(id, title, Desk(m: m), width, height, look: look, web: web ? m : nil)
+    }
+    func sampleTrials() throws -> [VoiceTrial] {
+      var trials = [VoiceTrial]()
+      for n in 1...3 {
+        let rounds = progress.passages.prefix(3).enumerated().map { i, passage in
+          TrialRound(
+            original: passage, brief: "Keep the evidence.", baseline: "I reviewed my site.",
+            current: "I checked 48 posts.",
+            votes: i < n ? ["Current", "Current"] : ["Baseline", "Current"])
+        }
+        let version = VoiceVersion(text: "Version \(n). " + profile, sources: samples)
+        trials.insert(
+          VoiceTrial(
+            date: date.addingTimeInterval(Double(n) * 86400), current: version,
+            baseline: trials.first?.current ?? .plain, engine: "Sample model", rounds: rounds), at: 0)
+      }
+      try m.store.save(trials, VoiceTrial.file(site))
+      return trials
+    }
+    if tour {
+      let path = site.root + "blog/how-ai-pilled-marketers-use-ai.md"
+      let article = Post(path, try String(contentsOf: root.appendingPathComponent(".build/article.md"), encoding: .utf8))
+      m.posts = [article] + list
+      m.open(article)
+      m.highlights = true
+      m.sidebar = false
+      m.mode = .split
+      try await desk("live-astro", "Growth Circuit", .midnight, 1260, 790, true)
+      m.mode = .write
+      try await desk("write-highlights", "Readability")
+      m.assistant = true
+      let text = "They run agents in the background while they do something else."
+      let range = (article.body as NSString).range(of: text)
+      guard range.location != NSNotFound else { throw Failure("Missing quote") }
+      m.chat.add(Quote(text: text, range: range))
+      m.chat.request = "Make this more specific using the survey results."
+      try await desk("chat-quote", "Ask about the survey")
+      m.assistant = false
+      m.mode = .changes
+      m.draft.text = article.text.replacingOccurrences(of: text, with: "60% of the marketers I surveyed run agents on a schedule.")
+      try await desk("git-diff", "Review a sample revision")
+      _ = try sampleTrials()
+      try await render("voice-results", "Sample scores", VoiceStudio(m: m, page: 2), 850, 606)
+      return
     }
     flow = "Connect a repository"
     let options = FolderOption.detect(
@@ -267,10 +330,14 @@ import WebKit
     }
     try await render(
       "more-open", "Find secondary views",
-      MoreViews(current: .write, look: .midnight, choose: { _ in }), 184, 152)
+      MoreViews(current: .write, look: .midnight, choose: { _ in }, artwork: {}), 184, 188)
     try await render(
       "more-selected", "Identify the active view",
-      MoreViews(current: .source, look: .midnight, choose: { _ in }), 184, 152)
+      MoreViews(current: .source, look: .midnight, choose: { _ in }, artwork: {}), 184, 188)
+    flow = "Post images"
+    try await render("art-hero", "Choose hero art direction", ArtworkPanel(m: m, initial: .hero), 560, 680)
+    let sample = try Data(contentsOf: output.appendingPathComponent("write-highlights.png"))
+    try await render("art-social", "Review the social crop", ArtworkPanel.review(m, image: try ArtKind.social.crop(sample)), 560, 460)
     flow = "Preview the website"
     m.mode = .preview
     try await desk(
@@ -424,21 +491,7 @@ import WebKit
       VoiceStudio(
         m: m, page: 1, running: true, status: "Comparing passages in reverse order", completed: 9),
       850, 606)
-    var trials = [VoiceTrial]()
-    for n in 1...3 {
-      let rounds = progress.passages.prefix(3).enumerated().map { i, passage in
-        TrialRound(
-          original: passage, brief: "Keep the evidence.", baseline: "I reviewed my site.",
-          current: "I checked 48 posts.",
-          votes: i < n ? ["Current", "Current"] : ["Baseline", "Current"])
-      }
-      let version = VoiceVersion(text: "Version \(n). " + profile, sources: samples)
-      trials.insert(
-        VoiceTrial(
-          date: date.addingTimeInterval(Double(n) * 86400), current: version,
-          baseline: trials.first?.current ?? .plain, engine: "Sample model", rounds: rounds), at: 0)
-    }
-    try m.store.save(trials, VoiceTrial.file(site))
+    let trials = try sampleTrials()
     try await render(
       "voice-previous", "Compare against the last tested profile", VoiceStudio(m: m, page: 1), 850,
       606)

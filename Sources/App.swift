@@ -30,6 +30,7 @@ struct MoreViews: View {
   let current: Mode
   let look: Look
   let choose: (Mode) -> Void
+  var artwork: (() -> Void)? = nil
   @State private var hovered: Mode?
   var body: some View {
     VStack(spacing: 2) {
@@ -47,6 +48,13 @@ struct MoreViews: View {
               hovered == mode || current == mode ? look.selection : .clear,
               in: RoundedRectangle(cornerRadius: 6))
         }.buttonStyle(.plain).onHover { hovered = $0 ? mode : nil }
+      }
+      if let artwork {
+        Divider()
+        Button(action: artwork) {
+          Label("Post images", systemImage: "photo").frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 10).frame(height: 33).contentShape(Rectangle())
+        }.buttonStyle(.plain)
       }
     }.padding(7).frame(width: 184).background(look.rail).foregroundStyle(look.text)
   }
@@ -230,10 +238,13 @@ struct Desk: View {
       }.buttonStyle(.plain).accessibilityLabel("More views").help("More views").popover(
         isPresented: $more, arrowEdge: .bottom
       ) {
-        MoreViews(current: m.mode, look: look) { next in
+        MoreViews(current: m.mode, look: look, choose: { next in
           more = false
           m.navigate(next)
-        }
+        }, artwork: {
+          more = false
+          m.perform(.hero)
+        })
       }
       Spacer()
       Button {
@@ -459,13 +470,14 @@ struct Desk: View {
       .sheet(isPresented: $m.studio) { VoiceStudio(m: m) }
       .sheet(isPresented: $m.onboarding) { Onboarding(m: m) }
       .sheet(isPresented: $m.showSettings) { WritingSettings(m: m, tab: m.settingsTab) }
+      .sheet(item: $m.artworkPanel) { kind in ArtworkPanel(m: m, initial: kind) }
       .sheet(isPresented: $m.showingHistory) { History(m: m) }
-      .alert("Push this file to a new branch?", isPresented: $m.confirm) {
+      .alert(m.pendingArtwork.isEmpty ? "Push this file to a new branch?" : "Push this post and its images?", isPresented: $m.confirm) {
         Button("Push and open PR form") { m.push() }
         Button("Cancel", role: .cancel) {}
       } message: {
         Text(
-          m.site.slug + "\n" + m.post.path
+          m.site.slug + "\n" + ([m.post.path] + m.pendingArtwork.keys.sorted()).joined(separator: "\n")
             + "\nGitHub will open for review. Each push creates a separate branch.")
       }
       .alert(

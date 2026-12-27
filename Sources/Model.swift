@@ -28,6 +28,7 @@ enum Mode: String, CaseIterable {
   @Published var onboarding = false
   @Published var creating = false
   @Published var studio = false
+  @Published var artworkPanel: ArtKind?
   var afterSetup = false
   func openStudio() {
     guard save(true), !busy else { return }
@@ -205,6 +206,7 @@ enum Mode: String, CaseIterable {
       session = UUID()
       selected = p
       draft = d
+      prepared.artwork = pendingArtwork.mapValues(store.artURL)
       checkpoint = d.text
       prefix = post.meta
       mode = conflict ? .changes : mode == .split ? .split : .write
@@ -285,12 +287,15 @@ enum Mode: String, CaseIterable {
     guard let p = selected, !conflict, changed, save(true), !busy else { return }
     let snapshot = post
     let git = Git(site)
+    let assets = pendingArtwork
+    let storage = store
     busy = true
     Task {
       defer { busy = false }
       do {
         let url = try await Task.detached {
-          try git.push(snapshot, base: p.text, creating: p.localOnly)
+          let images = try assets.mapValues { try Data(contentsOf: storage.artURL($0)) }
+          return try git.push(snapshot, base: p.text, creating: p.localOnly, images: images)
         }.value
         draft.review = url.absoluteString
         draft.sent = snapshot.text

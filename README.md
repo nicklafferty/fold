@@ -41,6 +41,8 @@ Write and Split are the two main tabs. The ellipsis button opens Source, Preview
 
 Choose Split for writing on the left and a resizable live page on the right. Fold starts a local build in the background when it opens a blog post in the two original trusted local checkouts. It prepares one WebKit view and reuses it on entry to Split. Opening Split during warmup joins that build. While writing outside Split it waits 1.35 seconds after edits before updating the cached page.
 
+Select text in the editor to highlight the corresponding passage in the preview. Fold uses nearby words to distinguish repeated phrases and skips ambiguous matches. The preview can follow an offscreen selection when scroll sync is on. Plain text edits appear immediately when the original line matches one rendered text run. Formatting changes and other edits appear with the next render.
+
 The chain button beside the width controls toggles one-way scroll sync and saves the preference on this Mac. Reconnecting immediately aligns the preview to the editor. Fold matches unique paragraph and heading text, interpolating between matches. Where those are missing it uses relative progress. Website headers, images, shortcodes and footers can make alignment approximate.
 
 On the two supported blogs, Fold builds automatically 650 ms after typing stops. It reuses the prepared checkout and keeps the previous page visible while building. A failed rebuild keeps the last good page and shows a warning with details. Use the refresh arrow to retry. Write closes the preview. Other content uses the lightweight Markdown renderer.
@@ -67,7 +69,7 @@ Uses existing codex, claude and agy sign-ins in ~/.local/bin, /opt/homebrew/bin 
 
 ## Publishing
 
-Changes compares the full file with the cached default branch. Push fetches again and blocks a stale file. Review any conflict against the refreshed copy before choosing which version to keep. Each push creates a new folio branch for one file and opens GitHub's PR form. Submit and merge there. Refresh after merging. No working tree files or normal staging entries are used to construct the commit.
+Changes compares the full file with the cached default branch. Push fetches again and blocks a stale file. Review any conflict against the refreshed copy before choosing which version to keep. Each push creates a new folio branch for the post and its approved image files, then opens GitHub's PR form. Submit and merge there. Refresh after merging. No working tree files or normal staging entries are used to construct the commit.
 
 Use the style menu at the bottom left of the manuscript to switch between Paper, Studio and Midnight. Click any colored count to jump to the next match. Run `./previews.sh` to regenerate the native style samples in Previews.
 
@@ -95,6 +97,14 @@ Run `./test.sh` for the local regression checks. `Tests/Flows.swift` exercises t
 
 The folded F is drawn in Tools/Icon.swift. Run bash Tools/icon.sh to regenerate the icon set and in-app mark before building if the design changes.
 
+## Post images
+
+Open the ellipsis menu → Post images, or use ⌘K with no selection and search for “hero”, “cover”, “social” or “og:image”. Select a site style, load up to 4,000 characters of design notes or edit the brief. Save style keeps it on this Mac for that repository. Choose up to three reference images. Only selected thumbnails go to Codex. Prompt shows the brief, title and first 1,400 characters of the draft body before you generate. Generation uses your signed-in Codex CLI and requires image generation access. Import works locally.
+
+Review the center crop (1600 × 900 hero or 1200 × 630 social JPEG), add alt text, then apply to the draft or export. Applying supports Growth Circuit YAML and nicklafferty.com TOML blog posts. Other templates support export. Growth Circuit uses heroImage and socialImage with matching alt fields. Its template controls where the hero appears. On nicklafferty.com, Hugo uses the cover for both placements. A social-only image uses the images list if there is no cover. Hugo does not store alt text for this list.
+
+Fold keeps applied JPEGs under its local Artwork folder for revision recovery. Push includes referenced draft images and the post in one review branch. Your working checkout stays untouched.
+
 ## Link placement
 
 In Topics, select a building and click Suggest beside a source. Review the destination path before requesting a suggestion. The two original blogs use their own route conventions. Other sites can supply a root-relative path. Preview request shows the exact article data for the selected engine.
@@ -105,7 +115,7 @@ Review the highlighted words, source line and exact Markdown. Apply link wraps a
 
 ## Visual regression tests
 
-Run `./visual-tests.sh` on this development Mac. It compiles a separate native harness, captures 100 states from 11 workflows and compares them to `Tests/Visual/Baselines`. The script exits nonzero on a missing, added, resized or changed state. Open `VisualReport/index.html` to filter by flow or inspect differences. The report embeds its screenshots. Magenta pixels show changes when a state fails. Changes of 12 or less per channel and at most 20 changed pixels per image are tolerated to accommodate drawing noise.
+Run `./visual-tests.sh` on this development Mac. It compiles a separate native harness, captures 102 states from 12 workflows and compares them to `Tests/Visual/Baselines`. The script exits nonzero on a missing, added, resized or changed state. Open `VisualReport/index.html` to filter by flow or inspect differences. The report embeds its screenshots. Magenta pixels show changes when a state fails. Changes of 12 or less per channel and at most 20 changed pixels per image are tolerated to accommodate drawing noise.
 
 Add `--video` to export the silent walkthrough and fast reel. Use `--record` only after inspecting intentional changes, then rerun without that flag to verify independently. The test runner installs Pillow and NumPy into a project-local virtual environment. FFmpeg is required for the videos. The harness also requires a macOS desktop session, Xcode and the two trusted local website checkouts with their build tools. It builds local templates on synthetic posts. A change in the default branch templates, installed fonts or macOS rendering can legitimately require review.
 

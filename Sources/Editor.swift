@@ -53,6 +53,39 @@ func face(_ size: CGFloat, bold: Bool = false) -> NSFont {
   let f = NSFont(name: "InterVariable", size: size) ?? NSFont.systemFont(ofSize: size)
   return bold ? NSFontManager.shared.convert(f, toHaveTrait: .boldFontMask) : f
 }
+
+// AppKit fills the whole line fragment, including the space below the text.
+// Keep the sentence tint there, but stop word fills at the underline.
+final class WritingLayoutManager: NSLayoutManager {
+  var sentenceTint: NSColor?
+  override func fillBackgroundRectArray(
+    _ rectArray: UnsafePointer<NSRect>, count rectCount: Int,
+    forCharacterRange charRange: NSRange, color: NSColor
+  ) {
+    guard rectCount > 0, charRange.length > 0,
+      color == Mark.adverb.color || color == Mark.passive.color || color == Mark.filler.color
+    else {
+      super.fillBackgroundRectArray(rectArray, count: rectCount, forCharacterRange: charRange, color: color)
+      return
+    }
+    let underlined = temporaryAttribute(
+      .underlineStyle, atCharacterIndex: charRange.location, effectiveRange: nil) != nil
+    if underlined, let sentenceTint {
+      // AppKit uses the current fill color when painting the supplied rectangles.
+      sentenceTint.setFill()
+      super.fillBackgroundRectArray(rectArray, count: rectCount, forCharacterRange: charRange, color: sentenceTint)
+      color.setFill()
+    }
+    let glyph = glyphIndexForCharacter(at: charRange.location)
+    let height = location(forGlyphAt: glyph).y + (underlined ? 2 : 3)
+    for index in 0..<rectCount {
+      var rect = rectArray[index]
+      rect.size.height = min(rect.height, height)
+      super.fillBackgroundRectArray(&rect, count: 1, forCharacterRange: charRange, color: color)
+    }
+  }
+}
+
 // AppKit still interprets keys, including custom bindings, selection and input methods.
 final class WritingView: NSTextView {
   private var glide: CALayer?
@@ -188,8 +221,38 @@ struct Manuscript: NSViewRepresentable {
         "window.folioScroll?.(data)", arguments: ["data": args], in: nil, in: .defaultClient,
         completionHandler: nil)
     }
+    private var selectionPending = false
+    func textViewDidChangeSelection(_ notification: Notification) {
+      guard owner.model.mode == .split, !selectionPending else { return }
+      selectionPending = true
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.016) { [weak self] in
+        guard let self else { return }
+        self.selectionPending = false
+        let model = self.owner.model
+        if let web = model.previewWeb { PreviewSelection.mirror(model, in: web) }
+      }
+    }
+    private var edit: [String: Any]?
+    func textView(_ view: NSTextView, shouldChangeTextIn range: NSRange, replacementString: String?) -> Bool {
+      edit = nil
+      guard owner.model.mode == .split, let value = replacementString, !view.hasMarkedText(),
+        !value.contains(where: \.isNewline) else { return true }
+      let ns = view.string as NSString
+      guard range.location != NSNotFound, NSMaxRange(range) <= ns.length else { return true }
+      let line = ns.lineRange(for: range)
+      let old = ns.substring(with: line).trimmingCharacters(in: .newlines)
+      let offset = range.location - line.location
+      guard offset + range.length <= old.utf16.count, !old.contains(where: \.isNewline) else { return true }
+      edit = ["line": old, "offset": offset, "count": range.length, "value": value]
+      return true
+    }
     func textDidChange(_ note: Notification) {
       guard let view = note.object as? NSTextView else { return }
+      if let edit, owner.model.mode == .split, let web = owner.model.previewWeb, !web.isLoading {
+        web.callAsyncJavaScript("window.foldEdit?.(line,offset,count,value)", arguments: edit,
+          in: nil, in: .defaultClient, completionHandler: nil)
+      }
+      edit = nil
       owner.text = view.string
     }
   }
@@ -197,6 +260,7 @@ struct Manuscript: NSViewRepresentable {
   func makeNSView(context: Context) -> NSScrollView {
     let scroll = WritingView.scrollableTextView()
     let view = scroll.documentView as! NSTextView
+    if !source { view.textContainer?.replaceLayoutManager(WritingLayoutManager()) }
     view.wantsLayer = true
     view.isRichText = false
     view.allowsUndo = true
@@ -269,12 +333,14 @@ struct Manuscript: NSViewRepresentable {
         .foregroundColor, value: NSColor(look.subtle), forCharacterRange: match.range(at: 2))
     }
     if highlight {
+      let tint = Mark.long.color.withAlphaComponent(look == .midnight ? 0.20 : 0.32)
+      (layout as? WritingLayoutManager)?.sentenceTint = tint
       for m in Mark.allCases {
         for r in stats.marks[m] ?? [] {
           if m == .long {
             layout.addTemporaryAttributes(
               [
-                .backgroundColor: m.color.withAlphaComponent(look == .midnight ? 0.20 : 0.32),
+                .backgroundColor: tint,
                 .underlineStyle: NSUnderlineStyle.thick.rawValue,
                 .underlineColor: m.color.withAlphaComponent(0.9),
               ], forCharacterRange: r)
@@ -343,6 +409,15 @@ struct Preview: NSViewRepresentable {
   let post: Post
   var model: Model? = nil
   class Delegate: NSObject, WKNavigationDelegate {
+    weak var model: Model?
+    var requested: String?
+    var offset = 0.0
+    func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+      if offset > 0 {
+        webView.evaluateJavaScript("window.scrollTo(0,\(offset))", completionHandler: nil)
+      }
+      if let model { PreviewSelection.mirror(model, in: webView) }
+    }
     func webView(
       _ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
       decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
@@ -361,10 +436,24 @@ struct Preview: NSViewRepresentable {
     config.websiteDataStore = .nonPersistent()
     PreviewSelection.install(config)
     let web = WKWebView(frame: .zero, configuration: config)
+    context.coordinator.model = model
     model?.previewWeb = web
     web.navigationDelegate = context.coordinator
-    web.loadHTMLString(Renderer.page(post), baseURL: URL(string: "folio-asset://site/"))
     return web
   }
-  func updateNSView(_ web: WKWebView, context: Context) {}
+  func updateNSView(_ web: WKWebView, context: Context) {
+    let handler = context.coordinator
+    guard handler.requested != post.text else { return }
+    let first = handler.requested == nil
+    handler.requested = post.text
+    func load() {
+      web.loadHTMLString(Renderer.page(post), baseURL: URL(string: "folio-asset://site/"))
+    }
+    if first { load(); return }
+    web.evaluateJavaScript("window.scrollY") { y, _ in
+      guard handler.requested == post.text else { return }
+      handler.offset = y as? Double ?? 0
+      load()
+    }
+  }
 }

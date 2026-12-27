@@ -32,7 +32,7 @@ final class SiteSnapshot: NSObject {
       && ((site.personal && post.path.hasPrefix("content/blog/"))
         || (site.growth && post.path.hasPrefix("src/content/blog/")))
   }
-  static func build(_ site: Site, _ post: Post, workspace: PreviewWorkspace = PreviewWorkspace())
+  static func build(_ site: Site, _ post: Post, workspace: PreviewWorkspace = PreviewWorkspace(), artwork: [String: URL] = [:])
     throws -> SiteSnapshot
   {
     guard supports(site, post) else { throw Failure("This folder supports Markdown preview.") }
@@ -40,7 +40,7 @@ final class SiteSnapshot: NSObject {
     defer { workspace.lock.unlock() }
     try Task.checkCancellation()
     let snapshot = SiteSnapshot(workspace: workspace)
-    try snapshot.render(site, post)
+    try snapshot.render(site, post, artwork: artwork)
     return snapshot
   }
   private func run(_ tool: String, _ args: [String]) throws {
@@ -94,7 +94,7 @@ final class SiteSnapshot: NSObject {
     try run("tar", ["-xf", tar.path, "-C", destination.path])
     try FileManager.default.removeItem(at: tar)
   }
-  private func render(_ site: Site, _ post: Post) throws {
+  private func render(_ site: Site, _ post: Post, artwork: [String: URL]) throws {
     let fm = FileManager.default
     try fm.createDirectory(
       at: output, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
@@ -116,6 +116,15 @@ final class SiteSnapshot: NSObject {
     }
     assets = dir.appendingPathComponent(site.personal ? "static" : "public")
       .resolvingSymlinksInPath()
+    for (path, source) in artwork {
+      let file = dir.appendingPathComponent(path).standardizedFileURL.resolvingSymlinksInPath()
+      guard file.path.hasPrefix(assets.path + "/"), file.pathExtension == "jpg",
+        file.lastPathComponent.hasPrefix("fold-") else { throw Failure("Invalid preview image path.") }
+      if !fm.fileExists(atPath: file.path) {
+        try fm.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try fm.copyItem(at: source, to: file)
+      }
+    }
     let target = dir.appendingPathComponent(post.path)
     try fm.createDirectory(
       at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
@@ -274,8 +283,99 @@ extension SiteSnapshot: WKURLSchemeHandler {
 
 // Only Folio’s isolated content world can access this selection. Page scripts stay disabled.
 enum PreviewSelection {
+  @MainActor static func mirror(_ model: Model, in web: WKWebView) {
+    guard model.previewWeb === web, !web.isLoading else { return }
+    var args: [String: Any] = ["text": "", "before": "", "after": "", "follow": model.syncScroll]
+    if model.mode == .split, let view = model.editor {
+      let r = view.selectedRange()
+      let ns = view.string as NSString
+      if r.length > 0, NSMaxRange(r) <= ns.length {
+        let start = max(0, r.location - 160)
+        let end = NSMaxRange(r)
+        args["before"] = ns.substring(with: NSRange(location: start, length: r.location - start))
+        args["text"] = ns.substring(with: r)
+        args["after"] = ns.substring(with: NSRange(location: end, length: min(160, ns.length - end)))
+      }
+    }
+    web.callAsyncJavaScript("window.foldMirror?.(text,before,after,follow)", arguments: args,
+      in: nil, in: .defaultClient, completionHandler: nil)
+  }
+  static let mirrorScript = #"""
+    (() => {
+      const style = document.createElement('style');
+      style.textContent = '::highlight(fold-selection){background-color:#d2c8ff;color:#201740}';
+      document.head.append(style);
+      const root = document.querySelector('.blog-post-body,.post-content') ||
+        document.querySelector('article') || document.querySelector('main') || document.body;
+      let index, cachedNodes;
+      function nodes() {
+        if (cachedNodes) return cachedNodes;
+        const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+        const result = [];
+        while (walker.nextNode()) {
+          const n = walker.currentNode;
+          if (n.data && !n.parentElement.closest('script,style,template,noscript,svg,nav,[hidden]'))
+            result.push(n);
+        }
+        return cachedNodes = result;
+      }
+      // Keep UTF-16 offsets so one range can span links, emphasis and paragraphs.
+      const plain = s => s.replace(/<[^>]*>|\]\([^)]*\)|^\s*(?:[-+*]|\d+\.)\s+/gm,'').replace(/[\s*_\x60#\[\]~]/g,'')
+        .replace(/[‘’]/g,"'").replace(/[“”]/g,'"');
+      function build() {
+        const positions = [], parts = [];
+        for (const node of nodes()) {
+          for (let i=0;i<node.length;i++) {
+            const c = plain(node.data[i]);
+            if (c) { parts.push(c); positions.push({node,i}); }
+          }
+        }
+        return {content:parts.join(''),positions};
+      }
+      window.foldMirror = (text,before,after,follow) => {
+        CSS.highlights.delete('fold-selection');
+        const term = plain(text);
+        if (!term) return;
+        const {content,positions} = index ||= build();
+        const left = plain(before), right = plain(after);
+        let best = -1, score = -1, tie = false;
+        for (let p=content.indexOf(term);p>=0;p=content.indexOf(term,p+1)) {
+          let l=0,r=0;
+          while (l<left.length && left[left.length-l-1]===content[p-1-l]) l++;
+          while (r<right.length && right[r]===content[p+term.length+r]) r++;
+          if (l+r>score) { best=p; score=l+r; tie=false; }
+          else if (l+r===score) tie=true;
+        }
+        if (best<0 || tie) return;
+        const first=positions[best], last=positions[best+term.length-1], range=new Range();
+        range.setStart(first.node,first.i);
+        range.setEnd(last.node,last.i+1);
+        CSS.highlights.set('fold-selection',new Highlight(range));
+        const rect=range.getBoundingClientRect();
+        if (follow && (rect.bottom<0 || rect.top>innerHeight))
+          scrollBy({top:rect.top-innerHeight*0.32,behavior:'instant'});
+      };
+      // Optimistically update only a unique, literal text run. The local renderer
+      // remains authoritative for formatting, structure and ambiguous passages.
+      window.foldEdit = (line,offset,count,value) => {
+        if (!line.trim() || /[\r\n]/.test(value)) return;
+        let hit;
+        for (const node of nodes()) {
+          const i=node.data.indexOf(line);
+          if (i<0) continue;
+          if (hit || node.data.indexOf(line,i+1)>=0) return;
+          hit={node,i};
+        }
+        if (!hit) return;
+        CSS.highlights.delete('fold-selection');
+        hit.node.replaceData(hit.i+offset,count,value);
+        index=null;
+      };
+    })()
+    """#
+
   @MainActor static func install(_ config: WKWebViewConfiguration) {
-    let source = """
+    let source = mirrorScript + ";\n" + """
       (() => {
         let anchors = [];
         const key = t => t.toLowerCase().replace(/[^\\p{L}\\p{N}]/gu,'').slice(0,42);
@@ -336,6 +436,7 @@ struct SitePage: NSViewRepresentable {
   let model: Model
   let prepared: PreparedPreview
   class Delegate: NSObject, WKNavigationDelegate, WKURLSchemeHandler {
+    weak var model: Model?
     var current: SiteSnapshot?
     var requested: SiteSnapshot?
     var offset = 0.0
@@ -359,6 +460,7 @@ struct SitePage: NSViewRepresentable {
       if offset > 0 {
         webView.evaluateJavaScript("window.scrollTo(0,\(offset))", completionHandler: nil)
       }
+      if let model { PreviewSelection.mirror(model, in: webView) }
     }
     @MainActor func display(_ page: SiteSnapshot, in web: WKWebView) {
       guard requested !== page else { return }
@@ -390,7 +492,9 @@ struct SitePage: NSViewRepresentable {
   }
   func makeNSView(context: Context) -> WKWebView {
     let web = prepared.web
+    prepared.handler.model = model
     model.previewWeb = web
+    PreviewSelection.mirror(model, in: web)
     return web
   }
   func updateNSView(_ web: WKWebView, context: Context) {
@@ -451,6 +555,7 @@ struct SitePage: NSViewRepresentable {
 }
 @MainActor final class PreparedPreview {
   let queue = PreviewQueue<SiteSnapshot>()
+  var artwork: [String: URL] = [:]
   let workspace = PreviewWorkspace()
   let handler = SitePage.Delegate()
   lazy var web = SitePage.makeWeb(handler)
@@ -469,7 +574,8 @@ struct SitePage: NSViewRepresentable {
     }
     requested = post.text
     let workspace = workspace
-    queue.schedule(delay: delay) { try SiteSnapshot.build(site, post, workspace: workspace) }
+    let files = artwork
+    queue.schedule(delay: delay) { try SiteSnapshot.build(site, post, workspace: workspace, artwork: files) }
   }
 }
 struct WebsitePreview: View {
@@ -576,7 +682,7 @@ struct WebsitePreview: View {
           }.frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
           let draft = live ? fallback ?? post : post
-          Preview(site: site, post: draft, model: model).id(draft.text)
+          Preview(site: site, post: draft, model: model).id(draft.path)
         }
       }.frame(maxWidth: mobile ? 390 : .infinity).frame(maxWidth: .infinity)
     }.onAppear { if live && supported { prepared.request(site, post) } }
@@ -589,7 +695,7 @@ struct WebsitePreview: View {
       }
       .task(id: post.text) {
         guard live && !supported else { return }
-        if fallback != nil { do { try await Task.sleep(for: .milliseconds(350)) } catch { return } }
+        if fallback != nil { do { try await Task.sleep(for: .milliseconds(150)) } catch { return } }
         fallback = post
       }
   }
