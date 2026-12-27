@@ -31,3 +31,30 @@ fetch('https://api.github.com/repos/nicklafferty/fold/releases/latest', {referre
       document.querySelector('#status').textContent = size + ' MB · macOS 26+ · Apple silicon'
     }
   }).catch(() => {}) // Keep the latest download link when the release API is unavailable.
+
+// A fixed writing example. No model, user content or network request.
+const sample = document.querySelector('.example')
+const [cut, keep, undo] = sample.querySelectorAll('button')
+const sentence = sample.querySelector('mark')
+const reason = sample.querySelector('#reason')
+const explanation = reason.textContent
+let previous
+sample.querySelector('.decision').hidden = false
+function decide(remove) {
+  previous = remove ? cut : keep
+  sentence.hidden = remove
+  sentence.classList.toggle('kept', !remove)
+  reason.textContent = remove ? 'Sentence cut.' : 'Sentence kept.'
+  cut.hidden = keep.hidden = true
+  undo.hidden = false
+  undo.focus({preventScroll: true})
+}
+cut.onclick = () => decide(true)
+keep.onclick = () => decide(false)
+undo.onclick = () => {
+  sentence.hidden = cut.hidden = keep.hidden = false
+  sentence.classList.remove('kept')
+  reason.textContent = explanation
+  undo.hidden = true
+  previous.focus({preventScroll: true})
+}

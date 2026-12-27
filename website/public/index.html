@@ -13,7 +13,7 @@
 </head>
 <body>
 <header><a class="logo" href="/"><img src="/fold.png" alt="" width="36" height="36">Fold</a>
-<nav><a href="#guide">How it works</a><a href="https://github.com/nicklafferty/fold">GitHub ↗</a></nav></header>
+<nav><a href="#decider">Local review</a><a href="#guide">How it works</a><a href="https://github.com/nicklafferty/fold">GitHub ↗</a></nav></header>
 <main>
 <section class="hero">
 <h1>Write in <em>your voice.</em></h1>
@@ -33,6 +33,33 @@
 <a id="zoom" href="/live-astro.png" aria-label="Open full-size screenshot"><img id="screen" src="/live-astro.png" alt="Growth Circuit’s survey of 40 marketers in Markdown and the rendered Astro preview" fetchpriority="high"></a>
 <figcaption aria-live="polite">Growth Circuit’s AI survey in Fold, with a local Astro preview.</figcaption>
 </figure>
+</section>
+<section id="decider" aria-labelledby="review-title">
+<div class="review-intro">
+<div>
+<h2 id="review-title">What would <em>I cut?</em></h2>
+<p>Fold can use your past edits to flag up to three sentences you might cut. Perplexity’s Decider reads the draft on your Mac. You choose what stays.</p>
+</div>
+<div class="example">
+<div class="example-head"><strong>Try a sample edit</strong><span>Fold</span></div>
+<p id="passage"><mark>It’s worth noting that we saw some interesting results.</mark> <span>37 of 40 people came back.</span></p>
+<div class="decision" hidden>
+<span id="reason" role="status">The number makes the point.</span>
+<div><button id="cut">Cut</button><button id="keep">Keep</button><button id="undo" hidden>Undo</button></div>
+</div>
+</div>
+</div>
+<div class="review-notes">
+<details><summary>What else can Decider check?</summary>
+<p>Find a stronger opening, spot repeated ideas or shifts in tone, and see where a claim needs a source. Check whether the headline delivers and whether a rewrite changes your meaning. Fold also checks social images for readability and cropping, and suggests anchor text in Link Paths.</p></details>
+<details><summary>Does it agree with your edits?</summary>
+<p>In Voice Studio, vote on two anonymous rewrites. Decider predicts your pick in both reading orders before you vote. After your last vote, Fold shows where you agreed and when changing the order changed the result.</p>
+<p>In Review history, test Decider against sentences you changed and sentences you kept. Fold compares its picks with a simple word overlap check. Generating the rewrites still uses your chosen AI provider.</p></details>
+<details><summary>How do I turn it on?</summary>
+<p>Install <a href="https://docs.perplexity.ai/docs/decisions/decider-for-mac">Decider for Mac</a> and wait for Ready. With no text selected, press <kbd>⌘ K</kbd> in Fold, search for “Decider” and pick a check. Choose <strong>Enable &amp; review</strong> once per site.</p>
+<p>Decider needs 16 GB of memory and downloads its 5.8 GB model separately. Local checks need no API key or Apple Intelligence. Fold won’t switch to a cloud model if Decider is unavailable.</p></details>
+<small>Local review is available in the <a href="https://github.com/nicklafferty/fold#build-from-source">source build</a>. The v0.1.0 download doesn’t include it.</small>
+</div>
 </section>
 <section id="guide">
 <h2>From first draft to <em>pull request.</em></h2>
