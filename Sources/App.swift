@@ -332,7 +332,7 @@ struct Desk: View {
             text: Binding(
               get: { source ? m.draft.text : String(m.draft.text.dropFirst(m.prefix.count)) },
               set: { m.edit((source ? "" : m.prefix) + $0) }), source: source,
-            model: m, look: look, highlight: m.highlights, stats: m.stats, analyzed: m.analyzed
+            model: m, look: look, highlight: m.highlights, style: m.highlightStyle, stats: m.stats, analyzed: m.analyzed
           )
           .id(m.site.slug + p.path + (source ? "source" : "write"))
         }.frame(maxWidth: source ? .infinity : look == .paper ? 666 : look == .studio ? 700 : 780)
@@ -348,7 +348,7 @@ struct Desk: View {
   }
   func markKey(_ labels: Bool) -> some View {
     HStack(spacing: 12) {
-      ForEach(Mark.allCases, id: \.self) { mark in
+      ForEach(Mark.allCases.filter(m.highlightStyle.shows), id: \.self) { mark in
         let count = m.stats.marks[mark]?.count ?? 0
         Button {
           guard let view = m.editor, view.string == m.analyzed, let matches = m.stats.marks[mark],
@@ -361,7 +361,7 @@ struct Desk: View {
           view.showFindIndicator(for: next)
         } label: {
           HStack(spacing: 5) {
-            RoundedRectangle(cornerRadius: 2).fill(Color(nsColor: mark.color)).frame(
+            RoundedRectangle(cornerRadius: 2).fill(Color(nsColor: m.highlightStyle.color(mark))).frame(
               width: 10, height: 10)
             if labels { Text(["Long", "Passive", "Adverb", "Filler"][mark.rawValue]) }
             Text(String(count)).monospacedDigit().foregroundStyle(look.text)
@@ -391,10 +391,11 @@ struct Desk: View {
       Divider().frame(height: 14)
       if m.mode.writing {
         Button {
-          m.highlights.toggle()
+          m.perform(.highlights)
         } label: {
           Label("Highlights", systemImage: "highlighter")
-        }.buttonStyle(.plain).foregroundStyle(m.highlights ? look.accent : muted)
+        }.buttonStyle(.plain).foregroundStyle(m.highlights && Mark.allCases.contains(where: m.highlightStyle.shows) ? look.accent : muted)
+        .contextMenu { Button("Customize highlights…") { m.perform(.highlightSettings) } }
         if m.highlights {
           ViewThatFits(in: .horizontal) {
             markKey(true)

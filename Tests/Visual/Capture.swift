@@ -314,6 +314,10 @@ import WebKit
     }
     m.highlights = true
     try await desk("write-highlights", "Inspect sentence highlights")
+    m.highlightStyle.colors = HighlightPalette.snow.colors
+    m.highlightStyle.hidden.insert(Mark.passive.rawValue)
+    try await desk("write-timber", "Hide passive voice and use Snowy Timber")
+    m.highlightStyle = HighlightStyle()
     try await desk("write-compact", "Write in a smaller window", .midnight, 1000, 620)
     m.mode = .source
     try await desk("write-source", "Edit front matter and Markdown")
@@ -543,6 +547,12 @@ import WebKit
           WritingSettings.fixture(m, .jev, "success"), 812, 572)
       }
     }
+    m.highlightStyle.colors = HighlightPalette.beach.colors
+    try await render("settings-beach", "Beach Umbrella", WritingSettings.fixture(m,.highlights,""),812,572)
+    m.highlightStyle.hidden.insert(Mark.filler.rawValue)
+    m.highlightStyle.set(HighlightStyle.paint(0x314561),for:.adverb)
+    try await render("settings-custom", "Customize colors and visibility", WritingSettings.fixture(m,.highlights,""),812,572)
+    m.highlightStyle = HighlightStyle()
     try await render(
       "settings-invalid", "Catch an incomplete prompt",
       WritingSettings.fixture(m, .prompt, "invalid"), 812, 572)

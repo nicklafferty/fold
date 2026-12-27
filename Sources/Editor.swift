@@ -6,12 +6,6 @@ import WebKit
 enum Mark: Int, CaseIterable {
   case long, passive, adverb, filler
   var name: String { ["Long sentence", "Possible passive", "Adverb", "Filler"][rawValue] }
-  var color: NSColor {
-    let hex = [0xFFBA54, 0x6BE7B7, 0x83CAFF, 0xF3A1F5][rawValue]
-    return NSColor(
-      srgbRed: CGFloat(hex >> 16) / 255, green: CGFloat(hex >> 8 & 255) / 255,
-      blue: CGFloat(hex & 255) / 255, alpha: 1)
-  }
   var rule: String {
     [
       #"[^.!?\n]+"#,
@@ -58,12 +52,13 @@ func face(_ size: CGFloat, bold: Bool = false) -> NSFont {
 // Keep the sentence tint there, but stop word fills at the underline.
 final class WritingLayoutManager: NSLayoutManager {
   var sentenceTint: NSColor?
+  var wordColors: [NSColor] = []
   override func fillBackgroundRectArray(
     _ rectArray: UnsafePointer<NSRect>, count rectCount: Int,
     forCharacterRange charRange: NSRange, color: NSColor
   ) {
     guard rectCount > 0, charRange.length > 0,
-      color == Mark.adverb.color || color == Mark.passive.color || color == Mark.filler.color
+      wordColors.contains(color)
     else {
       super.fillBackgroundRectArray(rectArray, count: rectCount, forCharacterRange: charRange, color: color)
       return
@@ -163,12 +158,14 @@ struct Manuscript: NSViewRepresentable {
   let model: Model
   let look: Look
   let highlight: Bool
+  let style: HighlightStyle
   let stats: Analysis
   let analyzed: String
   @MainActor class Delegate: NSObject, NSTextViewDelegate {
     var lastLook: Look?
     var lastStyled: String?
     var lastHighlight: Bool?
+    var lastStyle: HighlightStyle?
     var marked = [UUID]()
     var owner: Manuscript
     init(_ owner: Manuscript) { self.owner = owner }
@@ -308,7 +305,9 @@ struct Manuscript: NSViewRepresentable {
     guard !source, analyzed == text, let layout = view.layoutManager else { return }
     let delegate = context.coordinator
     let ids = model.reviewMarks.map(\.id)
-    guard delegate.lastStyled != text || delegate.lastHighlight != highlight || delegate.marked != ids else { return }
+    guard delegate.lastStyled != text || delegate.lastHighlight != highlight || delegate.marked != ids
+      || delegate.lastStyle != style else { return }
+    delegate.lastStyle = style
     delegate.marked = ids
     delegate.lastHighlight = highlight
     let range = NSRange(location: 0, length: (text as NSString).length)
@@ -340,20 +339,22 @@ struct Manuscript: NSViewRepresentable {
         .foregroundColor, value: NSColor(look.subtle), forCharacterRange: match.range(at: 2))
     }
     if highlight {
-      let tint = Mark.long.color.withAlphaComponent(look == .midnight ? 0.20 : 0.32)
-      (layout as? WritingLayoutManager)?.sentenceTint = tint
-      for m in Mark.allCases {
+      let tint = style.tint(look)
+      (layout as? WritingLayoutManager)?.wordColors = Mark.allCases.filter { $0 != .long && style.shows($0) }.map(style.color)
+      (layout as? WritingLayoutManager)?.sentenceTint = style.shows(.long) ? tint : nil
+      for m in Mark.allCases where style.shows(m) {
+        let paint = style.color(m), ink = style.ink(m)
         for r in stats.marks[m] ?? [] {
           if m == .long {
             layout.addTemporaryAttributes(
               [
                 .backgroundColor: tint,
                 .underlineStyle: NSUnderlineStyle.thick.rawValue,
-                .underlineColor: m.color.withAlphaComponent(0.9),
+                .underlineColor: paint.withAlphaComponent(0.9),
               ], forCharacterRange: r)
           } else {
             layout.addTemporaryAttributes(
-              [.backgroundColor: m.color, .foregroundColor: NSColor(white: 0.07, alpha: 1)],
+              [.backgroundColor: paint, .foregroundColor: ink],
               forCharacterRange: r)
           }
         }

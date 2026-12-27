@@ -31,6 +31,12 @@ Choose recent samples in the same format by the same author. The optional profil
 
 Write folds YAML and TOML metadata. Change the title and metadata in Source. Highlights flag sentences of 25+ words, possible passive voice, adverbs and filler using local heuristics. ⌘B hides the library. Preview renders Markdown with local raster images from the checkout's static or public folder. Remote assets are blocked. Use Option and the left or right arrow to move by word, Command to move to a line boundary, and Shift to extend the selection. Reduce Motion disables the brief caret glide.
 
+### Highlights
+
+Open Writing Settings (⌘,) → Highlights, right-click Highlights in the editor footer, or search for “palette” with ⌘K. Toggle long sentences, passive voice, adverbs and filler independently. Select Fold, [Snowy Timber](https://x.com/MrPugo/status/2136507267704877274), [Beach Umbrella](https://x.com/MrPugo/status/2134695327525642584), Twilight or Citrus. The two linked palettes adapt four colors each from MrPugo’s examples.
+
+Click a color to customize it. Changes apply immediately across your sites on this Mac. Switching palettes keeps hidden categories off and remembers your last custom palette. Restore defaults clears that palette and turns all four categories back on. The footer button hides or shows highlights together.
+
 ### New posts
 
 Press ⌘N to pick a format, a filename and a starting point. Blank and Outline stay entirely local. AI draft prepares an editable request in chat using your voice settings. Choose the provider and send when ready. Review the proposed body before applying. Fold creates a local draft with TOML for nicklafferty.com and YAML for Growth Circuit. Other repositories use basic metadata based on the selected folder. Check Source before pushing. New posts are ready to publish when merged, including Hugo’s `draft = false`. Push creates a review branch and refuses to replace an existing file.
@@ -140,7 +146,7 @@ Review the highlighted words, source line and exact Markdown. Apply link wraps a
 
 ## Visual regression tests
 
-Run `./visual-tests.sh` on this development Mac. It compiles a separate native harness, captures 107 states from 13 workflows and compares them to `Tests/Visual/Baselines`. The script exits nonzero on a missing, added, resized or changed state. Open `VisualReport/index.html` to filter by flow or inspect differences. The report embeds its screenshots. Magenta pixels show changes when a state fails. Changes of 12 or less per channel and at most 20 changed pixels per image are tolerated to accommodate drawing noise.
+Run `./visual-tests.sh` on this development Mac. It compiles a separate native harness, captures 111 states from 13 workflows and compares them to `Tests/Visual/Baselines`. The script exits nonzero on a missing, added, resized or changed state. Open `VisualReport/index.html` to filter by flow or inspect differences. The report embeds its screenshots. Magenta pixels show changes when a state fails. Changes of 12 or less per channel and at most 20 changed pixels per image are tolerated to accommodate drawing noise.
 
 Add `--video` to export the silent walkthrough and fast reel. Use `--record` only after inspecting intentional changes, then rerun without that flag to verify independently. The test runner installs Pillow and NumPy into a project-local virtual environment. FFmpeg is required for the videos. The harness also requires a macOS desktop session, Xcode and the two trusted local website checkouts with their build tools. It builds local templates on synthetic posts. A change in the default branch templates, installed fonts or macOS rendering can legitimately require review.
 

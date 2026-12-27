@@ -92,6 +92,13 @@ enum Mode: String, CaseIterable {
   @Published var query = ""
   @Published var blogs = true
   @Published var highlights = true
+  #if VISUAL_TESTS
+  @Published var highlightStyle = HighlightStyle()
+  #else
+  @Published var highlightStyle = HighlightStyle.load() {
+    didSet { highlightStyle.save() }
+  }
+  #endif
   @Published var status = ""
   @Published var busy = false
   @Published var error: String?

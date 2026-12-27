@@ -11,6 +11,7 @@ enum WritingTab: String, CaseIterable {
   case jev = "Jev API"
   case local = "Local review"
   case preview = "Request preview"
+  case highlights = "Highlights"
   var icon: String {
     switch self {
     case .prompt: return "text.alignleft"
@@ -22,6 +23,7 @@ enum WritingTab: String, CaseIterable {
     case .jev: return "key"
     case .local: return "desktopcomputer"
     case .preview: return "eye"
+    case .highlights: return "highlighter"
     }
   }
 }
@@ -165,6 +167,8 @@ struct WritingSettings: View {
               }
             }.disabled((rules.learned ?? "").isEmpty)
           }
+        case .highlights:
+          HighlightSettings(style:$m.highlightStyle,look:look)
         case .local:
           DeciderSetup(site: m.site)
           Spacer()
@@ -191,9 +195,15 @@ struct WritingSettings: View {
         }
         Divider()
         HStack {
-          if tab != .local && tab != .preview && tab != .jev { Button("Preview request") { tab = .preview } }
+          if tab == .highlights && !m.highlights {
+            Button("Show in editor") { m.highlights = true }
+          }
+          if tab == .highlights && m.highlightStyle != HighlightStyle() {
+            Button("Restore defaults") { m.highlightStyle = HighlightStyle() }.buttonStyle(.link)
+          }
+          if tab != .highlights && tab != .local && tab != .preview && tab != .jev { Button("Preview request") { tab = .preview } }
           Spacer()
-          if tab == .local && draft == m.settings && typedKey.isEmpty {
+          if (tab == .local || tab == .highlights) && draft == m.settings && typedKey.isEmpty {
             Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
           } else {
             Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)

@@ -24,6 +24,7 @@ enum DeskAction: String, CaseIterable {
   case reviewSkip = "What can I skip?"
   case reviewTitle = "Does the headline pay off?"
   case reviewCard = "Check the share card"
+  case highlightSettings = "Customize highlights"
   case settings = "Writing settings"
   var symbol: String {
     switch self {
@@ -42,11 +43,13 @@ enum DeskAction: String, CaseIterable {
     case .hero: return "photo"
     case .social: return "rectangle.on.rectangle"
     case .reviewCut, .reviewLead, .reviewVoice, .reviewEvidence, .reviewMeaning, .reviewSkip, .reviewTitle, .reviewCard: return "text.magnifyingglass"
+    case .highlightSettings: return "paintpalette"
     case .settings: return "gearshape"
     }
   }
   var hint: String {
     switch self {
+    case .highlightSettings: return "palette color colour adverbs passive filler long sentence settings"
     case .reviewCut: return "decider local review trim filler sentences"
     case .reviewLead: return "decider local review lead intro hook"
     case .reviewVoice: return "decider local review voice tone drift"
@@ -136,7 +139,8 @@ extension Model {
     case .history: showHistory()
     case .highlights:
       if !mode.writing { navigate(.write) }
-      highlights.toggle()
+      if Mark.allCases.contains(where: highlightStyle.shows) { highlights.toggle() }
+      else { perform(.highlightSettings) }
     case .library:
       if mode == .topics {
         navigate(.write)
@@ -149,8 +153,8 @@ extension Model {
     case .hero, .social:
       if selected != nil && !busy && save(true) { artworkPanel = action == .hero ? .hero : .social }
     case .voice: openStudio()
-    case .settings:
-      settingsTab = .prompt
+    case .settings, .highlightSettings:
+      settingsTab = action == .highlightSettings ? .highlights : .prompt
       showSettings = true
     }
   }

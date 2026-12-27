@@ -2,7 +2,41 @@ import AppKit
 import Foundation
 
 @main struct Drafts {
+  @MainActor static func checkHighlights() {
+    let domain = "fold-highlight-test-" + UUID().uuidString
+    let defaults = UserDefaults(suiteName:domain)!
+    defer { defaults.removePersistentDomain(forName:domain) }
+    var style = HighlightStyle()
+    for mark in Mark.allCases {
+      precondition(HighlightSettings.analysis.marks[mark]?.isEmpty == false)
+      precondition(style.shows(mark))
+    }
+    style.hidden.insert(Mark.passive.rawValue)
+    for palette in HighlightPalette.allCases {
+      style.colors = palette.colors
+      precondition(Set(style.colors).count == Mark.allCases.count)
+      precondition(!style.shows(.passive) && style.shows(.adverb))
+      for mark in Mark.allCases {
+        let original = style.colors
+        style.set(style.color(mark),for:mark)
+        precondition(style.colors == original)
+      }
+    }
+    style.set(.black,for:.adverb)
+    precondition(style.ink(.adverb) == .white)
+    style.colors = HighlightPalette.fold.colors
+    style.save(defaults)
+    precondition(HighlightStyle.load(defaults) == style && style.custom?[Mark.adverb.rawValue] == 0)
+    style.colors = []
+    style.save(defaults)
+    precondition(HighlightStyle.load(defaults) == HighlightStyle())
+    let m = Model()
+    m.perform(.highlightSettings)
+    precondition(m.showSettings && m.settingsTab == .highlights)
+    print("Highlight palettes, visibility, custom colors, persistence and settings shortcut passed")
+  }
   @MainActor static func main() async throws {
+    checkHighlights()
     try await LocalReviewTests.run()
     try checkArtwork()
     try checkNewPosts()

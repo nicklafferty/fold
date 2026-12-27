@@ -146,6 +146,11 @@
   },
   {
     "flow" : "Write and revise",
+    "id" : "write-timber",
+    "title" : "Hide passive voice and use Snowy Timber"
+  },
+  {
+    "flow" : "Write and revise",
     "id" : "write-compact",
     "title" : "Write in a smaller window"
   },
@@ -508,6 +513,21 @@
     "flow" : "Configure writing",
     "id" : "settings-preview",
     "title" : "Request preview"
+  },
+  {
+    "flow" : "Configure writing",
+    "id" : "settings-highlights",
+    "title" : "Highlights"
+  },
+  {
+    "flow" : "Configure writing",
+    "id" : "settings-beach",
+    "title" : "Beach Umbrella"
+  },
+  {
+    "flow" : "Configure writing",
+    "id" : "settings-custom",
+    "title" : "Customize colors and visibility"
   },
   {
     "flow" : "Configure writing",
