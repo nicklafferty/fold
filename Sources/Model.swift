@@ -1,0 +1,303 @@
+import SwiftUI
+import WebKit
+
+enum Mode: String, CaseIterable {
+  case write = "Write"
+  case split = "Split"
+  static let primary: [Mode] = [.write, .split]
+  static let secondary = allCases.filter { !primary.contains($0) }
+  var icon: String {
+    switch self {
+    case .source: return "chevron.left.forwardslash.chevron.right"
+    case .preview: return "eye"
+    case .changes: return "plusminus"
+    case .topics: return "point.3.connected.trianglepath.dotted"
+    case .write: return "pencil"
+    case .split: return "rectangle.split.2x1"
+    }
+  }
+  var writing: Bool { self == .write || self == .split }
+  case source = "Source"
+  case preview = "Preview"
+  case topics = "Topics"
+  case changes = "Changes"
+}
+@MainActor final class Model: ObservableObject {
+  @Published var site = Site.all[0]
+  @Published var sites: [Site] = []
+  @Published var onboarding = false
+  @Published var creating = false
+  @Published var studio = false
+  var afterSetup = false
+  func openStudio() {
+    guard save(true), !busy else { return }
+    do {
+      history = try store.history()
+      studio = true
+    } catch { self.error = error.localizedDescription }
+  }
+  var profileOnly = false
+  var prepared = PreparedPreview()
+  @Published var syncScroll =
+    UserDefaults.standard.object(forKey: "folio.syncScroll") as? Bool ?? true
+  func toggleScrollSync(_ defaults: UserDefaults = .standard) {
+    syncScroll.toggle()
+    defaults.set(syncScroll, forKey: "folio.syncScroll")
+    if syncScroll { (editor?.delegate as? Manuscript.Delegate)?.sync() }
+  }
+  var warmEnabled = false
+  func warm(delay: Duration) {
+    guard warmEnabled, selected != nil,
+      Site.all.contains(where: {
+        $0.slug.lowercased() == site.slug.lowercased()
+          && $0.repo.standardizedFileURL.path == site.repo.standardizedFileURL.path
+      })
+    else { return }
+    prepared.request(site, post, delay: delay)
+  }
+  private var started = false
+  func start() {
+    guard !started else { return }
+    started = true
+    warmEnabled = true
+    sites = RepositoryList().read()
+    site = sites.first ?? .empty
+    if sites.isEmpty { setup() } else { load(site) }
+  }
+  func setup(profile: Bool = false) {
+    guard !busy, save(true) else { return }
+    profileOnly = profile
+    onboarding = true
+  }
+  @Published var posts: [Post] = []
+  @Published var selected: Post?
+  @Published var draft = Draft(base: "", text: "")
+  @Published var dirty: Set<String> = []
+  @Published var linkTarget: String?
+  @Published var mode = Mode.write { didSet { if mode != .topics { linkTarget = nil } } }
+  @Published var query = ""
+  @Published var blogs = true
+  @Published var highlights = true
+  @Published var status = ""
+  @Published var busy = false
+  @Published var error: String?
+  @Published var stats = Analysis("")
+  @Published var analyzed = ""
+  @Published var history: [Revision] = []
+  @Published var showingHistory = false
+  @Published var confirm = false
+  @Published var discard = false
+  @Published var sidebar = true
+  var store = Store()
+  @Published var assistant = false
+  @Published var settings = PromptSettings.load()
+  var settingsTab = WritingTab.prompt
+  @Published var showSettings = false
+  var scope = NSRange(location: 0, length: 0)
+  @Published var chat = Conversation()
+  var threads: [String: Conversation] = [:]
+  weak var editor: NSTextView?
+  weak var previewWeb: WKWebView?
+  @Published var palette = false
+  var pendingCommand: DeskAction?
+  func ask() {
+    if captureSelection() { return }
+    if assistant { assistant = false } else { perform(.chat) }
+  }
+  func accept(_ turn: Turn) {
+    guard turn.complete, let q = turn.target, turn.snapshot.utf8.elementsEqual(post.body.utf8),
+      q.matches(post.body), save(true)
+    else { return }
+    prefix = post.meta
+    scope = q.range
+    if mode != .split { mode = .write }
+    applyAI(turn.replacement)
+  }
+  func applyAI(_ replacement: String) {
+    let old = draft.text
+    let new = prefix + (post.body as NSString).replacingCharacters(in: scope, with: replacement)
+    do {
+      try store.record(
+        Revision(
+          time: Date(), site: site.name, path: post.path, before: old, after: new, author: "AI"))
+      checkpoint = new
+      edit(new)
+      save(false)
+      analyze()
+    } catch { self.error = error.localizedDescription }
+  }
+  var pending: Task<Void, Never>?
+  var session = UUID()
+  var checkpoint = ""
+  var prefix = ""
+  var post: Post { Post(selected?.path ?? "", draft.text) }
+  var changed: Bool { draft.text != selected?.text }
+  var conflict: Bool {
+    (draft.base != selected?.text || (draft.isNew == true && selected?.localOnly != true))
+      && changed
+  }
+  var revision: Revision {
+    Revision(
+      time: Date(), site: site.name, path: post.path, before: checkpoint, after: draft.text,
+      session: session)
+  }
+  var filtered: [Post] {
+    posts.filter { p in
+      (!blogs || site.isArticle(p.path) || dirty.contains(p.path))
+        && (query.isEmpty || p.title.localizedCaseInsensitiveContains(query)
+          || p.path.localizedCaseInsensitiveContains(query))
+    }.sorted { dirty.contains($0.path) && !dirty.contains($1.path) }
+  }
+  func load(_ target: Site, refresh: Bool = false) {
+    guard target != .empty, !busy, save(true) else { return }
+    busy = true
+    let last = site == target ? selected?.path : nil
+    Task {
+      defer { busy = false }
+      do {
+        var list = try await Task.detached {
+          let git = Git(target)
+          if refresh { try git.fetch() }
+          return try git.posts()
+        }.value
+        list.insert(
+          contentsOf: try store.localPosts(target, excluding: Set(list.map { $0.path })), at: 0)
+        var marked: Set<String> = []
+        for p in list {
+          if let d = try store.draft(target, p.path), d.text != p.text && d.text != d.base {
+            marked.insert(p.path)
+          }
+        }
+        site = target
+        posts = list
+        dirty = marked
+        selected = nil
+        query = ""
+        if let p = list.first(where: { $0.path == last }) ?? filtered.first ?? list.first {
+          open(p)
+          if afterSetup {
+            afterSetup = false
+            history = try store.history()
+            studio = true
+          }
+        }
+      } catch {
+        afterSetup = false
+        self.error = error.localizedDescription
+      }
+    }
+  }
+  func open(_ p: Post) {
+    guard save(true) else { return }
+    do {
+      var d = try store.draft(site, p.path) ?? Draft(base: p.text, text: p.text)
+      if !p.localOnly && (d.text == d.base || d.text == p.text) {
+        if d.base != p.text && d.text == p.text {
+          try store.save(Draft(base: p.text, text: p.text), site.folder + "/" + p.path + ".json")
+        }
+        d = Draft(base: p.text, text: p.text)
+      }
+      let key = site.name + "/" + p.path
+      chat = threads[key] ?? Conversation()
+      threads[key] = chat
+      prepared.queue.stop(clear: true)
+      prepared = PreparedPreview()
+      session = UUID()
+      selected = p
+      draft = d
+      checkpoint = d.text
+      prefix = post.meta
+      mode = conflict ? .changes : mode == .split ? .split : .write
+      status = changed ? "Local draft" : "On " + site.branch
+      warm(delay: .milliseconds(180))
+      analyze()
+    } catch { self.error = error.localizedDescription }
+  }
+  func analyze() {
+    let s = post.body
+    stats = Analysis(s)
+    analyzed = s
+  }
+  func edit(_ text: String) {
+    draft.text = text
+    warm(delay: mode == .split ? .milliseconds(650) : .milliseconds(1350))
+    status = "Editing"
+    pending?.cancel()
+    pending = Task {
+      do { try await Task.sleep(for: .milliseconds(360)) } catch { return }
+      save(false)
+      analyze()
+    }
+  }
+  @discardableResult func save(_ record: Bool) -> Bool {
+    guard let p = selected else { return true }
+    pending?.cancel()
+    if record && analyzed != post.body { analyze() }
+    do {
+      if status == "Editing" || record && checkpoint != draft.text {
+        try store.save(draft, site.folder + "/" + p.path + ".json")
+        if p.localOnly, let i = posts.firstIndex(where: { $0.path == p.path }) {
+          posts[i] = .placeholder(p.path, draft)
+        }
+        if changed { dirty.insert(p.path) } else { dirty.remove(p.path) }
+        if record && checkpoint != draft.text {
+          try store.record(revision)
+          checkpoint = draft.text
+        }
+        status = changed ? "Saved locally" : "On " + site.branch
+      }
+      return true
+    } catch {
+      self.error = error.localizedDescription
+      return false
+    }
+  }
+  func showHistory() {
+    guard save(true) else { return }
+    do {
+      history = try store.history()
+      showingHistory = true
+    } catch { self.error = error.localizedDescription }
+  }
+  func replace(with text: String) {
+    guard let p = selected, save(true) else { return }
+    if text != draft.text {
+      do {
+        try store.record(
+          Revision(
+            time: Date(), site: site.name, path: p.path, before: draft.text, after: text,
+            author: "Restore"))
+        checkpoint = text
+      } catch {
+        self.error = error.localizedDescription
+        return
+      }
+    }
+    draft.base = p.text
+    draft.isNew = p.localOnly
+    edit(text)
+    prefix = post.meta
+    save(true)
+    analyze()
+    mode = .write
+  }
+  func push() {
+    guard let p = selected, !conflict, changed, save(true), !busy else { return }
+    let snapshot = post
+    let git = Git(site)
+    busy = true
+    Task {
+      defer { busy = false }
+      do {
+        let url = try await Task.detached {
+          try git.push(snapshot, base: p.text, creating: p.localOnly)
+        }.value
+        draft.review = url.absoluteString
+        draft.sent = snapshot.text
+        NSWorkspace.shared.open(url)
+        try store.save(draft, site.folder + "/" + p.path + ".json")
+        status = "Pushed to review branch"
+      } catch { self.error = error.localizedDescription }
+    }
+  }
+}

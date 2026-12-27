@@ -1,0 +1,475 @@
+import AppKit
+import Foundation
+
+@main struct Drafts {
+  @MainActor static func main() async throws {
+    try checkNewPosts()
+    try await Flows.run()
+    try checkLinks()
+    try checkTrials()
+    for site in Site.all {
+      let index = TopicIndex(try Git(site).posts(), site)
+      for target in index.isolated.prefix(5) {
+        for source in index.suggestions(target) {
+          let plan = LinkPlan(site: site, source: source, target: target)
+          precondition(LinkPlan.valid(plan.route))
+          for candidate in plan.candidates() {
+            precondition(candidate.line.text.contains(candidate.anchor))
+          }
+        }
+      }
+      var total = 0
+      for group in index.groups.values {
+        let blocks = SkylineBlock.layout(group, index, CGSize(width: 200, height: 123))
+        for b in blocks {
+          let rect = b.top.boundingRect
+          let center = CGPoint(x: rect.midX, y: rect.midY)
+          precondition(blocks.last(where: { $0.contains(center) })?.post.id == b.post.id)
+          precondition(
+            index.queue(b.post, topic: index.topics[b.post.id]).contains { $0.id == b.post.id })
+          precondition(b.gap == (index.incoming[b.post.id] == nil))
+          total += 1
+        }
+      }
+      precondition(total == index.posts.count)
+      print(site.name, total, "skyline hit targets and link queues passed")
+    }
+    try checkLearning()
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let m = Model()
+    m.store = Store(root: dir)
+    let file = Post("content/blog/abc.md", "+++\ntitle = \"Test\"\n+++\n\nHello 🐈 really nice.")
+    m.open(file)
+    m.edit(file.meta + "\nHello 🐈 nice.")
+    try await Task.sleep(for: .milliseconds(650))
+    let saved = try m.store.draft(m.site, file.path)
+    precondition(saved?.text == m.draft.text)
+    precondition(m.save(true))
+    let second = Model()
+    second.store = m.store
+    second.open(file)
+    precondition(second.post.body == "\nHello 🐈 nice.")
+    second.scope = (second.post.body as NSString).range(of: "nice")
+    second.applyAI("lovely")
+    precondition(second.post.text == file.meta + "\nHello 🐈 lovely.")
+    let voice = try String(contentsOf: dir.appendingPathComponent("Voice.md"), encoding: .utf8)
+    precondition(!voice.contains("lovely") && voice.contains("nice"))
+    let q = Quote(text: "lovely", range: (second.post.body as NSString).range(of: "lovely"))
+    second.chat.add(q)
+    second.chat.add(q)
+    second.chat.add(Quote(text: "Hello", range: (second.post.body as NSString).range(of: "Hello")))
+    precondition(second.chat.quotes.count == 2)
+    let proposal = Turn(
+      provider: .codex, choice: EngineChoice(), request: "Tighten", quotes: second.chat.quotes,
+      sources: [], target: q, snapshot: second.post.body, answer: "good", complete: true)
+    second.edit(second.post.text + "!")
+    let manual = second.post.text
+    second.accept(proposal)
+    precondition(second.post.text == manual)
+    second.edit(file.meta + "\nHello 🐈 lovely.")
+    second.accept(proposal)
+    precondition(second.post.body == "\nHello 🐈 good.")
+    let other = Post("content/blog/xyz.md", "---\ncategory: Writing\n---\n[hello](/blog/abc/)")
+    second.open(other)
+    precondition(second.chat.quotes.isEmpty)
+    let index = TopicIndex([file, other], second.site)
+    precondition(index.links[other.path] == [file.path] && index.edges.count == 1)
+    print("Multiple quotes, safe rewrite, article isolation and topic edges passed")
+    var cfg = PromptSettings()
+    let initial = try second.chat.build(.codex, second, cfg)
+    precondition(initial.system.count < 1200 && !initial.system.contains("Nick"))
+    for (prompt, task) in [
+      ("Fix typos", WritingTask.proof), ("Where do I lose the reader?", .review),
+      ("Tighten this", .edit), ("Does this sound like me?", .voice), ("Suggest an SEO title", .seo),
+      ("Make a LinkedIn post", .social),
+    ] {
+      second.chat.request = prompt
+      precondition(second.chat.task == task)
+      let packet = try second.chat.build(.codex, second, cfg)
+      print(task.rawValue, packet.system.count, packet.reasons)
+      precondition(packet.system.count < 5600)
+      if task == .proof { precondition(packet.reasons == ["Site and title"]) }
+    }
+    second.chat.request = "Tighten the opening in my voice."
+    let personal = try second.chat.build(.codex, second, cfg)
+    let growth = Site.all[1]
+    let community = try cfg.plan(growth, task: .voice, request: second.chat.request)
+    if cfg.enabled.contains("formats") {
+      precondition(community.blocks.joined().contains("Growth Circuit"))
+    }
+    if cfg.enabled.contains("samples") {
+      precondition(personal.system.contains("Personal writing samples"))
+    }
+    precondition(!community.blocks.joined().contains("Personal writing samples"))
+    second.chat.forcedTask = .proof
+    let minimal = try second.chat.build(.codex, second, cfg)
+    precondition(minimal.reasons == ["Site and title"])
+    second.chat.forcedTask = nil
+    let sampleText =
+      "## nicklafferty.com / content/blog/xyz.md\n\n- CURRENT\n+ skip\n\n## Growth Circuit / other.md\n\n- OTHER SITE\n+ skip\n\n## nicklafferty.com / content/blog/another.md\n\n- RIGHT SITE\n+ take"
+    try sampleText.write(
+      to: dir.appendingPathComponent("Voice.md"), atomically: true, encoding: .utf8)
+    let scoped = try second.chat.build(.codex, second, cfg)
+    precondition(
+      scoped.message.contains("RIGHT SITE") && !scoped.message.contains("OTHER SITE")
+        && !scoped.message.contains("CURRENT"))
+    second.chat.request = ""
+    print("Routing, site boundaries and task override passed")
+    cfg.system = "Example rule"
+    cfg.enabled.removeAll()
+    cfg.notes = "TEST NOTES"
+    cfg.history = 0
+    cfg.voice = false
+    cfg.title = false
+    second.chat.turns = [proposal]
+    let custom = dir.appendingPathComponent("writing.txt")
+    try "Sample 1".write(to: custom, atomically: true, encoding: .utf8)
+    cfg.custom = [custom.path]
+    cfg.update(second.site) { $0.assignments[custom.path] = WritingTask.proof.rawValue }
+    let taskOnly = try cfg.plan(second.site, task: .proof, request: "")
+    let otherTask = try cfg.plan(second.site, task: .social, request: "")
+    let otherSite = try cfg.plan(growth, task: .proof, request: "")
+    precondition(taskOnly.blocks.count == 1 && otherTask.blocks.isEmpty && otherSite.blocks.isEmpty)
+    cfg.update(second.site) { $0.assignments[custom.path] = "Always" }
+    let packet = try second.chat.build(.codex, second, cfg)
+    precondition(
+      packet.system.contains("Example rule") && packet.system.contains("Sample 1")
+        && packet.message.contains("TEST NOTES"))
+    precondition(
+      !packet.message.contains("Tighten") && !packet.message.contains("category:")
+        && !packet.message.contains("hello") && !packet.message.contains("revision examples"))
+    try "Sample 2".write(to: custom, atomically: true, encoding: .utf8)
+    cfg.history = 1
+    cfg.full = true
+    cfg.metadata = true
+    let updated = try second.chat.build(.codex, second, cfg)
+    precondition(
+      updated.system.contains("Sample 2") && updated.message.contains("category:")
+        && updated.message.contains("hello") && updated.message.contains("Tighten"))
+    let isolated = try second.chat.build(.claude, second, cfg)
+    precondition(
+      !isolated.message.contains("Tighten") && isolated.preview(.agy).contains(isolated.combined))
+    let key = UUID().uuidString
+    let prefs = UserDefaults(suiteName: key)!
+    try cfg.save(prefs)
+    precondition(PromptSettings.load(prefs) == cfg)
+    var legacy = try JSONSerialization.jsonObject(with: JSONEncoder().encode(cfg)) as! [String: Any]
+    legacy.removeValue(forKey: "profiles")
+    legacy.removeValue(forKey: "adaptive")
+    prefs.set(try JSONSerialization.data(withJSONObject: legacy), forKey: PromptSettings.key)
+    let migrated = PromptSettings.load(prefs)
+    precondition(
+      migrated.system == cfg.system && migrated.enabled == cfg.enabled && migrated.adaptive != false
+    )
+    print("Existing settings preserved")
+    prefs.removePersistentDomain(forName: key)
+    try FileManager.default.removeItem(at: custom)
+    do {
+      _ = try second.chat.build(.codex, second, cfg)
+      fatalError("Missing file silently ignored")
+    } catch {}
+    print("Prompt composition, live reload, history scope, persistence and missing files passed")
+    second.open(Post(file.path, file.text + " More."))
+    precondition(second.conflict)
+    print(
+      "Draft recovery, Unicode selection, front matter, AI exclusion, conflict detection passed")
+  }
+}
+
+extension Drafts {
+  @MainActor static func checkNewPosts() throws {
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    for site in Site.all {
+      let m = Model()
+      m.store = Store(root: dir)
+      m.site = site
+      let seed = PostSeed(title: "Café life", slug: PostSeed.slugify("Café life"), kind: .study)
+      let new = seed.make(site, site.destinations[0], toml: site.personal, outline: true)
+      precondition(new.path.hasSuffix("cafe-life.md") && new.body.contains("## Results"))
+      try m.beginPost(new, request: "Draft from these notes")
+      precondition(
+        m.changed && !m.conflict && m.chat.rewrite && m.assistant && m.post.text == new.text)
+      let list = try m.store.localPosts(site, excluding: [])
+      precondition(list.count == 1 && list.first?.path == new.path)
+      let other = Model()
+      other.site = site
+      other.store = m.store
+      other.open(list[0])
+      precondition(other.changed && !other.conflict && other.post.body == new.body)
+      other.open(Post(new.path, "unrelated version"))
+      precondition(other.conflict)
+      other.open(list[0])
+      other.restoreOrDelete()
+      let gone = try m.store.localPosts(site, excluding: [])
+      precondition(gone.isEmpty)
+    }
+    _ = NSApplication.shared
+    let scroll = WritingView.scrollableTextView()
+    guard let view = scroll.documentView as? WritingView else {
+      throw Failure("Missing writing view")
+    }
+    let window = NSWindow(
+      contentRect: NSRect(x: 0, y: 0, width: 480, height: 280), styleMask: [.titled],
+      backing: .buffered, defer: false)
+    window.contentView = scroll
+    view.string = "Hello world\nNext line"
+    window.makeFirstResponder(view)
+    view.setSelectedRange(NSRange(location: 11, length: 0))
+    func key(_ code: UInt16, _ flags: NSEvent.ModifierFlags) {
+      let arrow = String(
+        UnicodeScalar(code == 123 ? NSLeftArrowFunctionKey : NSRightArrowFunctionKey)!)
+      view.keyDown(
+        with: NSEvent.keyEvent(
+          with: .keyDown, location: .zero, modifierFlags: flags.union([.function, .numericPad]),
+          timestamp: 0, windowNumber: window.windowNumber, context: nil, characters: arrow,
+          charactersIgnoringModifiers: arrow, isARepeat: false, keyCode: code)!)
+    }
+    key(123, .option)
+    precondition(view.selectedRange().location == 6)
+    key(123, .command)
+    precondition(view.selectedRange().location == 0)
+    key(124, [.command, .shift])
+    precondition(view.selectedRange() == NSRange(location: 0, length: 11))
+    print("New drafts, restore, collision, delete and native word and line navigation passed")
+  }
+  static func checkLearning() throws {
+    var site = Site(
+      name: "owner/repo", folder: "github-owner+repo", slug: "owner/repo", branch: "release",
+      root: "")
+    let options = FolderOption.detect([
+      "content/a.md", "content/blog/year/a.mdx", "docs/b.markdown", "index.md",
+    ])
+    precondition(options.count == 4 && options.first?.id == "content/blog/")
+    site.folders = ["content/"]
+    precondition(site.contains("content/a.md") && !site.contains("content/blog/year/a.mdx"))
+    let key = UUID().uuidString
+    let prefs = UserDefaults(suiteName: key)!
+    defer { prefs.removePersistentDomain(forName: key) }
+    let list = RepositoryList(defaults: prefs)
+    try list.save([site])
+    precondition(list.read() == [site])
+    let sample = Post(
+      "x.md",
+      "---\nauthor: Sam\n---\n"
+        + String(repeating: "I wrote a line. Do you like it? I tested 5 examples. ", count: 12))
+    let description = try VoiceAnalysis.describe([sample])
+    precondition(
+      sample.author == "Sam" && !description.contains("Sam")
+        && !description.contains("wrote a line") && description.contains("33%"))
+    let session = UUID()
+    let history = [
+      Revision(
+        time: Date(), site: site.name, path: "a.md", before: "---\ntitle: hidden\n---\nBefore",
+        after: "Intermediate", session: session),
+      Revision(
+        time: Date(), site: site.name, path: "a.md", before: "Intermediate", after: "After",
+        session: session),
+      Revision(time: Date(), site: site.name, path: "b.md", before: "Cut\nKeep", after: "Keep"),
+      Revision(
+        time: Date(), site: site.name, path: "a.md", before: "AI", after: "Proposal", author: "AI"),
+      Revision(
+        time: Date(), site: site.name, path: "a.md", before: "Restore", after: "Proposal",
+        author: "Restore"),
+      Revision(time: Date(), site: "other", path: "x.md", before: "Private", after: "Other"),
+    ]
+    let examples = EditExample.collect(history.reversed(), site: site)
+    precondition(examples.map(\.diff) == ["- Cut", "- Before\n+ After"])
+    let request = EditExample.packet(examples)
+    precondition(!request.message.contains(".md") && !request.message.contains("hidden"))
+    var cfg = PromptSettings()
+    cfg.update(site) {
+      $0.learned = "Be specific"
+      $0.voiceProfile = description
+    }
+    precondition(!cfg.instructions(site, .edit, GuidePlan()).contains("Be specific"))
+    cfg.update(site) {
+      $0.useProfile = true
+      $0.useLearned = true
+    }
+    try cfg.save(prefs)
+    let saved = PromptSettings.load(prefs)
+    precondition(
+      saved.instructions(site, .voice, GuidePlan()).contains(description)
+        && saved.instructions(site, .edit, GuidePlan()).contains("Be specific"))
+    precondition(
+      !saved.instructions(site, .proof, GuidePlan()).contains("Be specific")
+        && !saved.instructions(.empty, .edit, GuidePlan()).contains(description))
+    let plan = try saved.plan(site, task: .voice, request: "")
+    precondition(plan.blocks.isEmpty)
+    print("Folder boundaries, profiles, session cuts, AI exclusion and opt-in rules passed")
+    if CommandLine.arguments.contains("--synthetic-analysis") {
+      let edits = [
+        (
+          "It is worth noting that the park closed before sunset.", "The park closed before sunset."
+        ),
+        (
+          "It is worth noting that the bus arrived ten minutes late.",
+          "The bus arrived ten minutes late."
+        ),
+        ("It is worth noting that we won the debate.", "We won the debate."),
+      ].enumerated().map {
+        EditExample(
+          id: $0.offset, path: "\($0.offset).md", date: Date(),
+          diff: "- " + $0.element.0 + "\n+ " + $0.element.1)
+      }
+      let packet = EditExample.packet(edits)
+      var answer = ""
+      try StreamJob().run(.codex, packet.message, system: packet.system) { answer += $0 }
+      print("Synthetic response", String(answer.prefix(500)))
+    }
+  }
+}
+
+extension Drafts {
+  static func checkTrials() throws {
+    let site = Site.all[0]
+    let body = """
+      I got to the station early on Saturday. Too early. The doors were locked and the next train was due in thirty minutes. I walked around the block to keep warm. The little shop by the crossing was open so I went inside and bought a notebook. It cost three dollars. I sat by the window and filled the first two pages with ideas for my garden. A row of peas. Maybe tomatoes if we get enough sun this year. When I looked up the train was already at the platform. I ran across the road and made it just before the doors closed. The notebook is still on my desk.
+      """
+    let posts = (1...5).map {
+      Post("content/blog/\($0).md", "---\nauthor: Test\n---\nSample \($0). " + body)
+    }
+    let v = VoiceVersion(
+      text: "Use a few short fragments mixed with first-person narrative.", sources: [posts[0].id])
+    let old = VoiceVersion(text: "Long sentences.", sources: [posts[1].id])
+    let p = VoiceProgress(
+      posts: posts + [Post("duplicate.md", posts[0].text)], site: site, history: [], version: v,
+      against: old)
+    precondition(p.passages.count == 3 && !p.passages[0].text.contains("author:"))
+    precondition(VoiceAnalysis.training(posts).count == 2)
+    var rounds = [TrialRound]()
+    for (i, sample) in p.passages.enumerated() {
+      var calls = 0
+      let r = try VoiceTrial.round(sample, current: v, baseline: old, reverse: i != 0) {
+        _, system, input in
+        calls += 1
+        if calls == 1 { return "outline" }
+        if calls <= 3 {
+          precondition(input == "outline")
+          return system.contains(v.text) ? "new draft" : "old draft"
+        }
+        precondition(!input.contains(v.text) && !input.contains(old.text))
+        if i == 2 { return "A" }
+        return input.contains("\nA\nnew draft") ? "A" : "B"
+      }
+      precondition(calls == 5 && r.current == "new draft" && r.baseline == "old draft")
+      rounds.append(r)
+    }
+    let trial = VoiceTrial(current: v, baseline: old, engine: "simulated", rounds: rounds)
+    precondition(trial.wins == 2 && trial.losses == 0 && rounds.last?.outcome == "Split")
+    precondition(
+      VoiceTrial.prior(to: v, in: [trial]) == nil
+        && VoiceTrial.prior(to: old, in: [trial])?.id == trial.id)
+    let store = Store(
+      root: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
+    defer { try? FileManager.default.removeItem(at: store.root) }
+    try store.save([trial], VoiceTrial.file(site))
+    let saved = try VoiceTrial.load(store, site)
+    precondition(saved.first?.wins == 2)
+    let invalid = try? VoiceTrial.round(p.passages[0], current: v, baseline: old, reverse: false) {
+      _, _, _ in "invalid"
+    }
+    precondition(invalid == nil)
+    let a = Post(
+      "content/blog/a.md",
+      "---\ntitle: Train stations\n---\n[Old](b.md) [Outside](https://example.org/blog/c/)")
+    let b = Post("content/blog/b.md", "---\ntitle: Train timetable\n---\n")
+    let c = Post("content/blog/c.md", "---\ntitle: Train routes\n---\n")
+    let map = TopicIndex([a, b, c], site)
+    precondition(map.incoming[b.id] == [a.id] && map.isolated.map(\.id) == [a.id, c.id])
+    precondition(
+      !map.suggestions(b).contains { $0.path == a.path } && map.suggestions(c).count == 2)
+    print("Blind reversal, split votes, holdouts, history and isolated link recommendations passed")
+    if CommandLine.arguments.contains("--synthetic-trial") {
+      let sample = TestPassage(Post("station.md", body))!
+      let r = try VoiceTrial.round(sample, current: v, baseline: .plain, reverse: true) {
+        label, system, input in
+        var reply = ""
+        try StreamJob().run(.codex, input, system: system) { reply += $0 }
+        print(label, reply.count)
+        return reply
+      }
+      print("Synthetic Codex comparison", r.outcome, r.votes)
+    }
+  }
+}
+
+extension Drafts {
+  @MainActor static func checkLinks() throws {
+    let m = Model()
+    let site = m.site
+    let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    m.store = Store(root: dir)
+    defer { try? FileManager.default.removeItem(at: dir) }
+    let body = "🌐 We added internal links to help readers find related posts."
+    let meta = "---\r\ntitle: Publishing tips\r\nprivate: OMIT_THIS\r\n---\r\n"
+    let source = Post(
+      "content/blog/tips.md",
+      meta + body
+        + "\r\n```\r\ninternal links in code are bad\r\n```\r\n[already linked](https://example.com)\r\n"
+    )
+    let target = Post(
+      "content/blog/links.md",
+      "+++\ntitle = \"Internal links\"\ndescription = \"How to choose and place internal links in blog articles.\"\n+++\n"
+    )
+    let plan = LinkPlan(site: site, source: source, target: target)
+    let route = plan.route
+    precondition(route == "/blog/links/" && plan.lines.count == 1 && plan.lines[0].id == 5)
+    precondition(
+      LinkPlan(site: Site.all[1], source: source, target: Post("src/content/blog/tips.md", "abc"))
+        .route == "/blog/tips")
+    precondition(!LinkPlan.valid("//outside") && !LinkPlan.valid("/escape)[]"))
+    let packet = plan.prompt(route)
+    precondition(!packet.message.contains("OMIT_THIS") && !packet.message.contains("example.com"))
+    let anchor = try plan.parse(#"{"line":5,"anchor":"internal links"}"#)
+    precondition(
+      (try? plan.match(5, "ternal links")) == nil && (try? plan.match(7, "internal links")) == nil)
+    precondition(plan.candidates().first?.anchor == "internal links")
+    let sample = try LinkPlan.connectionSample()
+    let fields = sample["state"] as! [String: String]
+    precondition(
+      sample["model"] as? String == "jev-latest" && fields.count == 6
+        && fields["anchor"] == "planting guide")
+    let denied = try? LinkPlan.score(["answers": [:]])
+    precondition(denied == nil)
+    let bodyFields = plan.jevBody(anchor, route)["state"] as! [String: String]
+    precondition(bodyFields.count == 6 && bodyFields["anchor"] == "internal links")
+    let score = try LinkPlan.score(["answers": ["link": ["noul": 0.91]]])
+    precondition(
+      score == 0.91 && (try? LinkPlan.score(["answers": ["link": ["noul": true]]])) == nil)
+    m.posts = [source, target]
+    m.open(target)
+    try m.applyLink(plan, anchor, route)
+    let saved = try m.linkDraft(source.id)
+    let expected = source.text.replacingOccurrences(
+      of: "added internal links", with: "added [internal links](/blog/links/)")
+    precondition(
+      saved.text.utf8.elementsEqual(expected.utf8) && saved.base == source.text
+        && m.selected?.id == target.id && m.dirty.contains(source.id))
+    let history = try m.store.history()
+    precondition(
+      history.count == 1 && history[0].before == source.text && history[0].after == expected
+        && history[0].author == "AI")
+    precondition((try? m.applyLink(plan, anchor, route)) == nil)
+    let duplicate = LinkPlan(site: site, source: Post(source.id, saved.text), target: target)
+    precondition((try? duplicate.check(route)) == nil)
+    m.open(source)
+    m.edit(source.text + "New content")
+    m.save(true)
+    precondition((try? m.applyLink(plan, anchor, route)) == nil)
+    let active = LinkPlan(site: site, source: m.post, target: target)
+    try m.applyLink(active, anchor, route)
+    precondition(m.draft.text.hasSuffix("New content") && m.draft.text.contains("[internal links]"))
+    print(
+      "Link route, six Jev fields, duplicate guard, stale checks, Unicode and draft preservation passed"
+    )
+    if CommandLine.arguments.contains("--synthetic-link") {
+      var answer = ""
+      try StreamJob().run(.codex, packet.message, system: packet.system) { answer += $0 }
+      let picked = try plan.parse(answer)
+      print("Synthetic Codex link", picked.line.id, picked.anchor)
+    }
+  }
+}

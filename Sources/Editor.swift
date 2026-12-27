@@ -1,0 +1,370 @@
+import JavaScriptCore
+import SwiftUI
+import UniformTypeIdentifiers
+import WebKit
+
+enum Mark: Int, CaseIterable {
+  case long, passive, adverb, filler
+  var name: String { ["Long sentence", "Possible passive", "Adverb", "Filler"][rawValue] }
+  var color: NSColor {
+    let hex = [0xFFBA54, 0x6BE7B7, 0x83CAFF, 0xF3A1F5][rawValue]
+    return NSColor(
+      srgbRed: CGFloat(hex >> 16) / 255, green: CGFloat(hex >> 8 & 255) / 255,
+      blue: CGFloat(hex & 255) / 255, alpha: 1)
+  }
+  var rule: String {
+    [
+      #"[^.!?\n]+"#,
+      #"(?i)\b(?:am|are|is|was|were|be|been|being)\s+(?:\w+ed|written|made|built|given|seen|done|taken|sent|shown|known)\b"#,
+      #"(?i)\b(?!only\b|family\b|early\b|friendly\b|likely\b|monthly\b|weekly\b|daily\b)[a-z]{3,}ly\b"#,
+      #"(?i)\b(?:very|really|just|in order to|kind of|sort of|a little bit|quite)\b"#,
+    ][rawValue]
+  }
+}
+struct Analysis {
+  var words = 0
+  var marks: [Mark: [NSRange]] = [:]
+  static let rules = Mark.allCases.map { try! NSRegularExpression(pattern: $0.rule) }
+  static let ignore = try! NSRegularExpression(
+    pattern: "(?ms)^```.*?^```[^\\n]*|^#+ [^\\n]*|`[^`\\n]*`|https?://[^\\s)]+")
+  init(_ s: String) {
+    let ns = s as NSString
+    let range = NSRange(location: 0, length: ns.length)
+    let skip = Self.ignore.matches(in: s, range: range).map { $0.range }
+    words = s.split(whereSeparator: { $0.isWhitespace }).count
+    for mark in Mark.allCases {
+      marks[mark] = Self.rules[mark.rawValue].matches(in: s, range: range).compactMap {
+        let r = $0.range
+        if skip.contains(where: { $0.location <= r.location && NSMaxRange($0) >= NSMaxRange(r) }) {
+          return nil
+        }
+        if mark == .long
+          && ns.substring(with: r).split(whereSeparator: { $0.isWhitespace }).count < 25
+        {
+          return nil
+        }
+        return r
+      }
+    }
+  }
+}
+
+func face(_ size: CGFloat, bold: Bool = false) -> NSFont {
+  let f = NSFont(name: "InterVariable", size: size) ?? NSFont.systemFont(ofSize: size)
+  return bold ? NSFontManager.shared.convert(f, toHaveTrait: .boldFontMask) : f
+}
+// AppKit still interprets keys, including custom bindings, selection and input methods.
+final class WritingView: NSTextView {
+  private var glide: CALayer?
+  private var savedInk: NSColor?
+  private func stopGlide() {
+    glide?.removeFromSuperlayer()
+    glide = nil
+    if let savedInk {
+      insertionPointColor = savedInk
+      self.savedInk = nil
+    }
+  }
+  private func caretRect() -> NSRect? {
+    guard let window, selectedRange().length == 0, selectedRanges.count == 1, !hasMarkedText()
+    else { return nil }
+    let screen = firstRect(forCharacterRange: selectedRange(), actualRange: nil)
+    let rect = convert(window.convertFromScreen(screen), from: nil)
+    guard rect.height > 0, visibleRect.contains(rect.origin) else { return nil }
+    return NSRect(
+      x: rect.minX.rounded(), y: rect.minY.rounded(), width: 2, height: rect.height.rounded())
+  }
+  override func keyDown(with event: NSEvent) {
+    let animate =
+      (123...126).contains(event.keyCode) && !event.modifierFlags.contains(.shift)
+      && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    let previous = animate ? glide?.presentation()?.frame ?? caretRect() : nil
+    let origin = visibleRect.origin
+    stopGlide()
+    super.keyDown(with: event)
+    guard let previous, let next = caretRect(), origin == visibleRect.origin, let layer,
+      window?.firstResponder === self
+    else { return }
+    let distance = hypot(previous.minX - next.minX, previous.minY - next.minY)
+    guard distance > 3, distance < 480, abs(previous.minY - next.minY) < next.height * 2.5 else {
+      return
+    }
+    let bar = CALayer()
+    bar.frame = next
+    bar.cornerRadius = 1
+    bar.backgroundColor = insertionPointColor.cgColor
+    savedInk = insertionPointColor
+    insertionPointColor = .clear
+    glide = bar
+    layer.addSublayer(bar)
+    let motion = CABasicAnimation(keyPath: "position")
+    motion.fromValue = CGPoint(x: previous.midX, y: previous.midY)
+    motion.toValue = bar.position
+    motion.duration = min(0.105, 0.047 + distance / 3400)
+    motion.timingFunction = CAMediaTimingFunction(controlPoints: 0.18, 0.78, 0.27, 1)
+    CATransaction.begin()
+    CATransaction.setCompletionBlock { [weak self, weak bar] in
+      guard let self, let bar, self.glide === bar else { return }
+      self.stopGlide()
+    }
+    bar.add(motion, forKey: "jump")
+    CATransaction.commit()
+  }
+  override func mouseDown(with event: NSEvent) {
+    stopGlide()
+    super.mouseDown(with: event)
+  }
+  override func resignFirstResponder() -> Bool {
+    stopGlide()
+    return super.resignFirstResponder()
+  }
+}
+
+struct Manuscript: NSViewRepresentable {
+  @Binding var text: String
+  let source: Bool
+  let model: Model
+  let look: Look
+  let highlight: Bool
+  let stats: Analysis
+  let analyzed: String
+  @MainActor class Delegate: NSObject, NSTextViewDelegate {
+    var lastLook: Look?
+    var lastStyled: String?
+    var lastHighlight: Bool?
+    var owner: Manuscript
+    init(_ owner: Manuscript) { self.owner = owner }
+    private var lastY: CGFloat?
+    private var scheduled = false
+    private var lastSize = NSSize.zero
+    private var mapped: String?
+    private weak var mappedPage: WKWebView?
+    private weak var mappedSnapshot: SiteSnapshot?
+    @objc func scrolled(_ note: Notification) {
+      guard let clip = note.object as? NSClipView, clip.bounds.minY != lastY else { return }
+      lastY = clip.bounds.minY
+      guard owner.model.mode == .split, owner.model.syncScroll, !scheduled else { return }
+      scheduled = true
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.016) { [weak self] in
+        self?.scheduled = false
+        self?.sync()
+      }
+    }
+    func sync() {
+      let model = owner.model
+      guard model.mode == .split, model.syncScroll, let web = model.previewWeb, web.window != nil,
+        !web.isLoading,
+        let view = model.editor, let clip = view.enclosingScrollView?.contentView,
+        let layout = view.layoutManager, view.textContainer != nil
+      else { return }
+      let span = view.bounds.height - clip.bounds.height
+      guard span > 1 else { return }
+      let position = max(0, min(span, clip.bounds.minY))
+      var args: [String: Any] = ["y": Double(position), "span": Double(span)]
+      if mapped != view.string || mappedPage !== web
+        || mappedSnapshot !== model.prepared.queue.value || lastSize != view.bounds.size
+      {
+        let ns = view.string as NSString
+        var i = 0
+        var points = [[String: Any]]()
+        while i < ns.length {
+          let range = ns.paragraphRange(for: NSRange(location: i, length: 0))
+          i = NSMaxRange(range)
+          let line = ns.substring(with: range).trimmingCharacters(in: .whitespacesAndNewlines)
+          if line.isEmpty { continue }
+          let g = layout.glyphIndexForCharacter(at: range.location)
+          let y =
+            layout.lineFragmentRect(forGlyphAt: g, effectiveRange: nil).minY
+            + view.textContainerOrigin.y
+          points.append(["text": String(line.prefix(150)), "y": Double(y)])
+        }
+        args["points"] = points
+        lastSize = view.bounds.size
+        mapped = view.string
+        mappedSnapshot = model.prepared.queue.value
+        mappedPage = web
+      }
+      web.callAsyncJavaScript(
+        "window.folioScroll?.(data)", arguments: ["data": args], in: nil, in: .defaultClient,
+        completionHandler: nil)
+    }
+    func textDidChange(_ note: Notification) {
+      guard let view = note.object as? NSTextView else { return }
+      owner.text = view.string
+    }
+  }
+  func makeCoordinator() -> Delegate { Delegate(self) }
+  func makeNSView(context: Context) -> NSScrollView {
+    let scroll = WritingView.scrollableTextView()
+    let view = scroll.documentView as! NSTextView
+    view.wantsLayer = true
+    view.isRichText = false
+    view.allowsUndo = true
+    view.usesFindBar = true
+    view.isAutomaticQuoteSubstitutionEnabled = false
+    view.isAutomaticDashSubstitutionEnabled = false
+    view.isAutomaticTextReplacementEnabled = false
+    view.isAutomaticSpellingCorrectionEnabled = false
+    view.textContainerInset = NSSize(width: 4, height: 14)
+    view.backgroundColor = .white
+    view.textColor = NSColor(white: 0.1, alpha: 1)
+    view.font = source ? .monospacedSystemFont(ofSize: 14, weight: .regular) : look.font
+    let style = NSMutableParagraphStyle()
+    style.lineSpacing = source ? 4 : 7
+    view.defaultParagraphStyle = style
+    view.string = text
+    view.delegate = context.coordinator
+    scroll.contentView.postsBoundsChangedNotifications = true
+    NotificationCenter.default.addObserver(
+      context.coordinator, selector: #selector(Delegate.scrolled(_:)),
+      name: NSView.boundsDidChangeNotification, object: scroll.contentView)
+    model.editor = view
+    return scroll
+  }
+  func updateNSView(_ scroll: NSScrollView, context: Context) {
+    let view = scroll.documentView as! NSTextView
+    context.coordinator.owner = self
+    if context.coordinator.lastLook != look {
+      view.backgroundColor = NSColor(look.canvas)
+      view.insertionPointColor = NSColor(look.accent)
+      view.textColor = NSColor(look.text)
+      scroll.backgroundColor = NSColor(look.canvas)
+      context.coordinator.lastLook = look
+      context.coordinator.lastStyled = nil
+    }
+    if view.string != text {
+      view.string = text
+      view.undoManager?.removeAllActions()
+    }
+    guard !source, analyzed == text, let layout = view.layoutManager else { return }
+    let delegate = context.coordinator
+    guard delegate.lastStyled != text || delegate.lastHighlight != highlight else { return }
+    delegate.lastHighlight = highlight
+    let range = NSRange(location: 0, length: (text as NSString).length)
+    layout.removeTemporaryAttribute(.underlineStyle, forCharacterRange: range)
+    layout.removeTemporaryAttribute(.underlineColor, forCharacterRange: range)
+    layout.removeTemporaryAttribute(.backgroundColor, forCharacterRange: range)
+    if delegate.lastStyled != text, !view.hasMarkedText(), let storage = view.textStorage {
+      delegate.lastStyled = text
+      storage.beginEditing()
+      storage.addAttribute(.font, value: look.font, range: range)
+      for match in (try! NSRegularExpression(pattern: #"(?m)^#{1,6} .+$|\*\*[^*\n]+\*\*"#)).matches(
+        in: text, range: range)
+      {
+        let heading = (text as NSString).character(at: match.range.location) == 35
+        storage.addAttribute(
+          .font,
+          value: NSFontManager.shared.convert(
+            heading ? NSFontManager.shared.convert(look.font, toSize: 23) : look.font,
+            toHaveTrait: .boldFontMask), range: match.range)
+      }
+      storage.endEditing()
+    }
+    layout.removeTemporaryAttribute(.foregroundColor, forCharacterRange: range)
+    let links = try! NSRegularExpression(pattern: #"\[([^\]\n]+)\](\([^\n)]*\))"#)
+    for match in links.matches(in: text, range: range) {
+      layout.addTemporaryAttribute(
+        .foregroundColor, value: NSColor(look.accent), forCharacterRange: match.range(at: 1))
+      layout.addTemporaryAttribute(
+        .foregroundColor, value: NSColor(look.subtle), forCharacterRange: match.range(at: 2))
+    }
+    if highlight {
+      for m in Mark.allCases {
+        for r in stats.marks[m] ?? [] {
+          if m == .long {
+            layout.addTemporaryAttributes(
+              [
+                .backgroundColor: m.color.withAlphaComponent(look == .midnight ? 0.20 : 0.32),
+                .underlineStyle: NSUnderlineStyle.thick.rawValue,
+                .underlineColor: m.color.withAlphaComponent(0.9),
+              ], forCharacterRange: r)
+          } else {
+            layout.addTemporaryAttributes(
+              [.backgroundColor: m.color, .foregroundColor: NSColor(white: 0.07, alpha: 1)],
+              forCharacterRange: r)
+          }
+        }
+      }
+    }
+  }
+}
+
+enum Renderer {
+  static func page(_ post: Post) -> String {
+    let js = JSContext()!
+    guard let url = Bundle.main.url(forResource: "marked.min", withExtension: "js"),
+      let lib = try? String(contentsOf: url, encoding: .utf8)
+    else { return "Preview renderer unavailable" }
+    js.evaluateScript(lib)
+    js.setObject(post.body, forKeyedSubscript: "body" as NSString)
+    let html = js.evaluateScript("marked.parse(body)")?.toString() ?? ""
+    let title = post.title.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(
+      of: "<", with: "&lt;")
+    return """
+      <!doctype html><meta charset=utf-8><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data: folio-asset:; base-uri 'none'; form-action 'none'">
+      <style>body{max-width:680px;margin:42px auto;padding:0 38px 120px;color:#18181a;font:17px/1.72 Inter,-apple-system,sans-serif;overflow-wrap:anywhere}h1,h2,h3{line-height:1.18;letter-spacing:-.025em}h1{font-size:34px}h2{margin-top:1.8em}blockquote{margin:1em 0;padding:0 20px;border-left:3px solid #ccc}pre,code{background:#f5f5f5;font-size:14px}pre{overflow:auto;padding:16px}a{color:#205bbe}table{border-collapse:collapse}td,th{border:1px solid #ddd;padding:6px}img{max-width:100%}</style>
+      <h1>\(title)</h1>\(html)
+      """
+  }
+}
+final class LocalAssets: NSObject, WKURLSchemeHandler {
+  let root: URL
+  init(_ site: Site) {
+    root = site.repo.appendingPathComponent(
+      FileManager.default.fileExists(atPath: site.repo.appendingPathComponent("static").path)
+        ? "static" : "public"
+    )
+    .resolvingSymlinksInPath()
+  }
+  func webView(_ webView: WKWebView, start task: WKURLSchemeTask) {
+    guard let url = task.request.url, url.host == "site" else {
+      task.didFailWithError(URLError(.badURL))
+      return
+    }
+    let file = root.appendingPathComponent(url.path).standardizedFileURL.resolvingSymlinksInPath()
+    guard file.path.hasPrefix(root.path + "/"),
+      ["jpeg", "jpg", "png", "webp", "gif", "avif"].contains(file.pathExtension.lowercased()),
+      let mime = UTType(filenameExtension: file.pathExtension)?.preferredMIMEType,
+      let data = try? Data(contentsOf: file, options: .mappedIfSafe)
+    else {
+      task.didFailWithError(URLError(.fileDoesNotExist))
+      return
+    }
+    task.didReceive(
+      URLResponse(
+        url: url, mimeType: mime, expectedContentLength: data.count, textEncodingName: nil))
+    task.didReceive(data)
+    task.didFinish()
+  }
+  func webView(_ webView: WKWebView, stop task: WKURLSchemeTask) {}
+}
+struct Preview: NSViewRepresentable {
+  let site: Site
+  let post: Post
+  var model: Model? = nil
+  class Delegate: NSObject, WKNavigationDelegate {
+    func webView(
+      _ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
+      decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
+    ) {
+      decisionHandler(
+        (action.request.url?.absoluteString == "about:blank"
+          || action.request.url?.absoluteString == "folio-asset://site/")
+          && action.navigationType == .other ? .allow : .cancel)
+    }
+  }
+  func makeCoordinator() -> Delegate { Delegate() }
+  func makeNSView(context: Context) -> WKWebView {
+    let config = WKWebViewConfiguration()
+    config.defaultWebpagePreferences.allowsContentJavaScript = false
+    config.setURLSchemeHandler(LocalAssets(site), forURLScheme: "folio-asset")
+    config.websiteDataStore = .nonPersistent()
+    PreviewSelection.install(config)
+    let web = WKWebView(frame: .zero, configuration: config)
+    model?.previewWeb = web
+    web.navigationDelegate = context.coordinator
+    web.loadHTMLString(Renderer.page(post), baseURL: URL(string: "folio-asset://site/"))
+    return web
+  }
+  func updateNSView(_ web: WKWebView, context: Context) {}
+}

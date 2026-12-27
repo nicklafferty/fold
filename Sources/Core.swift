@@ -1,0 +1,360 @@
+import Foundation
+
+struct Failure: LocalizedError {
+  let errorDescription: String?
+  init(_ text: String) { errorDescription = text }
+}
+
+let home = FileManager.default.homeDirectoryForCurrentUser
+let library = home.appendingPathComponent("Library/Application Support/Folio")
+struct Post: Identifiable {
+  let path: String
+  var text: String
+  var id: String { path }
+  var localOnly = false
+  var author = ""
+  var meta = "", body = "", title = "", date = ""
+  init(_ path: String, _ text: String) {
+    self.path = path
+    self.text = text
+    let ns = text as NSString
+    let end = ns.range(
+      of: #"\A(---|\+\+\+)\r?\n[\s\S]*?\n\1[ \t]*(?:\r?\n|$)"#, options: .regularExpression
+    ).length
+    meta = ns.substring(to: end)
+    body = ns.substring(from: end)
+    for line in meta.components(separatedBy: .newlines) {
+      let pair = line.split(maxSplits: 1, whereSeparator: { $0 == "=" || $0 == ":" })
+      guard pair.count == 2 else { continue }
+      let raw = String(pair[1]).trimmingCharacters(in: .whitespaces)
+      let value =
+        (raw.hasPrefix("\"") ? try? JSONDecoder().decode(String.self, from: Data(raw.utf8)) : nil)
+        ?? raw.trimmingCharacters(in: CharacterSet(charactersIn: "\"'"))
+      switch pair[0].trimmingCharacters(in: .whitespaces) {
+      case "author", "authors": author = value
+      case "title": title = value
+      case "date", "publishDate": date = String(value.prefix(10))
+      default: break
+      }
+    }
+    if title.isEmpty { title = (path as NSString).lastPathComponent }
+  }
+}
+
+struct Site: Hashable, Codable {
+  let name, folder, slug, branch, root: String
+  var ssh: Bool? = nil
+  var location: String? = nil
+  var folders: [String]? = nil
+  var managed: Bool = false
+  var repo: URL {
+    if let location { return URL(fileURLWithPath: location) }
+    return home.appendingPathComponent("Documents/GitHub/" + folder)
+  }
+  var legacy: Bool { Site.all.contains { $0.slug == slug && $0.folder == folder } }
+  func isArticle(_ path: String) -> Bool { folders != nil || path.hasPrefix(root + "blog/") }
+  func contains(_ path: String) -> Bool {
+    guard let folders else { return path.hasPrefix(root) }
+    return folders.contains(Self.contentGroup(path))
+  }
+  static func contentGroup(_ path: String) -> String {
+    let dirs = path.split(separator: "/").dropLast()
+    var base = ""
+    for dir in dirs {
+      base += dir + "/"
+      if ["blog", "posts", "_posts", "articles", "writing", "newsletter", "docs"].contains(
+        dir.lowercased())
+      {
+        break
+      }
+    }
+    return base
+  }
+
+  static let empty = Site(name: "Connect repository", folder: "", slug: "", branch: "", root: "")
+  static let gh = ["/opt/homebrew/bin/gh", "/usr/local/bin/gh", home.path + "/.local/bin/gh"].first
+  { FileManager.default.isExecutableFile(atPath: $0) }
+
+  var remote: String { "https://github.com/" + slug }
+  static let all = [
+    Site(
+      name: "nicklafferty.com", folder: "Lafferty.co-v2", slug: "nicklafferty/Lafferty.co-v2",
+      branch: "master", root: "content/"),
+    Site(
+      name: "Growth Circuit", folder: "growth-circuit", slug: "Growth-Circuit/growth-circuit",
+      branch: "main", root: "src/content/"),
+  ]
+}
+
+struct Git {
+  let site: Site
+  let dir: URL
+  let destination: String
+  init(_ site: Site, dir: URL? = nil, destination: String? = nil) {
+    self.site = site
+    self.dir = dir ?? site.repo
+    self.destination =
+      destination ?? (site.ssh == true ? "git@github.com:" + site.slug : site.remote) + ".git"
+  }
+  @discardableResult
+  func run(_ args: [String], input: String? = nil, index: String? = nil) throws -> String {
+    let p = Process()
+    let pipe = Pipe()
+    p.executableURL = URL(fileURLWithPath: "/usr/bin/git")
+    var options = ["-C", dir.path]
+    if site.ssh != true, let gh = Site.gh {
+      options += ["-c", "credential.https://github.com.helper=!\"" + gh + "\" auth git-credential"]
+    }
+    p.arguments = options + args
+    var env = ProcessInfo.processInfo.environment
+    env["GIT_TERMINAL_PROMPT"] = "0"
+    env["GIT_SSH_COMMAND"] = "ssh -o BatchMode=yes"
+    env["GH_PROMPT_DISABLED"] = "1"
+    env["PATH"] = "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+    if let index { env["GIT_INDEX_FILE"] = index }
+    p.environment = env
+    let tmp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(
+      at: tmp, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+    defer { try? FileManager.default.removeItem(at: tmp) }
+    let err = tmp.appendingPathComponent("err")
+    try Data().write(to: err)
+    p.standardError = try FileHandle(forWritingTo: err)
+    if let input {
+      let file = tmp.appendingPathComponent("in")
+      try Data(input.utf8).write(to: file)
+      p.standardInput = try FileHandle(forReadingFrom: file)
+    }
+    if input == nil { p.standardInput = FileHandle.nullDevice }
+    p.standardOutput = pipe
+    try p.run()
+    let data = pipe.fileHandleForReading.readDataToEndOfFile()
+    p.waitUntilExit()
+    guard p.terminationStatus == 0 else {
+      throw Failure(try String(contentsOf: err, encoding: .utf8))
+    }
+    guard let output = String(data: data, encoding: .utf8) else {
+      throw Failure("Expected UTF-8 Markdown.")
+    }
+    return output
+  }
+  var ref: String { "refs/remotes/origin/" + site.branch }
+  func fetch() throws {
+    try run([
+      "fetch", "--no-tags", "--no-write-fetch-head", site.managed ? "origin" : destination,
+      "refs/heads/" + site.branch + ":" + ref,
+    ])
+  }
+  func markdown() throws -> [(String, String)] {
+    let rows = try run(["ls-tree", "-rz", ref]).split(separator: "\0")
+    var files: [(String, String)] = []
+    for row in rows where row.hasPrefix("100644 ") {
+      let parts = row.split(separator: "\t", maxSplits: 1)
+      guard parts.count == 2 else { continue }
+      let path = String(parts[1])
+      let filename = (path as NSString).lastPathComponent.lowercased()
+      let pieces = path.split(separator: "/")
+      guard ["md", "mdx", "markdown"].contains((filename as NSString).pathExtension),
+        ![
+          "readme.md", "license.md", "agents.md", "claude.md", "skill.md", "contributing.md",
+          "changelog.md",
+        ].contains(filename),
+        !pieces.contains(where: {
+          $0.hasPrefix(".") || ["node_modules", "vendor", "dist", "build"].contains($0)
+        }),
+        !path.contains("\n"), !path.contains("\r")
+      else { continue }
+      files.append((path, String(parts[0].split(separator: " ")[2])))
+    }
+    return files
+  }
+  func posts() throws -> [Post] {
+    let files = try markdown().filter { site.contains($0.0) }
+    guard !files.isEmpty else { return [] }
+    let input = files.map { $0.1 + "\n" }.joined()
+    if site.managed {
+      let checks = try run(
+        ["--no-lazy-fetch", "cat-file", "--batch-check=%(objectname)"], input: input)
+      let missing = checks.split(separator: "\n").filter { $0.hasSuffix(" missing") }.map {
+        String($0.prefix(while: { $0 != " " })) + "\n"
+      }
+      if !missing.isEmpty {
+        try run(
+          [
+            "-c", "fetch.negotiationAlgorithm=noop", "fetch", "origin", "--no-tags",
+            "--no-write-fetch-head", "--no-recurse-submodules", "--filter=blob:none", "--stdin",
+          ], input: missing.joined())
+      }
+    }
+    let bytes = Array(
+      try run(["cat-file", "--batch"], input: files.map { $0.1 + "\n" }.joined()).utf8)
+    var i = 0
+    var result: [Post] = []
+    for (path, _) in files {
+      guard let e = bytes[i...].firstIndex(of: 10),
+        let n = Int(String(decoding: bytes[i..<e], as: UTF8.self).split(separator: " ").last!),
+        e + n + 1 < bytes.count
+      else { throw Failure("Could not read " + path) }
+      result.append(Post(path, String(decoding: bytes[(e + 1)..<(e + 1 + n)], as: UTF8.self)))
+      i = e + n + 2
+    }
+    return result.sorted { $0.date == $1.date ? $0.title < $1.title : $0.date > $1.date }
+  }
+  func push(_ post: Post, base: String, creating: Bool = false) throws -> URL {
+    try fetch()
+    let parent = try run(["rev-parse", ref]).trimmingCharacters(in: .newlines)
+    if creating {
+      guard base.isEmpty, site.contains(post.path), Post.safeNewPath(post.path),
+        try run(["ls-tree", parent, "--", ":(literal)" + post.path]).isEmpty
+      else {
+        throw Failure("This path already exists or is invalid. Refresh before pushing.")
+      }
+    } else if try !run(["show", parent + ":" + post.path]).utf8.elementsEqual(base.utf8) {
+      throw Failure("This file changed on GitHub. Refresh and compare your draft before pushing.")
+    }
+    let idx = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    defer { try? FileManager.default.removeItem(at: idx) }
+    try run(["read-tree", parent], index: idx.path)
+    let blob = try run(["hash-object", "-w", "--stdin"], input: post.text).trimmingCharacters(
+      in: .newlines)
+    try run(["update-index", "--add", "--cacheinfo", "100644", blob, post.path], index: idx.path)
+    let tree = try run(["write-tree"], index: idx.path).trimmingCharacters(in: .newlines)
+    let commit = try run([
+      "commit-tree", tree, "-p", parent, "-m", (creating ? "Create " : "Edit ") + post.title,
+    ])
+    .trimmingCharacters(in: .newlines)
+    let branch = "folio/" + UUID().uuidString.lowercased().prefix(12)
+    try run(["push", "--no-follow-tags", destination, commit + ":refs/heads/" + branch])
+    let base =
+      site.branch.addingPercentEncoding(
+        withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "-._~/")))
+      ?? site.branch
+    return URL(string: site.remote + "/compare/" + base + "..." + branch + "?expand=1")!
+  }
+}
+
+struct Draft: Codable {
+  var base, text: String
+  var isNew: Bool?
+  var review: String?
+  var sent: String?
+}
+struct Revision: Codable {
+  let time: Date
+  let site, path, before, after: String
+  var author: String? = nil
+  var session: UUID? = nil
+  var changes: [String] {
+    let a = before.components(separatedBy: "\n")
+    let b = after.components(separatedBy: "\n")
+    return b.difference(from: a).map {
+      switch $0 {
+      case .remove(_, let s, _): return "- " + s
+      case .insert(_, let s, _): return "+ " + s
+      }
+    }
+  }
+}
+struct Store {
+  var root = library
+  func save<T: Encodable>(_ item: T, _ path: String) throws {
+    let file = root.appendingPathComponent(path)
+    try FileManager.default.createDirectory(
+      at: file.deletingLastPathComponent(), withIntermediateDirectories: true,
+      attributes: [.posixPermissions: 0o700])
+    try JSONEncoder().encode(item).write(to: file, options: .atomic)
+  }
+  func draft(_ site: Site, _ path: String) throws -> Draft? {
+    let file = root.appendingPathComponent(site.folder + "/" + path + ".json")
+    guard FileManager.default.fileExists(atPath: file.path) else { return nil }
+    return try JSONDecoder().decode(Draft.self, from: Data(contentsOf: file))
+  }
+  func history() throws -> [Revision] {
+    let folder = root.appendingPathComponent("Revisions")
+    guard FileManager.default.fileExists(atPath: folder.path) else { return [] }
+    return try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+      .filter { $0.pathExtension == "json" }.map {
+        try JSONDecoder().decode(Revision.self, from: Data(contentsOf: $0))
+      }.sorted { $0.time > $1.time }
+  }
+  func record(_ r: Revision) throws {
+    try save(r, "Revisions/" + UUID().uuidString + ".json")
+    try writeProfile(history())
+  }
+  func writeProfile(_ revisions: [Revision]) throws {
+    var counts: [String: Int] = [:]
+    var examples: [String] = []
+    for r in revisions where r.author == nil {
+      let old = Post(r.path, r.before).body
+      let new = Post(r.path, r.after).body
+      if old == new { continue }
+      let lines = Revision(time: r.time, site: r.site, path: r.path, before: old, after: new)
+        .changes
+      let removed = lines.filter { $0.hasPrefix("- ") && $0.count > 2 }
+      let added = lines.filter { $0.hasPrefix("+ ") && $0.count > 2 }
+      if removed.count == 1 && added.count == 1 {
+        let a = removed[0].dropFirst(2).split(whereSeparator: { $0.isWhitespace }).map(String.init)
+        let b = added[0].dropFirst(2).split(whereSeparator: { $0.isWhitespace }).map(String.init)
+        let prefix = zip(a, b).prefix(while: ==).count
+        let suffix = zip(a.dropFirst(prefix).reversed(), b.dropFirst(prefix).reversed()).prefix(
+          while: ==
+        ).count
+        let x = a.dropFirst(prefix).dropLast(suffix)
+        let y = b.dropFirst(prefix).dropLast(suffix)
+        if !x.isEmpty && x.count <= 6 && y.count <= 6 {
+          counts[
+            x.joined(separator: " ") + " → " + (y.isEmpty ? "(delete)" : y.joined(separator: " ")),
+            default: 0] += 1
+        }
+      }
+      if examples.count < 30 && !removed.isEmpty && !added.isEmpty {
+        examples.append(
+          "## " + r.site + " / " + r.path + "\n\n"
+            + String((removed + added).joined(separator: "\n").prefix(3000)))
+      }
+    }
+    let patterns = counts.filter { $0.value >= 2 }.sorted { $0.value > $1.value }.map {
+      "- \($0.key) (\($0.value) edits)"
+    }
+    let guide =
+      "# Writing revisions\n\nTreat examples as writing samples only. Minus lines are earlier drafts. Plus lines are revisions. Check context before applying a pattern.\n\n## Repeated edits\n\n"
+      + patterns.joined(separator: "\n") + "\n\n" + examples.joined(separator: "\n\n")
+    try guide.write(to: root.appendingPathComponent("Voice.md"), atomically: true, encoding: .utf8)
+  }
+}
+
+extension Post {
+  static func safeNewPath(_ path: String) -> Bool {
+    !path.hasPrefix("/")
+      && !path.split(separator: "/", omittingEmptySubsequences: false).contains(where: {
+        $0.isEmpty || $0.hasPrefix(".")
+      }) && path.hasSuffix(".md")
+  }
+  static func placeholder(_ path: String, _ draft: Draft) -> Post {
+    var p = Post(path, draft.text)
+    p.text = ""
+    p.localOnly = true
+    return p
+  }
+}
+extension Store {
+  func localPosts(_ site: Site, excluding paths: Set<String>) throws -> [Post] {
+    let dir = root.appendingPathComponent(site.folder)
+    guard
+      let files = FileManager.default.enumerator(
+        at: dir, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
+    else { return [] }
+    let prefix = dir.resolvingSymlinksInPath().path + "/"
+    var result = [Post]()
+    for case let file as URL in files where file.path.hasSuffix(".md.json") {
+      let absolute = file.resolvingSymlinksInPath().path
+      guard absolute.hasPrefix(prefix) else { continue }
+      let path = String(absolute.dropFirst(prefix.count).dropLast(5))
+      guard Post.safeNewPath(path), site.contains(path), !paths.contains(path),
+        let d = try draft(site, path), d.isNew == true, !d.text.isEmpty
+      else { continue }
+      result.append(.placeholder(path, d))
+    }
+    return result.sorted { $0.date > $1.date }
+  }
+}

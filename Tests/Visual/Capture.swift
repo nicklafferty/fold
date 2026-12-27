@@ -1,0 +1,495 @@
+import CoreText
+import SwiftUI
+import WebKit
+
+@main @MainActor struct Capture {
+  static let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+  static let output = root.appendingPathComponent(".build/visual/actual")
+  static var entries = [[String: String]]()
+  static let date = Date(timeIntervalSince1970: 1_781_956_800)
+  static let profile =
+    "Lead with a first-hand observation. Keep the numbers next to the claim. Use short paragraphs and concrete examples."
+  static let body = """
+    I spent Friday looking for a post I wrote two years ago. I had to Google my own website to find it.
+
+    That was a pretty good sign I had a problem.
+
+    ## What I found
+
+    I checked the internal links across 48 posts. Eleven had no incoming links. Three of those were still getting search traffic every single week.
+
+    The first version was built quickly. I basically sorted every page by traffic and then I manually worked through the list one article at a time until I had reviewed every single recommendation.
+
+    ## The first fix
+
+    I started with one sentence. The best place for the link was already there, right in the middle of the second paragraph.
+
+    **The hardest part was knowing where to look.**
+
+    ## What changed
+
+    I added six links and wrote down what happened. The next week, I checked the same pages again.
+    """
+  static func posts(_ site: Site) -> [Post] {
+    let names = [
+      "The posts I couldn’t find", "A field guide to internal links",
+      "What changed after six edits", "Building a writing habit", "What I learned from 48 posts",
+      "The case for smaller experiments", "Finding a better baseline", "The second draft",
+      "How I measure search traffic", "Where readers go next", "What a citation is worth",
+      "Three questions for a new reader", "My first month writing online", "The tools I kept",
+      "How I review a model", "When a test goes sideways", "What we learned at demo night",
+      "The workshop I wanted to attend", "Every week for a year",
+      "A better question for the survey", "The other half of the experiment",
+      "Notes from the field", "The version I almost shipped", "A small win for the archive",
+    ]
+    return names.enumerated().map { i, title in
+      let slug = i == 0 ? "finding-posts" : i == 1 ? "internal-links" : "article-\(i)"
+      let group = ["Writing", "AI search", "Marketing", "AI evals", "Tools", "Community"][i / 4]
+      let head =
+        site.personal
+        ? "+++\ntitle = \"\(title)\"\ndescription = \"A field test of internal links.\"\ndate = \"2026-06-18\"\ntags = [\"\(["writing","seo","marketing","evals","tools","work"][i/4])\"]\n+++\n"
+        : "---\ntitle: \"\(title)\"\ndescription: \"A field test of internal links.\"\npublishDate: 2026-06-18\nupdatedDate: 2026-06-18\nauthors: [nick]\nfeatured: false\ncategory: \(group)\n---\n"
+      let link = i > 2 && i % 3 != 0 ? "\n\n[More notes](/blog/article-\(i-1)/)" : ""
+      return Post(
+        site.root + "blog/" + slug + ".md",
+        head + (i == 0 ? "" : "On day \(i), I wrote about \(title.lowercased()).\n\n") + body + link
+      )
+    }
+  }
+  static func render<V: View>(
+    _ key: String, _ title: String, _ view: V, _ w: Int, _ h: Int, look: Look = .midnight,
+    engine: String = "Chat", web: Model? = nil, alert: (() -> Void)? = nil
+  ) async throws {
+    guard !entries.contains(where: { $0["id"] == key }) else { throw Failure("Duplicate " + key) }
+    let domain = "FolioVisual." + UUID().uuidString
+    let defaults = UserDefaults(suiteName: domain)!
+    defer { defaults.removePersistentDomain(forName: domain) }
+    defaults.set(look.rawValue, forKey: "folioLook")
+    defaults.set(engine, forKey: "folio.link.engine")
+    defaults.set(Provider.codex.rawValue, forKey: "provider")
+    let content = AnyView(
+      view.defaultAppStorage(defaults).environment(
+        \.colorScheme, look == .midnight ? .dark : .light
+      ).frame(width: CGFloat(w), height: CGFloat(h)).background(look.canvas))
+    let host = NSHostingView(rootView: content)
+    let window = NSWindow(
+      contentRect: NSMakeRect(0, 0, CGFloat(w), CGFloat(h)), styleMask: [.borderless],
+      backing: .buffered, defer: false)
+    window.appearance = NSAppearance(named: look == .midnight ? .darkAqua : .aqua)
+    window.contentView = host
+    window.setFrameOrigin(NSPoint(x: -5000, y: 30))
+    window.orderFront(nil)
+    defer {
+      window.orderOut(nil)
+      window.contentView = nil
+    }
+    try await Task.sleep(for: .milliseconds(key.hasPrefix("chat-") ? 410 : 170))
+    if let alert {
+      alert()
+      try await Task.sleep(for: .milliseconds(420))
+    }
+    var target: NSView = host
+    if alert != nil {
+      guard let sheet = window.attachedSheet, let v = sheet.contentView else {
+        throw Failure("Missing sheet " + key)
+      }
+      target = v
+    }
+    var layer: (NSImage, NSRect)?
+    if let web {
+      for _ in 0..<300 {
+        if let page = web.previewWeb, !page.isLoading, page.bounds.width > 100,
+          let text = try? await page.evaluateJavaScript("document.body.innerText") as? String,
+          text.contains("Friday")
+        {
+          break
+        }
+        try await Task.sleep(for: .milliseconds(100))
+      }
+      guard let page = web.previewWeb, !page.isLoading else {
+        throw Failure("Preview unavailable " + key)
+      }
+      try await Task.sleep(for: .milliseconds(300))
+      if key.hasPrefix("live-") && page.url?.scheme != "folio-site" {
+        throw Failure("Expected template " + web.prepared.queue.issue)
+      }
+      layer = (
+        try await page.takeSnapshot(configuration: nil), host.convert(page.bounds, from: page)
+      )
+    }
+    let width = Int(target.bounds.width.rounded())
+    let height = Int(target.bounds.height.rounded())
+    let bitmap = NSBitmapImageRep(
+      bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height, bitsPerSample: 8,
+      samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+      bytesPerRow: 0, bitsPerPixel: 0)!
+    target.cacheDisplay(in: target.bounds, to: bitmap)
+    if let (img, r) = layer {
+      NSGraphicsContext.saveGraphicsState()
+      NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
+      let rect = NSRect(
+        x: r.minX, y: target.isFlipped ? CGFloat(height) - r.maxY : r.minY, width: r.width,
+        height: r.height)
+      img.draw(in: rect)
+      NSGraphicsContext.restoreGraphicsState()
+    }
+    try bitmap.representation(using: .png, properties: [:])!.write(
+      to: output.appendingPathComponent(key + ".png"))
+    if let sheet = window.attachedSheet { window.endSheet(sheet, returnCode: .cancel) }
+    entries.append(["id": key, "title": title, "flow": flow])
+    print(entries.count, key, width, height)
+  }
+  static var flow = ""
+  static func main() async throws {
+    setbuf(stdout, nil)
+    _ = NSApplication.shared
+    CTFontManagerRegisterFontsForURL(
+      root.appendingPathComponent("Resources/InterVariable.ttf") as CFURL, .process, nil)
+    try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
+    let m = Model()
+    m.store = Store(root: PreviewWorkspace.temporary())
+    defer { try? FileManager.default.removeItem(at: m.store.root) }
+    m.syncScroll = true
+    m.settings = PromptSettings()
+    m.settings.enabled = []
+    m.settings.voice = false
+    let site = m.site
+    let list = posts(site)
+    let p = list[0]
+    let samples = Set(list.prefix(7).map(\.path))
+    m.posts = list
+    m.open(p)
+    m.settings.update(site) {
+      $0.voiceSamples = samples.sorted()
+      $0.voiceProfile = profile
+      $0.learned = "Replace vague claims with a number."
+      $0.useProfile = true
+    }
+    let history = list.prefix(4).enumerated().map { i, post in
+      Revision(
+        time: date.addingTimeInterval(Double(-i) * 86400), site: site.name, path: post.path,
+        before: "I basically took a look at the \(i+3) pages.", after: "I checked \(i+3) pages.")
+    }
+    m.history = history
+    let progress = VoiceProgress(
+      posts: list, site: site, history: history, version: VoiceVersion(m.settings.rules(site)))
+    func desk(
+      _ id: String, _ title: String, _ look: Look = .midnight, _ width: Int = 1260,
+      _ height: Int = 790, _ web: Bool = false
+    ) async throws {
+      try await render(id, title, Desk(m: m), width, height, look: look, web: web ? m : nil)
+    }
+    flow = "Connect a repository"
+    let options = FolderOption.detect(
+      list.map(\.path) + ["docs/setup.md", "content/reviews/desk.md"])
+    for (key, title, step) in [
+      ("start", "Choose a GitHub repository", 0), ("address", "Enter the repository URL", 0),
+      ("invalid", "Handle an unavailable repository", 0), ("folders", "Review detected folders", 1),
+      ("none", "Deselect all folders", 1), ("samples", "Choose writing samples", 2),
+      ("filter", "Filter sample posts", 2), ("profile", "Review a local voice profile", 3),
+      ("milestones", "See the next milestones", 4),
+    ] {
+      let view = Onboarding(
+        m: m, step: step, address: key == "start" ? "" : site.remote, site: site, options: options,
+        folders: key == "none" ? [] : ["content/blog/"], posts: list, samples: samples,
+        search: key == "filter" ? "reader" : "", summary: profile, use: true, audience: .personal,
+        problem: key == "invalid"
+          ? "Repository unavailable. Check the address and your GitHub access." : "",
+        goals: progress)
+      try await render("setup-" + key, title, view, 812, 572)
+    }
+    flow = "Find a post"
+    try await desk("library-all", "Browse the blog")
+    m.query = "reader"
+    try await desk("library-search", "Find posts by title")
+    m.query = "No matching result"
+    try await desk("library-empty", "Handle an empty search")
+    m.query = ""
+    m.blogs = false
+    m.posts.append(Post("content/reviews/desk.md", "---\ntitle: My desk setup\n---\n"))
+    m.posts.insert(m.posts.removeLast(), at: 0)
+    try await desk("library-pages", "Include non-blog pages")
+    m.posts = list
+    m.blogs = true
+    m.site = Site.all[1]
+    m.posts = posts(m.site)
+    m.open(m.posts[0])
+    try await desk("library-growth", "Switch to Growth Circuit")
+    m.site = site
+    m.posts = list
+    m.open(p)
+    flow = "Create a post"
+    for (key, title, kind, start) in [
+      ("empty", "Open a new post", FormatKind.essay, 1),
+      ("blank", "Choose a blank page", .essay, 0), ("essay", "Outline a personal essay", .essay, 1),
+      ("guide", "Build a how-to outline", .guide, 1),
+      ("study", "Structure a research study", .study, 1), ("review", "Plan a review", .review, 1),
+      ("recap", "Plan an event recap", .recap, 1),
+      ("collision", "Catch a duplicate filename", .essay, 1),
+      ("ai", "Prepare a first-draft prompt", .study, 2),
+      ("byline", "Set the Growth Circuit byline", .recap, 1),
+      ("year", "Flag a year in the slug", .recap, 1),
+    ] {
+      m.site = ["byline", "year"].contains(key) ? Site.all[1] : site
+      let seed =
+        key == "empty"
+        ? PostSeed()
+        : PostSeed(
+          title: "What I learned from 48 posts",
+          summary: "I checked which articles had no incoming links.",
+          slug: key == "year"
+            ? "recap-2026" : key == "collision" ? "finding-posts" : "my-first-audit", kind: kind)
+      try await render("new-" + key, title, NewPost.fixture(m, seed, start), 570, 590)
+    }
+    m.site = site
+    m.sidebar = false
+    flow = "Write and revise"
+    m.highlights = false
+    for look in [Look.paper, .studio, .midnight] {
+      try await desk(
+        "write-" + look.rawValue.lowercased(), look.rawValue + " writing surface", look)
+    }
+    m.highlights = true
+    try await desk("write-highlights", "Inspect sentence highlights")
+    try await desk("write-compact", "Write in a smaller window", .midnight, 1000, 620)
+    m.mode = .source
+    try await desk("write-source", "Edit front matter and Markdown")
+    m.mode = .write
+    for (key, title, query) in [
+      ("open", "Open the command palette", ""), ("filtered", "Search for a split view", "split"),
+      ("none", "Handle an unknown command", "zzyy"),
+    ] {
+      var state = CommandSearch()
+      state.query = query
+      try await render(
+        "commands-" + key, title, CommandPalette(look: .midnight, choose: { _ in }, search: state),
+        514, 426)
+    }
+    try await render(
+      "more-open", "Find secondary views",
+      MoreViews(current: .write, look: .midnight, choose: { _ in }), 184, 152)
+    try await render(
+      "more-selected", "Identify the active view",
+      MoreViews(current: .source, look: .midnight, choose: { _ in }), 184, 152)
+    flow = "Preview the website"
+    m.mode = .preview
+    try await desk(
+      "preview-markdown", "Read the lightweight Markdown preview", .midnight, 1260, 790, true)
+    for s in Site.all {
+      m.site = s
+      m.posts = posts(s)
+      m.open(m.posts[0])
+      m.mode = .split
+      let id = s.personal ? "hugo" : "astro"
+      m.syncScroll = true
+      try await desk("live-" + id, "Write alongside " + s.name, .midnight, 1260, 790, true)
+      m.syncScroll = false
+      try await desk(
+        "live-" + id + "-independent", "Scroll the panes independently", .midnight, 1120, 710, true)
+      m.mode = .preview
+      try await render(
+        "live-" + id + "-desktop", "Check the full website",
+        WebsitePreview.fixture(m, mobile: false, site: true), 1260, 790, web: m)
+      try await render(
+        "live-" + id + "-phone", "Review the phone layout",
+        WebsitePreview.fixture(m, mobile: true, site: true), 900, 790, web: m)
+      m.mode = .write
+    }
+    m.site = site
+    m.posts = list
+    m.open(p)
+    m.syncScroll = true
+    flow = "Ask AI"
+    let chat = m.chat
+    m.assistant = true
+    try await desk("chat-empty", "Start a conversation")
+    let passage = "That was a pretty good sign I had a problem."
+    let q = Quote(text: passage, range: (p.body as NSString).range(of: passage))
+    chat.add(q)
+    chat.request = "Can you tighten this sentence?"
+    try await desk("chat-quote", "Quote a passage without sending")
+    chat.add(Quote.rendered("![Traffic chart](/images/chart.png)", body: p.body)!)
+    try await desk("chat-image", "Include an image reference")
+    let refs = list.dropFirst().prefix(6).map { Reference(site: site, post: $0) }
+    chat.refs = [refs[0]]
+    try await render(
+      "chat-references", "Attach a reference post", ContextPicker(m: m, chat: chat, refs: refs),
+      330, 390)
+    chat.rewrite = true
+    try await desk("chat-rewrite", "Choose the rewrite target")
+    var turn = Turn(
+      provider: .codex, choice: EngineChoice(), request: chat.request, quotes: [q],
+      sources: ["Article title", "Quoted passage"], target: q, snapshot: p.body, answer: "I had",
+      complete: false)
+    chat.quotes = []
+    chat.refs = []
+    chat.request = ""
+    chat.rewrite = false
+    chat.turns = [turn]
+    try await desk("chat-stream", "Read a partial response")
+    turn.answer = "I had a problem."
+    turn.complete = true
+    chat.turns = [turn]
+    try await desk("chat-response", "Review a completed response")
+    var stopped = turn
+    stopped.complete = false
+    stopped.note = "Stopped"
+    chat.turns = [stopped]
+    try await desk("chat-stopped", "Reuse an interrupted prompt")
+    chat.turns = [turn]
+    let panel = AssistantPanel(m: m, chat: chat, look: .midnight)
+    try await render(
+      "chat-compare", "Compare the proposed wording", panel.rewriteReview(turn), 650, 480)
+    m.draft.text += "\nMore notes."
+    try await render(
+      "chat-stale", "Block an outdated suggestion", panel.rewriteReview(turn), 650, 480)
+    m.draft.text = p.text
+    chat.notice = "The passage changed. Select it again."
+    try await desk("chat-error", "Resolve a changed selection")
+    chat.notice = ""
+    m.assistant = false
+    m.accept(turn)
+    try await desk("chat-apply", "Apply the accepted sentence")
+    flow = "Review and publish"
+    m.mode = .changes
+    try await desk("git-diff", "Inspect changes before pushing")
+    m.draft.base = "Different upstream version"
+    try await desk("git-conflict", "Resolve a GitHub conflict")
+    m.draft.base = p.text
+    m.draft.sent = m.draft.text
+    m.draft.review = "https://github.com/example/website/compare/main...demo"
+    m.status = "Pushed to review branch"
+    try await desk("git-review", "Return to the pull request form")
+    m.history = history
+    try await render("git-history", "Compare local revisions", History(m: m), 710, 520)
+    m.history = []
+    try await render("git-empty", "Open history before the first edit", History(m: m), 710, 520)
+    m.history = history
+    flow = "Explore internal links"
+    m.mode = .topics
+    try await desk("map-skyline", "See topic clusters and isolated posts")
+    try await desk("map-compact", "Check the compact skyline", .midnight, 1000, 620)
+    m.linkTarget = list[1].path
+    try await desk("map-paths", "Find potential source articles")
+    try await desk("map-paths-compact", "Review link paths at minimum width", .midnight, 1000, 620)
+    let plan = LinkPlan(site: site, source: p, target: list[1])
+    let match = try plan.match(
+      plan.lines.first { $0.text.contains("internal links") }!.id, "internal links")
+    for engine in ["Chat", "Local", "Jev"] {
+      try await render(
+        "links-" + engine.lowercased(), "Choose " + engine + " for link suggestions",
+        LinkReview(m: m, plan: plan, look: .midnight, applied: { _ in }, path: plan.route), 660,
+        502, engine: engine)
+    }
+    try await render(
+      "links-error", "Catch an invalid destination",
+      LinkReview(
+        m: m, plan: plan, look: .midnight, applied: { _ in }, path: "missing",
+        problem: "Enter the published path starting with a slash."), 660, 502)
+    try await render(
+      "links-anchor", "Review the suggested anchor in context",
+      LinkReview(
+        m: m, plan: plan, look: .midnight, applied: { _ in }, path: plan.route, suggestion: match),
+      660, 502)
+    m.mode = .changes
+    m.draft.text = try plan.updated(match, plan.route)
+    m.status = "Saved locally"
+    try await desk("links-applied", "Inspect the new Markdown link")
+    m.mode = .topics
+    m.posts = []
+    m.linkTarget = nil
+    try await desk("map-empty", "Handle an empty topic map")
+    m.posts = list
+    m.mode = .write
+    flow = "Learn from edits"
+    m.history = []
+    try await render("learn-empty", "Start collecting edits", Learning(m: m), 812, 572)
+    m.history = history
+    try await render(
+      "learn-examples", "Review saved edits and a held-out example",
+      Learning(m: m, chosen: [1, 2]), 812, 572)
+    let answer =
+      "Cut filler before a specific action. (1, 2)\nKeep the number close to the claim. (2, 3)"
+    try await render(
+      "learn-review", "Approve writing rules",
+      Learning(m: m, chosen: [1, 2], answer: answer, review: true), 812, 572)
+    flow = "Test the voice profile"
+    try await render("voice-progress", "Track writing milestones", VoiceStudio(m: m), 850, 606)
+    try await render(
+      "voice-first", "Compare with plain instructions", VoiceStudio(m: m, page: 1), 850, 606)
+    try await render(
+      "voice-none", "Check for previous scores", VoiceStudio(m: m, page: 2), 850, 606)
+    try await render(
+      "voice-running", "Follow a blind comparison",
+      VoiceStudio(
+        m: m, page: 1, running: true, status: "Comparing passages in reverse order", completed: 9),
+      850, 606)
+    var trials = [VoiceTrial]()
+    for n in 1...3 {
+      let rounds = progress.passages.prefix(3).enumerated().map { i, passage in
+        TrialRound(
+          original: passage, brief: "Keep the evidence.", baseline: "I reviewed my site.",
+          current: "I checked 48 posts.",
+          votes: i < n ? ["Current", "Current"] : ["Baseline", "Current"])
+      }
+      let version = VoiceVersion(text: "Version \(n). " + profile, sources: samples)
+      trials.insert(
+        VoiceTrial(
+          date: date.addingTimeInterval(Double(n) * 86400), current: version,
+          baseline: trials.first?.current ?? .plain, engine: "Sample model", rounds: rounds), at: 0)
+    }
+    try m.store.save(trials, VoiceTrial.file(site))
+    try await render(
+      "voice-previous", "Compare against the last tested profile", VoiceStudio(m: m, page: 1), 850,
+      606)
+    try await render(
+      "voice-results", "Track scores across three versions", VoiceStudio(m: m, page: 2), 850, 606)
+    try await render(
+      "voice-detail", "Inspect passage-level outcomes",
+      VoiceStudio(m: m, page: 2, opened: trials[0].id), 850, 606)
+    try await render(
+      "voice-inputs", "Inspect comparison inputs",
+      VoiceStudio(
+        m: m, trials: trials, progress: progress, chosen: Set(progress.passages.prefix(3).map(\.id))
+      ).inputs, 660, 500)
+    try await render(
+      "voice-error", "Recover from a failed comparison",
+      VoiceStudio(
+        m: m, page: 1, problem: "The comparison stopped. Check your model connection and try again."
+      ), 850, 606)
+    flow = "Configure writing"
+    chat.request = "Review this introduction."
+    for tab in WritingTab.allCases {
+      try await render(
+        "settings-" + String(describing: tab), tab.rawValue, WritingSettings.fixture(m, tab, ""),
+        812, 572)
+      if tab == .jev {
+        try await render(
+          "settings-jev-error", "Handle a rejected API key",
+          WritingSettings.fixture(m, .jev, "failure"), 812, 572)
+        try await render(
+          "settings-jev-ready", "Confirm a successful connection",
+          WritingSettings.fixture(m, .jev, "success"), 812, 572)
+      }
+    }
+    try await render(
+      "settings-invalid", "Catch an incomplete prompt",
+      WritingSettings.fixture(m, .prompt, "invalid"), 812, 572)
+    flow = "Review and publish"
+    m.mode = .changes
+    try await render(
+      "git-confirm", "Confirm a review branch", Desk(m: m), 1260, 790, alert: { m.confirm = true })
+    try await render(
+      "git-restore", "Confirm restoring the repository copy", Desk(m: m), 1260, 790,
+      alert: { m.discard = true })
+    try await render(
+      "git-error", "Recover from a failed refresh", Desk(m: m), 1260, 790,
+      alert: { m.error = "Could not refresh. Check your network and try again." })
+    m.selected = Post.placeholder(p.path, Draft(base: "", text: p.text, isNew: true))
+    try await render(
+      "git-delete", "Confirm deleting a local draft", Desk(m: m), 1260, 790,
+      alert: { m.discard = true })
+    try JSONSerialization.data(withJSONObject: entries, options: [.prettyPrinted, .sortedKeys])
+      .write(to: output.appendingPathComponent("states.json"))
+  }
+}

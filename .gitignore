@@ -1,0 +1,16 @@
+.build/
+*.app/
+.impeccable/config.local.json
+.DS_Store
+
+__pycache__/
+VisualReport/
+.agents/
+.codex/
+.impeccable/
+Previews/
+.wrangler/
+.env*
+*.p12
+*.p8
+dist/

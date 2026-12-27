@@ -1,0 +1,108 @@
+# Fold
+
+[writewithfold.com](https://writewithfold.com) · [Release guide](RELEASING.md)
+
+A native Markdown editor for Mac with GitHub review branches, side-by-side preview and optional AI writing tools.
+
+## Build from source
+
+On an Apple silicon Mac running macOS 26 or newer with Xcode 26 or newer installed, run
+
+```sh
+git clone https://github.com/nicklafferty/fold.git
+cd fold
+./build.sh
+open Fold.app
+```
+
+Local builds use ad hoc signing. Fold retains the original Folio bundle ID and storage paths for compatibility. The integration suite (`./test.sh`) expects the original site checkouts and writing files. The app uses system Git and WebKit, plus the bundled Inter font and Marked renderer. Impeccable is project tooling only.
+
+## Writing
+
+Use ⇧⌘O to connect a GitHub.com URL, owner/repo or existing GitHub checkout. The two original sites migrate when their local origins match. Fold uses system Git, existing credentials and optionally GitHub CLI. For private access sign in with gh auth login or choose an authenticated checkout. Pushing requires write access and a Git identity.
+
+Fold scans the default branch for UTF-8 .md, .mdx and .markdown files. Review detected groups before loading. A URL creates a shallow repository cache without a working tree under ~/Library/Application Support/Folio/Repositories. Cached content remains on disk even if you cancel. Select an existing checkout for local image previews. Uncommitted work stays separate. Use ⌘R to refresh. Reconnect to change the folder selection.
+
+Choose recent samples in the same format by the same author. The optional profile measures approximate English sentence lengths, paragraph lengths, questions, numbers and pronoun use on this Mac. Edit the text before saving. Rebuild from the site menu. Enable sharing separately for Voice, Polish and Social.
+
+Write folds YAML and TOML metadata. Change the title and metadata in Source. Highlights flag sentences of 25+ words, possible passive voice, adverbs and filler using local heuristics. ⌘B hides the library. Preview renders Markdown with local raster images from the checkout's static or public folder. Remote assets are blocked. Use Option and the left or right arrow to move by word, Command to move to a line boundary, and Shift to extend the selection. Reduce Motion disables the brief caret glide.
+
+### New posts
+
+Press ⌘N to pick a format, a filename and a starting point. Blank and Outline stay entirely local. AI draft prepares an editable request in chat using your voice settings. Choose the provider and send when ready. Review the proposed body before applying. Fold creates a local draft with TOML for nicklafferty.com and YAML for Growth Circuit. Other repositories use basic metadata based on the selected folder. Check Source before pushing. New posts are ready to publish when merged, including Hugo’s `draft = false`. Push creates a review branch and refuses to replace an existing file.
+
+### Website preview
+
+Write and Split are the two main tabs. The ellipsis button opens Source, Preview, Topics and Changes. These actions are also available through ⌘K.
+
+Choose Split for writing on the left and a resizable live page on the right. Fold starts a local build in the background when it opens a blog post in the two original trusted local checkouts. It prepares one WebKit view and reuses it on entry to Split. Opening Split during warmup joins that build. While writing outside Split it waits 1.35 seconds after edits before updating the cached page.
+
+The chain button beside the width controls toggles one-way scroll sync and saves the preference on this Mac. Reconnecting immediately aligns the preview to the editor. Fold matches unique paragraph and heading text, interpolating between matches. Where those are missing it uses relative progress. Website headers, images, shortcodes and footers can make alignment approximate.
+
+On the two supported blogs, Fold builds automatically 650 ms after typing stops. It reuses the prepared checkout and keeps the previous page visible while building. A failed rebuild keeps the last good page and shows a warning with details. Use the refresh arrow to retry. Write closes the preview. Other content uses the lightweight Markdown renderer.
+
+For a standalone preview choose More → Preview → Build website, then choose a window or phone width. Only run builds for repositories you trust. This executes local project code using the cached default branch plus the current draft in a temporary directory. Uncommitted checkout files are excluded. Use ⌘R first to fetch updates. Hugo needs the local PaperMod submodule and Hugo extended. It renders one page with other articles reduced to metadata. Astro uses the checkout’s installed Node dependencies and renders the blog template without Cloudflare middleware. The embedded page disables scripts and remote assets. Dynamic widgets and external images may differ from production. Other folders retain Markdown preview.
+
+Drafts autosave after a short pause under ~/Library/Application Support/Folio. ⌘S, changing views and leaving a post capture revisions. ⇧⌘H opens history. Revisions contain complete before and after text, stored locally until removed. Voice.md collects up to 30 recent human rewrite examples and repeated short substitutions. It is regenerated on save. Restore and AI revisions are excluded.
+
+## Learn from edits
+
+Use ⇧⌘H and choose Learn from edits. Fold combines consecutive manual checkpoints while the same post stays open. Old revisions remain separate. The analysis offers up to 40 recent cuts and rewrites for this site. It strips recognized front matter, excludes direct AI and restore revisions, and shows up to 600 characters per side of the changed lines. Review excerpts for sensitive information before sending.
+
+Choose edits from at least two posts. With three or more eligible posts the latest one stays out for a manual check. Preview shows the analysis request. Analyze sends the selected excerpts (8,000 characters maximum) and fixed instructions to the selected CLI, using its saved model. Compare suggestions with your held-back edit. Only rules you choose and save persist in Writing Settings > Writing rules, where you can edit, enable or export Markdown. This is prompt guidance. There is no model training or automated quality score.
+
+## Assisted editing
+
+⌘K opens a searchable command palette. Navigate with arrows, Return and Escape. Use Chat to toggle the panel directly. Select text in Write, Split, Source or the preview and press ⌘K to attach it to chat instead. Click a preview image first to attach its alt text and path. This supplies Markdown context only. Fold does not upload the pixels. Only unique, exact matches in the article body can be rewritten from the preview. Front matter stays local. Repeat for more passages and send when ready. Ask sends the article title, request, quotes, any context chosen via + and up to eight previous completed exchanges from this provider on this post. Opening prompts attach the first paragraph. Other whole-post prompts attach the full article when there are no quotes. Rewrite targets the first quote, or the full body if no quote is attached. Review before applying. A changed body blocks stale proposals. Chat threads live in memory until cleared or the app quits. Closing the panel leaves replies running. Stop terminates the local client.
+
+Choose a provider, model and effort in the composer. ⌘Return sends. Codex and Antigravity load live catalogs. Claude uses its CLI aliases and effort flags. Some combinations may depend on account access. Provider preferences persist across posts.
+
+Topics opens Skyline. Each building represents a Markdown post on the cached default branch. Taller teal buildings have more incoming links. Orange plots have none detected. Hover to inspect, then click a building or select a title from its topic menu to open Link Paths. Select a suggested source to edit it, or use Open post for the target. Escape returns to Skyline. The previous and next buttons stay within the same link status. The inspector ranks candidates by title overlap, shared topic and outgoing links from the target. It excludes posts already linking to the target. Standard Markdown and HTML paths, relative paths and known hosts on the two original sites are supported. Unloaded content, navigation, custom routes, templates and redirects can change the real counts.
+
+Uses existing codex, claude and agy sign-ins in ~/.local/bin, /opt/homebrew/bin or /usr/local/bin. Each invocation runs in a private temporary directory. Codex uses read-only mode, Claude disables built-in tools and external MCP configuration, Antigravity uses a sandboxed session to read a temporary input file. Provider retention, account limits, local configuration and billing apply. Use only content you want the provider to process.
+
+## Publishing
+
+Changes compares the full file with the cached default branch. Push fetches again and blocks a stale file. Review any conflict against the refreshed copy before choosing which version to keep. Each push creates a new folio branch for one file and opens GitHub's PR form. Submit and merge there. Refresh after merging. No working tree files or normal staging entries are used to construct the commit.
+
+Use the style menu at the bottom left of the manuscript to switch between Paper, Studio and Midnight. Click any colored count to jump to the next match. Run `./previews.sh` to regenerate the native style samples in Previews.
+
+## Writing settings
+
+Open Writing Settings from Fold’s app menu with ⌘, or the gear in Chat. Edit the shared system prompt, choose writing files, adjust defaults and inspect the assembled request before sending. Preview uses the current article, provider, message and unsaved settings. It does not call a model. Preview is a snapshot. Saving a pending revision can regenerate Voice.md before a subsequent send.
+
+Fold classifies the request locally as Question, Proofread, Polish, Voice, Review, Search or Social. No model call is needed for classification. The composer shows the inferred task. Click it to choose a different task for this message. Click the character count for the reasons and preview. Suggestions only prepare a message. Use the send control when ready.
+
+Set an audience and site instructions for the current repository in Site profile. Voice & skills assigns guides to this site. Auto selects up to 4,200 characters of relevant excerpts from recognized writing guides. Off excludes a guide. Always and individual task selections include complete files outside the automatic allowance. New custom guides default to Always for the current site. Previously enabled custom guides retain their existing global scope unless overridden. Turning automatic selection off restores full Auto files and the configured exchange limit. Skills contribute text only. Add only trusted material you want to share. Missing explicitly assigned files block sending. Missing automatic excerpts are skipped.
+
+The title defaults on, front matter and full body off. History defaults to eight exchanges per provider and article, capped at about 3,000 characters in automatic mode. Up to two short examples from Voice.md are eligible for voice and polish work. They must come from other posts on the active site. The + controls override body and example settings. Quoted passages, explicitly added references, full articles and shared notes are outside the excerpt allowance. Saved settings are local to this Mac user.
+
+Codex gets baseInstructions, Claude gets a temporary system prompt file, and Antigravity gets a single input file with separate instructions and user sections. Provider or CLI context outside Fold is not visible in preview. Large selections may exceed provider context limits.
+
+## Voice studio
+
+Open the waveform button or press ⇧⌘V. The first two goals are optional. Aim for 1,000 words of samples. Save human cuts or rewrites in at least two posts to analyze recurring preferences. The edit counter uses up to 40 recent eligible revision groups. The final milestone requires saved guidance and three distinct posts containing at least 100 extractable words each. Fold checks source paths from the two profiles and approved edit analyses, and removes duplicate opening excerpts. Check authorship and overlap with manually written rules yourself.
+
+Each run uses your selected CLI and saved model settings. Review inputs before starting. Testing uses both profile text and approved rules regardless of chat toggles. It does not include writing files, chat history or the standard editing prompt. Each of three reference passages supplies 100 to 180 words. Fold asks for a neutral outline, two independent drafts, and two anonymous judgments with opposite presentation orders. That makes 15 requests. Both judges must agree to award a win. Split votes and ties are undecided. The same model writes and judges. Three examples can reveal regressions but cannot establish statistical significance.
+
+The first version competes against a blank style prompt. Later runs use the most recent tested version with different text. The previous three posts are preselected if still eligible. Each run generates fresh outlines and drafts. Compare similar samples and the same model over time. The chart shows individual match results against changing opponents, not an absolute quality score. Completed runs save profiles, excerpts, outlines, drafts and votes in local JSON files under ~/Library/Application Support/Folio/Trials. Stopping prevents a partial score. Already sent requests can still be billed.
+
+Run `./test.sh` for the local regression checks. `Tests/Flows.swift` exercises the command menu, AppKit selections, image context, isolated drafts, mocked AI turns and preview scheduling. Each assertion names the expected state. Run `./test-websites.sh` for the native split-view integration tests with both trusted local repositories, or `FOLIO_TEST_WEBSITES=1 ./test.sh` for both suites. The integration tests check pane positioning, CSS, image loading and quoting, draft refresh and scroll retention. They save WebKit captures in `/private/tmp/folio-live-*.png`. The optional ./test.sh --synthetic-trial runs five Codex requests on a fictional passage. Previews/Scores.png uses simulated data.
+
+The folded F is drawn in Tools/Icon.swift. Run bash Tools/icon.sh to regenerate the icon set and in-app mark before building if the design changes.
+
+## Link placement
+
+In Topics, select a building and click Suggest beside a source. Review the destination path before requesting a suggestion. The two original blogs use their own route conventions. Other sites can supply a root-relative path. Preview request shows the exact article data for the selected engine.
+
+The default uses the chat provider and its saved model. Fold sends the titles, destination description and path, plus up to ten ranked lines of plain prose. Jev is optional. Open Writing Settings (⌘,) > Jev API. Paste a TypeSafe API key, choose Test Connection, then Save settings to store it in macOS Keychain. A blank field keeps the saved key. Testing sends one fictional garden example to jev-latest and can count toward usage. Fold selects existing phrases locally and asks jev-latest to grade up to three candidates using the six study fields. The highest score above 0.5 is offered for review. The optional local server uses an existing OpenAI-compatible chat completions endpoint on 127.0.0.1 port 8080. It requires a separate running server. No model weights ship with the app. There is no automatic provider fallback.
+
+Review the highlighted words, source line and exact Markdown. Apply link wraps an existing phrase in a single local draft revision and refreshes the map. Check the source in Changes before publishing. An outdated suggestion requires a fresh request. Use revision history to restore the previous draft. The selector intentionally skips lines containing Markdown links, inline code, HTML or complex markup, and may find no suitable anchor.
+
+## Visual regression tests
+
+Run `./visual-tests.sh` on this development Mac. It compiles a separate native harness, captures 100 states from 11 workflows and compares them to `Tests/Visual/Baselines`. The script exits nonzero on a missing, added, resized or changed state. Open `VisualReport/index.html` to filter by flow or inspect differences. The report embeds its screenshots. Magenta pixels show changes when a state fails. Changes of 12 or less per channel and at most 20 changed pixels per image are tolerated to accommodate drawing noise.
+
+Add `--video` to export the silent walkthrough and fast reel. Use `--record` only after inspecting intentional changes, then rerun without that flag to verify independently. The test runner installs Pillow and NumPy into a project-local virtual environment. FFmpeg is required for the videos. The harness also requires a macOS desktop session, Xcode and the two trusted local website checkouts with their build tools. It builds local templates on synthetic posts. A change in the default branch templates, installed fonts or macOS rendering can legitimately require review.
+
+These are sampled screen states and specific interaction tests. Some are initialized directly, including mocked AI replies, Jev results, failure paths, review branch states and score history. The visual suite never submits a provider request or pushes. It complements the editor and website interaction suites. Run `FOLIO_TEST_WEBSITES=1 ./test.sh` to exercise those flows. System-owned dialogs such as file pickers and GitHub authorization are outside the visual baseline.

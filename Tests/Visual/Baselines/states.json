@@ -1,0 +1,502 @@
+[
+  {
+    "flow" : "Connect a repository",
+    "id" : "setup-start",
+    "title" : "Choose a GitHub repository"
+  },
+  {
+    "flow" : "Connect a repository",
+    "id" : "setup-address",
+    "title" : "Enter the repository URL"
+  },
+  {
+    "flow" : "Connect a repository",
+    "id" : "setup-invalid",
+    "title" : "Handle an unavailable repository"
+  },
+  {
+    "flow" : "Connect a repository",
+    "id" : "setup-folders",
+    "title" : "Review detected folders"
+  },
+  {
+    "flow" : "Connect a repository",
+    "id" : "setup-none",
+    "title" : "Deselect all folders"
+  },
+  {
+    "flow" : "Connect a repository",
+    "id" : "setup-samples",
+    "title" : "Choose writing samples"
+  },
+  {
+    "flow" : "Connect a repository",
+    "id" : "setup-filter",
+    "title" : "Filter sample posts"
+  },
+  {
+    "flow" : "Connect a repository",
+    "id" : "setup-profile",
+    "title" : "Review a local voice profile"
+  },
+  {
+    "flow" : "Connect a repository",
+    "id" : "setup-milestones",
+    "title" : "See the next milestones"
+  },
+  {
+    "flow" : "Find a post",
+    "id" : "library-all",
+    "title" : "Browse the blog"
+  },
+  {
+    "flow" : "Find a post",
+    "id" : "library-search",
+    "title" : "Find posts by title"
+  },
+  {
+    "flow" : "Find a post",
+    "id" : "library-empty",
+    "title" : "Handle an empty search"
+  },
+  {
+    "flow" : "Find a post",
+    "id" : "library-pages",
+    "title" : "Include non-blog pages"
+  },
+  {
+    "flow" : "Find a post",
+    "id" : "library-growth",
+    "title" : "Switch to Growth Circuit"
+  },
+  {
+    "flow" : "Create a post",
+    "id" : "new-empty",
+    "title" : "Open a new post"
+  },
+  {
+    "flow" : "Create a post",
+    "id" : "new-blank",
+    "title" : "Choose a blank page"
+  },
+  {
+    "flow" : "Create a post",
+    "id" : "new-essay",
+    "title" : "Outline a personal essay"
+  },
+  {
+    "flow" : "Create a post",
+    "id" : "new-guide",
+    "title" : "Build a how-to outline"
+  },
+  {
+    "flow" : "Create a post",
+    "id" : "new-study",
+    "title" : "Structure a research study"
+  },
+  {
+    "flow" : "Create a post",
+    "id" : "new-review",
+    "title" : "Plan a review"
+  },
+  {
+    "flow" : "Create a post",
+    "id" : "new-recap",
+    "title" : "Plan an event recap"
+  },
+  {
+    "flow" : "Create a post",
+    "id" : "new-collision",
+    "title" : "Catch a duplicate filename"
+  },
+  {
+    "flow" : "Create a post",
+    "id" : "new-ai",
+    "title" : "Prepare a first-draft prompt"
+  },
+  {
+    "flow" : "Create a post",
+    "id" : "new-byline",
+    "title" : "Set the Growth Circuit byline"
+  },
+  {
+    "flow" : "Create a post",
+    "id" : "new-year",
+    "title" : "Flag a year in the slug"
+  },
+  {
+    "flow" : "Write and revise",
+    "id" : "write-paper",
+    "title" : "Paper writing surface"
+  },
+  {
+    "flow" : "Write and revise",
+    "id" : "write-studio",
+    "title" : "Studio writing surface"
+  },
+  {
+    "flow" : "Write and revise",
+    "id" : "write-midnight",
+    "title" : "Midnight writing surface"
+  },
+  {
+    "flow" : "Write and revise",
+    "id" : "write-highlights",
+    "title" : "Inspect sentence highlights"
+  },
+  {
+    "flow" : "Write and revise",
+    "id" : "write-compact",
+    "title" : "Write in a smaller window"
+  },
+  {
+    "flow" : "Write and revise",
+    "id" : "write-source",
+    "title" : "Edit front matter and Markdown"
+  },
+  {
+    "flow" : "Write and revise",
+    "id" : "commands-open",
+    "title" : "Open the command palette"
+  },
+  {
+    "flow" : "Write and revise",
+    "id" : "commands-filtered",
+    "title" : "Search for a split view"
+  },
+  {
+    "flow" : "Write and revise",
+    "id" : "commands-none",
+    "title" : "Handle an unknown command"
+  },
+  {
+    "flow" : "Write and revise",
+    "id" : "more-open",
+    "title" : "Find secondary views"
+  },
+  {
+    "flow" : "Write and revise",
+    "id" : "more-selected",
+    "title" : "Identify the active view"
+  },
+  {
+    "flow" : "Preview the website",
+    "id" : "preview-markdown",
+    "title" : "Read the lightweight Markdown preview"
+  },
+  {
+    "flow" : "Preview the website",
+    "id" : "live-hugo",
+    "title" : "Write alongside nicklafferty.com"
+  },
+  {
+    "flow" : "Preview the website",
+    "id" : "live-hugo-independent",
+    "title" : "Scroll the panes independently"
+  },
+  {
+    "flow" : "Preview the website",
+    "id" : "live-hugo-desktop",
+    "title" : "Check the full website"
+  },
+  {
+    "flow" : "Preview the website",
+    "id" : "live-hugo-phone",
+    "title" : "Review the phone layout"
+  },
+  {
+    "flow" : "Preview the website",
+    "id" : "live-astro",
+    "title" : "Write alongside Growth Circuit"
+  },
+  {
+    "flow" : "Preview the website",
+    "id" : "live-astro-independent",
+    "title" : "Scroll the panes independently"
+  },
+  {
+    "flow" : "Preview the website",
+    "id" : "live-astro-desktop",
+    "title" : "Check the full website"
+  },
+  {
+    "flow" : "Preview the website",
+    "id" : "live-astro-phone",
+    "title" : "Review the phone layout"
+  },
+  {
+    "flow" : "Ask AI",
+    "id" : "chat-empty",
+    "title" : "Start a conversation"
+  },
+  {
+    "flow" : "Ask AI",
+    "id" : "chat-quote",
+    "title" : "Quote a passage without sending"
+  },
+  {
+    "flow" : "Ask AI",
+    "id" : "chat-image",
+    "title" : "Include an image reference"
+  },
+  {
+    "flow" : "Ask AI",
+    "id" : "chat-references",
+    "title" : "Attach a reference post"
+  },
+  {
+    "flow" : "Ask AI",
+    "id" : "chat-rewrite",
+    "title" : "Choose the rewrite target"
+  },
+  {
+    "flow" : "Ask AI",
+    "id" : "chat-stream",
+    "title" : "Read a partial response"
+  },
+  {
+    "flow" : "Ask AI",
+    "id" : "chat-response",
+    "title" : "Review a completed response"
+  },
+  {
+    "flow" : "Ask AI",
+    "id" : "chat-stopped",
+    "title" : "Reuse an interrupted prompt"
+  },
+  {
+    "flow" : "Ask AI",
+    "id" : "chat-compare",
+    "title" : "Compare the proposed wording"
+  },
+  {
+    "flow" : "Ask AI",
+    "id" : "chat-stale",
+    "title" : "Block an outdated suggestion"
+  },
+  {
+    "flow" : "Ask AI",
+    "id" : "chat-error",
+    "title" : "Resolve a changed selection"
+  },
+  {
+    "flow" : "Ask AI",
+    "id" : "chat-apply",
+    "title" : "Apply the accepted sentence"
+  },
+  {
+    "flow" : "Review and publish",
+    "id" : "git-diff",
+    "title" : "Inspect changes before pushing"
+  },
+  {
+    "flow" : "Review and publish",
+    "id" : "git-conflict",
+    "title" : "Resolve a GitHub conflict"
+  },
+  {
+    "flow" : "Review and publish",
+    "id" : "git-review",
+    "title" : "Return to the pull request form"
+  },
+  {
+    "flow" : "Review and publish",
+    "id" : "git-history",
+    "title" : "Compare local revisions"
+  },
+  {
+    "flow" : "Review and publish",
+    "id" : "git-empty",
+    "title" : "Open history before the first edit"
+  },
+  {
+    "flow" : "Explore internal links",
+    "id" : "map-skyline",
+    "title" : "See topic clusters and isolated posts"
+  },
+  {
+    "flow" : "Explore internal links",
+    "id" : "map-compact",
+    "title" : "Check the compact skyline"
+  },
+  {
+    "flow" : "Explore internal links",
+    "id" : "map-paths",
+    "title" : "Find potential source articles"
+  },
+  {
+    "flow" : "Explore internal links",
+    "id" : "map-paths-compact",
+    "title" : "Review link paths at minimum width"
+  },
+  {
+    "flow" : "Explore internal links",
+    "id" : "links-chat",
+    "title" : "Choose Chat for link suggestions"
+  },
+  {
+    "flow" : "Explore internal links",
+    "id" : "links-local",
+    "title" : "Choose Local for link suggestions"
+  },
+  {
+    "flow" : "Explore internal links",
+    "id" : "links-jev",
+    "title" : "Choose Jev for link suggestions"
+  },
+  {
+    "flow" : "Explore internal links",
+    "id" : "links-error",
+    "title" : "Catch an invalid destination"
+  },
+  {
+    "flow" : "Explore internal links",
+    "id" : "links-anchor",
+    "title" : "Review the suggested anchor in context"
+  },
+  {
+    "flow" : "Explore internal links",
+    "id" : "links-applied",
+    "title" : "Inspect the new Markdown link"
+  },
+  {
+    "flow" : "Explore internal links",
+    "id" : "map-empty",
+    "title" : "Handle an empty topic map"
+  },
+  {
+    "flow" : "Learn from edits",
+    "id" : "learn-empty",
+    "title" : "Start collecting edits"
+  },
+  {
+    "flow" : "Learn from edits",
+    "id" : "learn-examples",
+    "title" : "Review saved edits and a held-out example"
+  },
+  {
+    "flow" : "Learn from edits",
+    "id" : "learn-review",
+    "title" : "Approve writing rules"
+  },
+  {
+    "flow" : "Test the voice profile",
+    "id" : "voice-progress",
+    "title" : "Track writing milestones"
+  },
+  {
+    "flow" : "Test the voice profile",
+    "id" : "voice-first",
+    "title" : "Compare with plain instructions"
+  },
+  {
+    "flow" : "Test the voice profile",
+    "id" : "voice-none",
+    "title" : "Check for previous scores"
+  },
+  {
+    "flow" : "Test the voice profile",
+    "id" : "voice-running",
+    "title" : "Follow a blind comparison"
+  },
+  {
+    "flow" : "Test the voice profile",
+    "id" : "voice-previous",
+    "title" : "Compare against the last tested profile"
+  },
+  {
+    "flow" : "Test the voice profile",
+    "id" : "voice-results",
+    "title" : "Track scores across three versions"
+  },
+  {
+    "flow" : "Test the voice profile",
+    "id" : "voice-detail",
+    "title" : "Inspect passage-level outcomes"
+  },
+  {
+    "flow" : "Test the voice profile",
+    "id" : "voice-inputs",
+    "title" : "Inspect comparison inputs"
+  },
+  {
+    "flow" : "Test the voice profile",
+    "id" : "voice-error",
+    "title" : "Recover from a failed comparison"
+  },
+  {
+    "flow" : "Configure writing",
+    "id" : "settings-prompt",
+    "title" : "System prompt"
+  },
+  {
+    "flow" : "Configure writing",
+    "id" : "settings-site",
+    "title" : "Site profile"
+  },
+  {
+    "flow" : "Configure writing",
+    "id" : "settings-voice",
+    "title" : "Voice profile"
+  },
+  {
+    "flow" : "Configure writing",
+    "id" : "settings-learned",
+    "title" : "Writing rules"
+  },
+  {
+    "flow" : "Configure writing",
+    "id" : "settings-files",
+    "title" : "Voice & skills"
+  },
+  {
+    "flow" : "Configure writing",
+    "id" : "settings-context",
+    "title" : "Context"
+  },
+  {
+    "flow" : "Configure writing",
+    "id" : "settings-jev",
+    "title" : "Jev API"
+  },
+  {
+    "flow" : "Configure writing",
+    "id" : "settings-jev-error",
+    "title" : "Handle a rejected API key"
+  },
+  {
+    "flow" : "Configure writing",
+    "id" : "settings-jev-ready",
+    "title" : "Confirm a successful connection"
+  },
+  {
+    "flow" : "Configure writing",
+    "id" : "settings-preview",
+    "title" : "Request preview"
+  },
+  {
+    "flow" : "Configure writing",
+    "id" : "settings-invalid",
+    "title" : "Catch an incomplete prompt"
+  },
+  {
+    "flow" : "Review and publish",
+    "id" : "git-confirm",
+    "title" : "Confirm a review branch"
+  },
+  {
+    "flow" : "Review and publish",
+    "id" : "git-restore",
+    "title" : "Confirm restoring the repository copy"
+  },
+  {
+    "flow" : "Review and publish",
+    "id" : "git-error",
+    "title" : "Recover from a failed refresh"
+  },
+  {
+    "flow" : "Review and publish",
+    "id" : "git-delete",
+    "title" : "Confirm deleting a local draft"
+  }
+]
