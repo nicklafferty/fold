@@ -13,7 +13,7 @@ enum ReviewKind: String, Identifiable, CaseIterable {
   var id: String { rawValue }
   var description: String {
     switch self {
-    case .cut: return "Find expendable sentences using your previous edits."
+    case .cut: return "Find sentences you could cut without losing the point."
     case .lead: return "Compare the first five paragraphs for the earliest concrete hook."
     case .voice: return "Compare passages with your site voice and human revisions."
     case .evidence: return "Look for claims missing nearby evidence. This does not verify facts."
@@ -500,7 +500,23 @@ struct LocalReviewSheet: View {
   var image: Data? = nil
   @Environment(\.dismiss) var dismiss
   @AppStorage("folioLook") var look = Look.midnight
-  @State private var setup = false
+  @State private var setup: Bool
+  @State private var contentHeight: CGFloat = 60
+
+  init(m: Model, kind: ReviewKind, rewrite: Turn? = nil, image: Data? = nil) {
+    self.m = m
+    self.kind = kind
+    self.rewrite = rewrite
+    self.image = image
+    _setup = State(initialValue: Decider.port(m.site) == nil && m.revisit == nil)
+  }
+
+  private var sheetHeight: CGFloat? {
+    if setup { return nil }
+    if preview != nil || applied != nil { return 460 }
+    return min(500, max(178, contentHeight + 124 + (message.isEmpty ? 0 : 70)))
+  }
+
   @State private var active: Task<Void, Never>?
   @State private var message = ""
   @State private var status = ""
@@ -513,6 +529,7 @@ struct LocalReviewSheet: View {
   @State private var finished = false
   @State private var log = ReviewLog()
   @State private var showStats = false
+  @State private var showSettings = false
   @State private var token = UUID()
 
   var body: some View {
@@ -520,22 +537,30 @@ struct LocalReviewSheet: View {
       HStack {
         Text(kind.rawValue).font(.title2.bold())
         Spacer()
-        Button {
-          stop()
-          setup.toggle()
-        } label: {
-          Image(systemName: "gearshape")
+        if !setup && active == nil && preview == nil && applied == nil {
+          Menu {
+            Button("Run again") { run() }
+            Button("Review history") {
+              log = ReviewLog.load(m.store, m.site)
+              showStats = true
+            }
+            if !m.reviewMarks.isEmpty { Button("Clear marks") { m.reviewMarks.removeAll() } }
+            Button("Local review settings…") { showSettings = true }
+          } label: {
+            Image(systemName: "ellipsis.circle")
+          }
+          .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+          .accessibilityLabel("Review options")
+          .popover(isPresented: $showStats) {
+            ReviewHistory(log: log, site: m.site, store: m.store)
+          }
+          .sheet(isPresented: $showSettings) { WritingSettings(m: m, tab: .local) }
         }
-        .buttonStyle(.plain).help("Local review setup")
       }
-      Text(kind.description).foregroundStyle(look.subtle)
-      Divider()
       if setup {
-        ScrollView {
-          DeciderSetup(site: m.site) {
-            setup = false
-            prepare()
-          }.padding(.vertical, 4)
+        DeciderSetup(site: m.site, action: "Enable & review", cancel: { dismiss() }) { port in
+          setup = false
+          prepare(verified: port)
         }
       } else if let preview, let snapshot, let proposed = preview.proposed {
         DiffView(before: snapshot.body, after: proposed)
@@ -543,18 +568,7 @@ struct LocalReviewSheet: View {
           Button("Back") { self.preview = nil }
           Spacer()
           Button(kind == .lead ? "Move to opening" : "Apply cut") {
-            do {
-              try m.applyReview(proposed, expected: snapshot)
-              applied = m.post
-              self.preview = nil
-              m.reviewEvent { item in
-                item.applied += 1
-                if kind != .lead { item.pending[snapshot.path] = preview.quote?.text }
-              }
-            } catch {
-              message = error.localizedDescription
-              self.preview = nil
-            }
+            apply(preview, proposed, snapshot)
           }.buttonStyle(.borderedProminent)
         }
       } else if let applied, let snapshot {
@@ -613,33 +627,27 @@ struct LocalReviewSheet: View {
               }
             }
           }.frame(maxWidth: .infinity, alignment: .leading)
+            .onGeometryChange(for: CGFloat.self) { ceil($0.size.height) } action: { contentHeight = $0 }
         }
       }
       if !message.isEmpty { Text(message).foregroundStyle(.orange).lineLimit(4) }
-      Divider()
-      HStack {
-        Button(setup ? "Skip" : "Done") { dismiss() }.keyboardShortcut(.cancelAction)
-        Spacer()
-        if !setup {
-          Button("Review history") {
-            log = ReviewLog.load(m.store, m.site)
-            showStats = true
-          }.buttonStyle(.link).popover(isPresented: $showStats) {
-            ReviewHistory(log: log, site: m.site, store: m.store)
-          }
-          if !m.reviewMarks.isEmpty {
-            Button("Clear marks") { m.reviewMarks.removeAll() }.buttonStyle(.link)
-          }
-          if active != nil {
-            Button("Stop") { stop() }
-          } else if preview == nil && applied == nil {
-            Button("Run again") { run() }
-          }
+      if !setup {
+        HStack {
+          if !message.isEmpty && active == nil { Button("Try again") { prepare() } }
+          Spacer()
+          Button(active == nil ? "Done" : "Cancel") {
+            stop()
+            dismiss()
+          }.keyboardShortcut(.cancelAction)
         }
       }
-    }.padding(24).frame(width: 640, height: 560).background(look.canvas).foregroundStyle(look.text)
+    }.padding(24).frame(width: setup ? 440 : 600, height: sheetHeight)
+      .fixedSize(horizontal: false, vertical: true).background(look.canvas).foregroundStyle(
+        look.text
+      )
       .onAppear {
         if let hit = m.revisit, m.lastCheck == kind {
+          setup = false
           m.revisit = nil
           snapshot = m.post
           results = [hit] + m.reviewMarks.filter { $0.id != hit.id }
@@ -674,18 +682,18 @@ struct LocalReviewSheet: View {
         }
         HStack {
           if f.proposed != nil {
-            Button(kind == .lead ? "Preview move" : "Preview cut") { preview = f }.buttonStyle(
+            Button(kind == .lead ? "Preview move" : "Cut") {
+              if kind == .lead { preview = f }
+              else if let proposed = f.proposed, let snapshot { apply(f, proposed, snapshot) }
+            }.buttonStyle(
               .borderedProminent)
           }
-          Button("Jump") {
-            dismiss()
-            m.jumpToReview(q)
+          if f.proposed == nil {
+            Button("Show in draft") {
+              dismiss()
+              m.jumpToReview(q)
+            }
           }
-          Button("Quote in chat") {
-            dismiss()
-            m.attach(q)
-          }
-          Spacer()
           Button(kind == .voice ? "Intentional" : "Keep") {
             m.reviewKeeps.formUnion(ReviewLog.load(m.store, m.site).kept?[m.post.path] ?? [])
             m.reviewKeeps.insert(kind.rawValue + q.text)
@@ -698,6 +706,24 @@ struct LocalReviewSheet: View {
               item.kept = kept
             }
           }
+          Spacer()
+          Menu {
+            if f.proposed != nil {
+              if kind != .lead { Button("Preview cut") { preview = f } }
+              Button("Show in draft") {
+                dismiss()
+                m.jumpToReview(q)
+              }
+            }
+            Button("Quote in chat") {
+              dismiss()
+              m.attach(q)
+            }
+          } label: {
+            Image(systemName: "ellipsis")
+          }
+          .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+          .accessibilityLabel("Passage options")
         }
       }
       if let example = f.example {
@@ -708,12 +734,23 @@ struct LocalReviewSheet: View {
       }
     }.padding(14).background(look.rail, in: RoundedRectangle(cornerRadius: 10))
   }
+  func apply(_ finding: ReviewFinding, _ proposed: String, _ snapshot: Post) {
+    preview = nil
+    do {
+      try m.applyReview(proposed, expected: snapshot)
+      applied = m.post
+      m.reviewEvent { item in
+        item.applied += 1
+        if kind != .lead { item.pending[snapshot.path] = finding.quote?.text }
+      }
+    } catch { message = error.localizedDescription }
+  }
   func stop() {
     token = UUID()
     active?.cancel()
     active = nil
   }
-  func prepare() {
+  func prepare(verified: Int? = nil) {
     if kind == .card {
       do {
         if let image { card = try ShareCheck(image) } else { card = try ShareCheck.load(m) }
@@ -722,9 +759,9 @@ struct LocalReviewSheet: View {
         return
       }
     }
-    run()
+    run(verified: verified)
   }
-  func run() {
+  func run(verified: Int? = nil) {
     stop()
     let id = token
     let start = Date()
@@ -736,7 +773,8 @@ struct LocalReviewSheet: View {
     active = Task {
       defer { if token == id { active = nil } }
       do {
-        let port = try await Decider.shared.connect(m.site)
+        let port: Int
+        if let verified { port = verified } else { port = try await Decider.shared.connect(m.site) }
         try Task.checkCancellation()
         let found: [ReviewFinding]
         if kind == .card {

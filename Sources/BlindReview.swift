@@ -73,9 +73,8 @@ struct BlindReview: View {
           if let pick = trial.picks?[i] {
             Divider()
             Text(trial.rounds[i].original.title).bold()
-            Text(
-              "You chose " + (pick.human ?? "") + "   ·   Decider "
-                + (pick.orderSensitive ? "changed with order" : (pick.prediction ?? "skipped")))
+            let answer = pick.orderSensitive ? "changed with order" : (pick.prediction ?? "skipped")
+            Text(verbatim: "You chose \(pick.human ?? "")   ·   Decider \(answer)")
           }
         }
         Spacer()
@@ -97,15 +96,15 @@ struct BlindReview: View {
         Button("Too close to call") { vote("tie", index) }.frame(maxWidth: .infinity)
       } else {
         Text(
-          "Decider predicts your pick twice with the order reversed. Fold saves its prediction before showing you the drafts and reveals it after you vote. The original and both drafts stay on this Mac for this step."
+          "Decider reads both drafts in both orders. You’ll see its pick after you vote."
         )
         .fixedSize(horizontal: false, vertical: true)
         if setup || Decider.port(m.site) == nil {
           ScrollView {
-            DeciderSetup(site: m.site) {
+            DeciderSetup(site: m.site, action: "Enable & compare", ready: { port in
               setup = false
-              predict()
-            }
+              predict(verified: port)
+            })
           }
         } else {
           Button("Start local prediction") { predict() }.buttonStyle(.borderedProminent)
@@ -146,12 +145,13 @@ struct BlindReview: View {
     choices[index].human = BlindPick.resolve(label, currentFirst: choices[index].currentFirst)
     save(choices)
   }
-  func predict() {
+  func predict(verified: Int? = nil) {
     guard task == nil else { return }
     task = Task {
       defer { task = nil }
       do {
-        let port = try await Decider.shared.connect(m.site)
+        let port: Int
+        if let verified { port = verified } else { port = try await Decider.shared.connect(m.site) }
         var choices = [BlindPick]()
         for round in trial.rounds {
           status = "Checking both orders · \(choices.count+1) of \(trial.rounds.count)"

@@ -62,7 +62,14 @@ private actor SampleServer {
     defaults.set(1234, forKey: Decider.key(Site.all[0]))
     precondition(Decider.port(Site.all[1], defaults: defaults) == nil)
     defaults.removeObject(forKey: Decider.key(Site.all[0]))
-    try await client.test(8080)
+    try await client.ensureReady(8080)
+    let probes = await server.calls
+    precondition(probes == 1)
+    let offline = Decider(transport:{ _,_ in throw URLError(.cannotConnectToHost) })
+    do {
+      try await offline.ensureReady(8123)
+      preconditionFailure("Never launch a different app for a custom port")
+    } catch let error as URLError { precondition(error.code == .cannotConnectToHost) }
     let m = Model()
     m.store = Store(root: PreviewWorkspace.temporary())
     defer { try? FileManager.default.removeItem(at: m.store.root) }
@@ -130,7 +137,7 @@ private actor SampleServer {
     let match = try await link.decide("/blog/links/", port: 8080, client: client)
     precondition(match?.anchor == "internal links")
     if ProcessInfo.processInfo.environment["FOLD_TEST_DECIDER"] == "1" {
-      try await Decider.shared.test(8080)
+      try await Decider.shared.ensureReady(8080)
       for kind in ReviewKind.allCases {
         if kind == .card {
           let card = try ShareCheck(

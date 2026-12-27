@@ -107,7 +107,7 @@ Fold keeps applied JPEGs under its local Artwork folder for revision recovery. P
 
 ## Optional local review
 
-Open Writing Settings (⌘,) → Local review. Download [Decider for Mac](https://docs.perplexity.ai/docs/decisions/decider-for-mac) or open an existing installation. This separate menu bar app requires Apple silicon, 16 GB of memory and about 6 GB free for its 5.8 GB download. Wait for Ready, then choose **Test & enable**. You can disable it per site. Fold needs neither an API key nor Apple Intelligence for these checks.
+Choose a check and click **Enable & review** once per site. Fold opens [Decider for Mac](https://docs.perplexity.ai/docs/decisions/decider-for-mac) if needed, tests the connection and runs the check. If you need to install Decider, Fold offers the download. This separate menu bar app requires Apple silicon, 16 GB of memory and about 6 GB free for its 5.8 GB download. Turn it off or change the port in Writing Settings (⌘,) → Local review. No API key or Apple Intelligence required.
 
 With a post open and nothing selected, press **⌘K** and type **decider**.
 
@@ -122,9 +122,9 @@ With a post open and nothing selected, press **⌘K** and type **decider**.
 | Does the headline pay off? | Supporting passages for up to three parts of the headline |
 | Check the share card | Crop, dimensions, legibility and relevance at feed size |
 
-Review up to three suggestions at a time. Click a marked passage to reopen it. Preview a cut or move before applying, then Undo from the same sheet. Keep dismisses the passage for this check on this draft. Quote in chat attaches the text and waits for Send. You can also check a rewrite or a proposed image before applying it, or select Decider for Mac in Link Paths to compare existing anchors.
+Review up to three suggestions at a time. Click a marked passage to reopen it. Cut removes the quoted text in one click. Undo restores it. Use the passage menu to preview a cut, show it in the draft or quote it in chat. Moves always include a preview. Keep dismisses the passage for this check on this draft. Quote in chat attaches the text and waits for Send. You can also check a rewrite or a proposed image before applying it, or select Decider for Mac in Link Paths to compare existing anchors.
 
-**Review history → Test on past edits** compares Decider with word overlap on one changed and one unchanged sentence from each of up to six posts on this site. Examples exclude those posts. A changed sentence can include a rewrite. This small sample helps spot false alarms.
+**Review options (•••) → Review history → Test on past edits** compares Decider with word overlap on one changed and one unchanged sentence from each of up to six posts on this site. Examples exclude those posts. A changed sentence can include a rewrite. This small sample helps spot false alarms.
 
 In **Voice studio → Results**, choose **Vote blind**. With Decider enabled, Fold predicts your pick in both orders before showing the choices. Votes are saved as you go. After the last vote, you'll see agreement and order flips. Ties and unstable predictions are excluded from agreement. You can also vote without Decider. The original comparison still uses the configured writing provider to generate and judge variants.
 

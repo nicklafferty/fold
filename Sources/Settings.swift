@@ -165,7 +165,9 @@ struct WritingSettings: View {
               }
             }.disabled((rules.learned ?? "").isEmpty)
           }
-        case .local: DeciderSetup(site:m.site)
+        case .local:
+          DeciderSetup(site: m.site)
+          Spacer()
         case .jev: jev
         case .files: files
         case .context: context
@@ -191,11 +193,15 @@ struct WritingSettings: View {
         HStack {
           if tab != .local && tab != .preview && tab != .jev { Button("Preview request") { tab = .preview } }
           Spacer()
-          Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
-          Button("Save settings") { save() }.disabled(checking != nil).keyboardShortcut(
-            .defaultAction
-          ).buttonStyle(
-            .borderedProminent)
+          if tab == .local && draft == m.settings && typedKey.isEmpty {
+            Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
+          } else {
+            Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+            Button("Save settings") { save() }.disabled(checking != nil).keyboardShortcut(
+              .defaultAction
+            ).buttonStyle(
+              .borderedProminent)
+          }
         }
       }.padding(24).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }.frame(width: 812, height: 572).foregroundStyle(look.text).background(look.canvas)

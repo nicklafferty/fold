@@ -169,125 +169,163 @@ actor Decider {
     guard let port = Self.port(site) else {
       throw Failure("Set up Local review for this site first.")
     }
-    try await test(port)
+    try await ensureReady(port)
     return port
+  }
+
+  // Only launch the companion after a user asks for a review or enables a site.
+  @MainActor static var application: URL? {
+    #if VISUAL_TESTS
+      nil
+    #else
+      NSWorkspace.shared.urlForApplication(withBundleIdentifier: "ai.perplexity.decider")
+    #endif
+  }
+  func ensureReady(_ port: Int) async throws {
+    do {
+      try await test(port)
+      return
+    } catch let error as URLError where error.code == .cannotConnectToHost && port == 8080 {
+      try Task.checkCancellation()
+      guard let app = await Self.application else {
+        throw Failure("Install Decider to review on this Mac.")
+      }
+      let config = NSWorkspace.OpenConfiguration()
+      config.activates = false
+      _ = try await NSWorkspace.shared.openApplication(at: app, configuration: config)
+    }
+    for attempt in 0..<12 {
+      try await Task.sleep(for: .seconds(1))
+      do {
+        try await test(port)
+        return
+      } catch let error as URLError where error.code == .cannotConnectToHost && attempt < 11 {
+        continue
+      } catch let error as Failure
+        where error.localizedDescription.contains("busy or loading") && attempt < 11
+      { continue }
+    }
   }
   func clear() { cache.removeAll() }
 }
 
 struct DeciderSetup: View {
   let site: Site
-  var ready: (() -> Void)? = nil
+  var action = "Enable local review"
+  var cancel: (() -> Void)? = nil
+  var ready: ((Int) -> Void)? = nil
   @State private var port = "8080"
   @State private var checking = false
   @State private var connected = false
+  @State private var advanced = false
   @State private var message = ""
   @State private var probe: Task<Void, Never>?
+  @State private var installed = Decider.application != nil
   @AppStorage("folioLook") var look = Look.midnight
-  #if VISUAL_TESTS
-    private let installed: URL? = nil
-    private let enoughRoom = true
-    private let sufficientRAM = true
-  #else
-    private var installed: URL? {
-      [
-        URL(fileURLWithPath: "/Applications/Decider.app"),
-        home.appendingPathComponent("Applications/Decider.app"),
-      ].first {
-        FileManager.default.fileExists(atPath: $0.path)
+  private var requirement: String? {
+    #if !VISUAL_TESTS
+      if ProcessInfo.processInfo.physicalMemory < 16 * 1024 * 1024 * 1024 {
+        return "Decider needs 16 GB of memory."
       }
-    }
-    private var enoughRoom: Bool {
-      let capacity = try? home.resourceValues(forKeys: [
+      if let bytes = try? home.resourceValues(forKeys: [
         .volumeAvailableCapacityForImportantUsageKey
-      ])
-      return (capacity?.volumeAvailableCapacityForImportantUsage ?? 0) >= 6_000_000_000
-    }
-    private var sufficientRAM: Bool {
-      ProcessInfo.processInfo.physicalMemory >= 16 * 1024 * 1024 * 1024
-    }
-  #endif
-  var body: some View {
-    VStack(alignment: .leading, spacing: 14) {
-      Text("Decider for Mac").font(.headline)
-      Text(
-        "Review your writing on this Mac. Fold can flag repeated ideas, compare rewrites and check your share card. No API key or cloud fallback."
-      )
-      .fixedSize(horizontal: false, vertical: true)
-      HStack {
-        Label(
-          sufficientRAM ? "16 GB memory requirement met" : "Requires 16 GB memory",
-          systemImage: sufficientRAM ? "checkmark.circle" : "exclamationmark.circle")
-        Spacer()
-        Label(
-          enoughRoom ? "6 GB disk space" : "Needs 6 GB free",
-          systemImage: enoughRoom ? "checkmark.circle" : "exclamationmark.circle")
-      }.font(.caption).foregroundStyle(look.subtle)
-      Text(
-        "Install the separate menu bar app, then open it and wait for Ready. The model downloads once (5.8 GB)."
-      ).fixedSize(horizontal: false, vertical: true)
-      HStack {
-        if let installed {
-          Button("Open Decider") { NSWorkspace.shared.open(installed) }
-        } else {
-          Link(
-            "Download Decider.dmg ↗",
-            destination: URL(string: "https://macos-download.perplexity.ai/Decider.dmg")!
-          )
-          .disabled(!enoughRoom || !sufficientRAM)
-        }
-        Link(
-          "Setup guide ↗",
-          destination: URL(string: "https://docs.perplexity.ai/docs/decisions/decider-for-mac")!)
+      ]).volumeAvailableCapacityForImportantUsage, bytes < 6_000_000_000 {
+        return "Free up 6 GB to install Decider."
       }
-      Divider()
+    #endif
+    return nil
+  }
+  private var available: Bool {
+    #if VISUAL_TESTS
+      return ready != nil
+    #else
+      return installed || connected
+        || NSRunningApplication.runningApplications(withBundleIdentifier: "ai.perplexity.decider")
+          .isEmpty == false
+    #endif
+  }
+  var body: some View {
+    VStack(alignment: .leading, spacing: 16) {
+      if ready == nil { Text("Decider for Mac").font(.headline) }
+      Text(
+        available
+          ? (connected
+            ? "Local review is on for " + site.name + "."
+            : "Enable Decider for " + site.name + ". Your writing stays on this Mac.")
+          : requirement
+            ?? "Install Decider to review your writing on this Mac. It downloads a 5.8 GB model on first launch."
+      )
+      .foregroundStyle(look.subtle).fixedSize(horizontal: false, vertical: true)
+      if !message.isEmpty {
+        Text(message).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+      }
       HStack {
-        Text("127.0.0.1").monospaced()
-        TextField("Port", text: $port).frame(width: 70).disabled(checking)
-        Button(checking ? "Testing…" : "Test & enable") { test() }.disabled(checking)
-        if connected {
-          Button("Disable") {
+        if let cancel { Button("Cancel", action: cancel).keyboardShortcut(.cancelAction) }
+        if ready != nil { Spacer() }
+        if checking {
+          ProgressView().controlSize(.small)
+          Text("Connecting to Decider…").foregroundStyle(look.subtle)
+        } else if connected && ready == nil {
+          Button("Turn off") {
             UserDefaults.standard.removeObject(forKey: Decider.key(site))
             Task { await Decider.shared.clear() }
             connected = false
-            message = "Disabled for this site."
+            message = ""
           }
+        } else if available {
+          Button(action) { test() }.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+        } else if requirement == nil {
+          Button("Download Decider") {
+            NSWorkspace.shared.open(
+              URL(string: "https://macos-download.perplexity.ai/Decider.dmg")!)
+          }.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
         }
       }
-      Text(
-        ready == nil
-          ? "Testing sends a sample question only. Changes take effect immediately for " + site.name
-            + "."
-          : "After the sample test, Fold will enable local review for " + site.name
-            + " and run this check on your Mac."
-      )
-      .font(.caption).foregroundStyle(look.subtle)
-      Text(message.isEmpty ? (connected ? "Enabled for this site" : "Setup needed") : message)
-        .foregroundStyle(connected && message.isEmpty ? look.accent : look.text).lineLimit(3)
+      if ready == nil || !available || !message.isEmpty {
+        DisclosureGroup("Connection options", isExpanded: $advanced) {
+          VStack(alignment: .leading, spacing: 12) {
+            HStack {
+              Text("Local port")
+              TextField("8080", text: $port).frame(width: 72).disabled(checking)
+              Button(Decider.port(site) == Int(port) && connected ? "Test connection" : "Connect") {
+                test()
+              }.disabled(checking)
+            }
+            Link(
+              "Decider setup guide",
+              destination: URL(string: "https://docs.perplexity.ai/docs/decisions/decider-for-mac")!
+            )
+          }.padding(.top, 8).frame(maxWidth: .infinity, alignment: .leading)
+        }.font(.callout)
+      }
     }.onAppear {
       if let n = Decider.port(site) {
         connected = true
         port = String(n)
       }
+    }.onReceive(
+      NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
+    ) { _ in
+      installed = Decider.application != nil
     }.onDisappear { probe?.cancel() }
   }
   func test() {
     guard let n = Int(port) else {
-      message = "Use a numeric port."
+      message = "Enter a port number."
       return
     }
     checking = true
-    message = "Checking local model…"
+    message = ""
     probe = Task {
       defer { checking = false }
       do {
-        try await Decider.shared.test(n)
+        try await Decider.shared.ensureReady(n)
         try Task.checkCancellation()
         UserDefaults.standard.set(n, forKey: Decider.key(site))
         connected = true
-        message = "Ready on port \(n)"
-        ready?()
-      } catch { message = "Unavailable. " + error.localizedDescription }
+        advanced = false
+        ready?(n)
+      } catch { message = error.localizedDescription }
     }
   }
 }
