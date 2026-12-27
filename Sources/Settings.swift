@@ -12,28 +12,69 @@ enum WritingTab: String, CaseIterable {
   case local = "Local review"
   case preview = "Request preview"
   case highlights = "Highlights"
-  var icon: String {
+  var group: SettingsGroup {
     switch self {
-    case .prompt: return "text.alignleft"
-    case .site: return "globe"
-    case .voice: return "waveform"
-    case .learned: return "checklist"
-    case .files: return "doc.on.doc"
-    case .context: return "slider.horizontal.3"
-    case .jev: return "key"
-    case .local: return "desktopcomputer"
-    case .preview: return "eye"
-    case .highlights: return "highlighter"
+    case .highlights: return .highlights
+    case .site, .voice, .learned: return .voice
+    case .context, .files, .prompt, .preview: return .assistant
+    case .local, .jev: return .tools
+    }
+  }
+  var label: String {
+    switch self {
+    case .site: return "Audience"
+    case .voice: return "Style"
+    case .learned: return "Rules"
+    case .context: return "What to send"
+    case .files: return "Files & skills"
+    case .prompt: return "Instructions"
+    case .preview: return "Preview"
+    case .local: return "Local review"
+    case .jev: return "Internal links"
+    case .highlights: return rawValue
     }
   }
 }
+
+enum SettingsGroup: String, CaseIterable {
+  case highlights = "Highlights"
+  case voice = "Your voice"
+  case assistant = "AI chat"
+  case tools = "Optional tools"
+  var pages: [WritingTab] {
+    switch self {
+    case .highlights: return [.highlights]
+    case .voice: return [.site, .voice, .learned]
+    case .assistant: return [.context, .files, .prompt, .preview]
+    case .tools: return [.local, .jev]
+    }
+  }
+  var icon: String {
+    switch self {
+    case .highlights: return "highlighter"
+    case .voice: return "waveform"
+    case .assistant: return "bubble.left"
+    case .tools: return "puzzlepiece.extension"
+    }
+  }
+  var detail: String {
+    switch self {
+    case .highlights: return "Colors and checks"
+    case .voice: return "How you write"
+    case .assistant: return "What the model sees"
+    case .tools: return "Decider and Jev"
+    }
+  }
+}
+
 struct WritingSettings: View {
   @ObservedObject var m: Model
   @Environment(\.dismiss) var dismiss
   @AppStorage("provider") var provider = Provider.codex
   @AppStorage("folioLook") var look = Look.midnight
   @State var draft: PromptSettings
-  @State var tab = WritingTab.prompt
+  @State var tab = WritingTab.highlights
+  @State private var lastPage: [SettingsGroup: WritingTab] = [:]
   @State var preview = ""
   @State var problem = ""
   @State private var newKey = ""
@@ -42,7 +83,7 @@ struct WritingSettings: View {
   @State private var connectionError = ""
   @State private var verified = false
   @State var selected: WritingFile?
-  init(m: Model, tab: WritingTab = .prompt) {
+  init(m: Model, tab: WritingTab = .highlights) {
     self.m = m
     _draft = State(initialValue: m.settings)
     _tab = State(initialValue: tab)
@@ -65,35 +106,43 @@ struct WritingSettings: View {
       VStack(alignment: .leading, spacing: 6) {
         HStack {
           Bookplate(color: look.accent)
-          Text("Writing").font(.headline)
+          Text("Settings").font(.headline)
         }.padding(.bottom, 20).padding(.leading, 8)
-        ForEach(WritingTab.allCases, id: \.self) { item in
+        ForEach(SettingsGroup.allCases, id: \.self) { item in
           Button {
-            tab = item
+            if tab.group != item { tab = lastPage[item] ?? item.pages[0] }
           } label: {
-            HStack(spacing: 8) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
               Image(systemName: item.icon).frame(width: 18)
-              Text(item.rawValue)
+              VStack(alignment: .leading, spacing: 4) {
+                Text(item.rawValue).fontWeight(.medium)
+                Text(item.detail).font(.caption).foregroundStyle(look.subtle)
+              }
             }.frame(maxWidth: .infinity, alignment: .leading).padding(9)
-              .foregroundStyle(tab == item ? look.accent : look.text)
+              .foregroundStyle(tab.group == item ? look.accent : look.text)
               .background(
-                tab == item ? look.selection : Color.clear, in: RoundedRectangle(cornerRadius: 7)
+                tab.group == item ? look.selection : Color.clear,
+                in: RoundedRectangle(cornerRadius: 7)
               )
               .contentShape(Rectangle())
-          }.buttonStyle(.plain)
+          }.buttonStyle(.plain).accessibilityAddTraits(tab.group == item ? .isSelected : [])
         }
         Spacer()
         Text(m.site.name).font(.callout.bold())
-        Text(provider.rawValue + " · " + m.chat.task.rawValue)
-          .foregroundStyle(look.subtle)
+        Text(provider.rawValue).foregroundStyle(look.subtle)
       }.padding(.horizontal, 13).padding(.vertical, 24).frame(width: 199).background(look.rail)
       Divider()
       VStack(alignment: .leading, spacing: 14) {
-        Text(tab.rawValue).font(.system(size: 22, weight: .semibold))
+        Text(tab.group.rawValue).font(.system(size: 22, weight: .semibold))
+        if tab.group.pages.count > 1 {
+          Picker(tab.group.rawValue, selection: $tab) {
+            ForEach(tab.group.pages, id: \.self) { page in Text(page.label).tag(page) }
+          }.labelsHidden().pickerStyle(.segmented)
+        }
         switch tab {
         case .prompt:
           hint(
-            "Use this as your writing brief across providers. Fold adds the selected guides and the output rules for Ask or Rewrite."
+            "These instructions guide every chat across all sites. Leave the default in place unless you want to change how the AI responds."
           )
           editor($draft.system)
           HStack {
@@ -102,7 +151,10 @@ struct WritingSettings: View {
             Text("\(draft.system.count) characters").foregroundStyle(look.subtle)
           }
         case .site:
-          Text(m.site.name).font(.headline)
+          hint(
+            "Who reads " + m.site.name
+              + "? Fold uses this to suggest questions and choose relevant writing guides for this site."
+          )
           Picker(
             "Audience",
             selection: Binding(
@@ -111,13 +163,8 @@ struct WritingSettings: View {
           ) {
             ForEach(Audience.allCases, id: \.self) { Text($0.rawValue) }
           }
-          hint(
-            "Choose the people you write for here. This shapes suggested questions and which writing guides match. Other sites keep their own settings."
-          )
-          Text("Site instructions").fontWeight(.medium)
-          hint(
-            "Describe your reader, preferred vocabulary or house style. Leave blank to use the shared writing brief."
-          )
+          Text("Notes for this site (optional)").fontWeight(.medium)
+          hint("For example, “My readers run small teams. Use examples they can try on their own.”")
           editor(
             Binding(
               get: { draft.rules(m.site).brief },
@@ -125,12 +172,13 @@ struct WritingSettings: View {
         case .voice:
           let rules = draft.rules(m.site)
           Toggle(
-            "Use for Voice, Polish and Social",
+            "Use for Voice, Polish and Social requests",
             isOn: Binding(
               get: { rules.useProfile == true },
               set: { value in draft.update(m.site) { $0.useProfile = value } }))
           hint(
-            "Only this text joins matching requests. Build a profile from the site menu or write your own below."
+            "Describe how you sound on " + m.site.name
+              + ", or build a profile from past posts in the site menu. Fold shares only this description."
           )
           editor(
             Binding(
@@ -142,12 +190,12 @@ struct WritingSettings: View {
         case .learned:
           let rules = draft.rules(m.site)
           Toggle(
-            "Use for Voice, Polish and Social",
+            "Use for Voice, Polish and Social requests",
             isOn: Binding(
               get: { rules.useLearned == true },
               set: { value in draft.update(m.site) { $0.useLearned = value } }))
           hint(
-            "Open revision history with ⇧⌘H and choose Learn from edits to draft rules. Keep only advice you would give a human editor."
+            "Give Fold specific editing rules for this site, like “Keep my short sentences.” To find patterns in your revisions, open History (⇧⌘H) and choose Learn from edits."
           )
           editor(
             Binding(
@@ -168,8 +216,11 @@ struct WritingSettings: View {
             }.disabled((rules.learned ?? "").isEmpty)
           }
         case .highlights:
-          HighlightSettings(style:$m.highlightStyle,look:look)
+          HighlightSettings(style: $m.highlightStyle, look: look)
         case .local:
+          hint(
+            "Find repeated ideas, check claims for missing evidence, or review a rewrite. Decider runs these checks on your Mac."
+          )
           DeciderSetup(site: m.site)
           Spacer()
         case .jev: jev
@@ -177,7 +228,7 @@ struct WritingSettings: View {
         case .context: context
         case .preview:
           hint(
-            "Fold’s next \(provider.rawValue) request, including unsaved settings and current chat attachments. Provider instructions and CLI defaults may add more context."
+            "See what Fold would send to \(provider.rawValue) with your current message and unsaved changes. Nothing is sent here."
           )
           ScrollView {
             Text(verbatim: preview).font(.system(size: 12, design: .monospaced)).lineSpacing(4)
@@ -201,9 +252,9 @@ struct WritingSettings: View {
           if tab == .highlights && m.highlightStyle != HighlightStyle() {
             Button("Restore defaults") { m.highlightStyle = HighlightStyle() }.buttonStyle(.link)
           }
-          if tab != .highlights && tab != .local && tab != .preview && tab != .jev { Button("Preview request") { tab = .preview } }
+          if tab.group == .voice { Button("Preview AI request") { tab = .preview } }
           Spacer()
-          if (tab == .local || tab == .highlights) && draft == m.settings && typedKey.isEmpty {
+          if draft == m.settings && typedKey.isEmpty && problem.isEmpty {
             Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
           } else {
             Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
@@ -217,7 +268,8 @@ struct WritingSettings: View {
     }.frame(width: 812, height: 572).foregroundStyle(look.text).background(look.canvas)
       .onDisappear { checking?.cancel() }
       .onAppear { if tab == .preview { refresh() } }
-      .onChange(of: tab) {
+      .onChange(of: tab) { previous, _ in
+        lastPage[previous.group] = previous
         problem = ""
         if tab == .preview { refresh() }
       }
@@ -247,13 +299,13 @@ struct WritingSettings: View {
   var files: some View {
     VStack(alignment: .leading, spacing: 10) {
       Toggle(
-        "Choose relevant excerpts automatically",
+        "Let Fold choose excerpts from your guides",
         isOn: Binding(get: { draft.adaptive != false }, set: { draft.adaptive = $0 }))
       hint(
         draft.adaptive == false
-          ? "Auto files are included in full. File choices below apply to " + m.site.name + "."
-          : "For " + m.site.name
-            + ", Auto uses relevant sections up to 4,200 characters total. Always and task choices send the full file. Add your own style guide below."
+          ? "Auto sends entire files. These choices apply to " + m.site.name + "."
+          : "Auto selects relevant passages for " + m.site.name
+            + " (4,200 characters total). Always and task choices share the full file."
       )
       if let plan = try? draft.plan(m.site, task: m.chat.task, request: m.chat.request) {
         hint(plan.tip(m.chat.task))
@@ -329,19 +381,21 @@ struct WritingSettings: View {
   }
   var context: some View {
     VStack(alignment: .leading, spacing: 12) {
+      hint(
+        "Choose what Fold includes in AI chats across all sites. Open Preview to check the exact message before sending."
+      )
       Toggle("Site name and article title", isOn: $draft.title)
-      Toggle("Front matter", isOn: $draft.metadata)
+      Toggle("Post details (front matter)", isOn: $draft.metadata)
       Toggle("Include the full article by default", isOn: $draft.full)
       Toggle("Use recent edits for voice and polish requests", isOn: $draft.voice)
       hint(
-        "Fold uses up to two short edits from other posts on this site. Automatic mode caps previous exchanges at about 3,000 characters. A rewrite without a quote includes the whole article."
+        "Fold can include two edits from other posts on this site. A rewrite without a selection sends the whole article."
       )
       Stepper(
-        "Previous exchanges with this provider · \(draft.history)", value: $draft.history,
+        "Past messages and replies · \(draft.history)", value: $draft.history,
         in: 0...20)
       Divider()
-      Text("Additional context").fontWeight(.medium)
-      hint("These notes accompany every message, across all sites.")
+      Text("Notes for every chat").fontWeight(.medium)
       editor($draft.notes)
     }
   }
@@ -377,7 +431,7 @@ struct WritingSettings: View {
   var jev: some View {
     VStack(alignment: .leading, spacing: 16) {
       hint(
-        "Jev reviews suggested internal links in Link Paths. One TypeSafe key works across all your sites on this Mac."
+        "Jev checks which words to link to another post. You only need a TypeSafe key if you choose Jev in Link Paths. One key works across all sites."
       )
       Divider()
       HStack {
@@ -402,7 +456,7 @@ struct WritingSettings: View {
         problem = ""
       }
       hint(
-        "Test Connection uses one sample request to jev-latest. It sends no article text. Standard usage charges may apply."
+        "Testing sends a sample without your article. TypeSafe may charge for the request."
       )
       HStack(spacing: 12) {
         Button("Test Connection") { testJev() }.controlSize(.large)
@@ -419,11 +473,7 @@ struct WritingSettings: View {
         Text(connectionError).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
       }
       Spacer()
-      hint(
-        typedKey.isEmpty
-          ? "Select Jev in Link Paths to use this connection."
-          : "Choose Save settings to store this key in macOS Keychain. Cancel leaves the saved key unchanged."
-      )
+      if !typedKey.isEmpty { hint("Save settings to store this key in macOS Keychain.") }
     }.onAppear {
       #if !VISUAL_TESTS
         savedKey = JevKey.exists

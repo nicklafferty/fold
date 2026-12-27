@@ -112,7 +112,7 @@ enum Mode: String, CaseIterable {
   var store = Store()
   @Published var assistant = false
   @Published var settings = PromptSettings.load()
-  var settingsTab = WritingTab.prompt
+  var settingsTab = WritingTab.highlights
   @Published var showSettings = false
   var scope = NSRange(location: 0, length: 0)
   @Published var chat = Conversation()

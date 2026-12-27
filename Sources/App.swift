@@ -565,7 +565,7 @@ struct History: View {
       }
       CommandGroup(replacing: .appSettings) {
         Button("Writing Settings…") {
-          model.settingsTab = .prompt
+          model.settingsTab = .highlights
           model.showSettings = true
         }.keyboardShortcut(
           ",", modifiers: .command)

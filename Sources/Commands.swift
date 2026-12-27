@@ -154,7 +154,7 @@ extension Model {
       if selected != nil && !busy && save(true) { artworkPanel = action == .hero ? .hero : .social }
     case .voice: openStudio()
     case .settings, .highlightSettings:
-      settingsTab = action == .highlightSettings ? .highlights : .prompt
+      settingsTab = action == .highlightSettings ? .highlights : .context
       showSettings = true
     }
   }

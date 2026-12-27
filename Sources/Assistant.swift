@@ -81,7 +81,7 @@ struct AssistantPanel: View {
         Text("Chat").font(.headline)
         Spacer()
         Button {
-          m.settingsTab = .prompt
+          m.settingsTab = .context
           m.showSettings = true
         } label: {
           Image(systemName: "gearshape")

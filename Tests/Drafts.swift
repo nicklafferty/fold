@@ -36,6 +36,11 @@ import Foundation
     print("Highlight palettes, visibility, custom colors, persistence and settings shortcut passed")
   }
   @MainActor static func main() async throws {
+    let pages = SettingsGroup.allCases.flatMap(\.pages)
+    precondition(Set(pages) == Set(WritingTab.allCases) && pages.count == WritingTab.allCases.count)
+    for group in SettingsGroup.allCases {
+      precondition(!group.pages.isEmpty && group.pages.allSatisfy { $0.group == group })
+    }
     checkHighlights()
     try await LocalReviewTests.run()
     try checkArtwork()
