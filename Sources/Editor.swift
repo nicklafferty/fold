@@ -146,6 +146,10 @@ final class WritingView: NSTextView {
   override func mouseDown(with event: NSEvent) {
     stopGlide()
     super.mouseDown(with: event)
+    guard event.clickCount == 1, selectedRange().length == 0,
+      let owner = (delegate as? Manuscript.Delegate)?.owner, !owner.source,
+      !owner.model.reviewMarks.isEmpty else { return }
+    owner.model.inspectMark(at:selectedRange().location)
   }
   override func resignFirstResponder() -> Bool {
     stopGlide()
@@ -165,6 +169,7 @@ struct Manuscript: NSViewRepresentable {
     var lastLook: Look?
     var lastStyled: String?
     var lastHighlight: Bool?
+    var marked = [UUID]()
     var owner: Manuscript
     init(_ owner: Manuscript) { self.owner = owner }
     private var lastY: CGFloat?
@@ -302,7 +307,9 @@ struct Manuscript: NSViewRepresentable {
     }
     guard !source, analyzed == text, let layout = view.layoutManager else { return }
     let delegate = context.coordinator
-    guard delegate.lastStyled != text || delegate.lastHighlight != highlight else { return }
+    let ids = model.reviewMarks.map(\.id)
+    guard delegate.lastStyled != text || delegate.lastHighlight != highlight || delegate.marked != ids else { return }
+    delegate.marked = ids
     delegate.lastHighlight = highlight
     let range = NSRange(location: 0, length: (text as NSString).length)
     layout.removeTemporaryAttribute(.underlineStyle, forCharacterRange: range)
@@ -351,6 +358,13 @@ struct Manuscript: NSViewRepresentable {
           }
         }
       }
+    }
+    for row in model.reviewMarks {
+      guard let q = row.quote, q.matches(text) else { continue }
+      layout.addTemporaryAttributes([
+        .underlineStyle: NSUnderlineStyle.single.union(.patternDash).rawValue,
+        .underlineColor: NSColor(look.accent)
+      ],forCharacterRange:q.range)
     }
   }
 }

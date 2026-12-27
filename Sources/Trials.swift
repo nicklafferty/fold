@@ -94,6 +94,7 @@ struct VoiceTrial: Codable, Identifiable {
   let current, baseline: VoiceVersion
   let engine: String
   let rounds: [TrialRound]
+  var picks: [BlindPick]?
   var wins: Int { rounds.filter { $0.outcome == "Current" }.count }
   var losses: Int { rounds.filter { $0.outcome == "Baseline" }.count }
   var summary: String {

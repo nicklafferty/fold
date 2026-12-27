@@ -3,6 +3,7 @@ import Foundation
 
 @main struct Drafts {
   @MainActor static func main() async throws {
+    try await LocalReviewTests.run()
     try checkArtwork()
     try checkNewPosts()
     try await Flows.run()

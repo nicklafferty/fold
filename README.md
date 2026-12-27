@@ -105,6 +105,31 @@ Review the center crop (1600 × 900 hero or 1200 × 630 social JPEG), add alt te
 
 Fold keeps applied JPEGs under its local Artwork folder for revision recovery. Push includes referenced draft images and the post in one review branch. Your working checkout stays untouched.
 
+## Optional local review
+
+Open Writing Settings (⌘,) → Local review. Download [Decider for Mac](https://docs.perplexity.ai/docs/decisions/decider-for-mac) or open an existing installation. This separate menu bar app requires Apple silicon, 16 GB of memory and about 6 GB free for its 5.8 GB download. Wait for Ready, then choose **Test & enable**. You can disable it per site. Fold needs neither an API key nor Apple Intelligence for these checks.
+
+With a post open and nothing selected, press **⌘K** and type **decider**.
+
+| Command | What to look for |
+| --- | --- |
+| What would I cut? | Sentences you could lose, informed by this site's voice and past edits |
+| Find my opening | A stronger lead among the first five paragraphs |
+| Where do I sound different? | Changes in tone, wording or rhythm |
+| Check my receipts | Claims that may need evidence nearby. Verify each source yourself. |
+| Did I change the meaning? | Changed numbers, links and meaning in a proposed rewrite or the local draft compared with its base |
+| What can I skip? | Paragraphs that repeat an earlier point |
+| Does the headline pay off? | Supporting passages for up to three parts of the headline |
+| Check the share card | Crop, dimensions, legibility and relevance at feed size |
+
+Review up to three suggestions at a time. Click a marked passage to reopen it. Preview a cut or move before applying, then Undo from the same sheet. Keep dismisses the passage for this check on this draft. Quote in chat attaches the text and waits for Send. You can also check a rewrite or a proposed image before applying it, or select Decider for Mac in Link Paths to compare existing anchors.
+
+**Review history → Test on past edits** compares Decider with word overlap on one changed and one unchanged sentence from each of up to six posts on this site. Examples exclude those posts. A changed sentence can include a rewrite. This small sample helps spot false alarms.
+
+In **Voice studio → Results**, choose **Vote blind**. With Decider enabled, Fold predicts your pick in both orders before showing the choices. Votes are saved as you go. After the last vote, you'll see agreement and order flips. Ties and unstable predictions are excluded from agreement. You can also vote without Decider. The original comparison still uses the configured writing provider to generate and judge variants.
+
+Local checks use the Decisions endpoint at `127.0.0.1` on port 8080 by default. Only use a trusted local server. Fold rejects redirects and has no cloud fallback for these checks. The connection test uses a sample question. Starting setup from a review continues that review after the test succeeds. The app stores review counts, dismissed text and pending cuts locally under `LocalReview` alongside its draft data. To exercise the live integration with fixtures, start Decider on port 8080 and run `FOLD_TEST_DECIDER=1 ./test.sh`.
+
 ## Link placement
 
 In Topics, select a building and click Suggest beside a source. Review the destination path before requesting a suggestion. The two original blogs use their own route conventions. Other sites can supply a root-relative path. Preview request shows the exact article data for the selected engine.
@@ -115,7 +140,7 @@ Review the highlighted words, source line and exact Markdown. Apply link wraps a
 
 ## Visual regression tests
 
-Run `./visual-tests.sh` on this development Mac. It compiles a separate native harness, captures 102 states from 12 workflows and compares them to `Tests/Visual/Baselines`. The script exits nonzero on a missing, added, resized or changed state. Open `VisualReport/index.html` to filter by flow or inspect differences. The report embeds its screenshots. Magenta pixels show changes when a state fails. Changes of 12 or less per channel and at most 20 changed pixels per image are tolerated to accommodate drawing noise.
+Run `./visual-tests.sh` on this development Mac. It compiles a separate native harness, captures 107 states from 13 workflows and compares them to `Tests/Visual/Baselines`. The script exits nonzero on a missing, added, resized or changed state. Open `VisualReport/index.html` to filter by flow or inspect differences. The report embeds its screenshots. Magenta pixels show changes when a state fails. Changes of 12 or less per channel and at most 20 changed pixels per image are tolerated to accommodate drawing noise.
 
 Add `--video` to export the silent walkthrough and fast reel. Use `--record` only after inspecting intentional changes, then rerun without that flag to verify independently. The test runner installs Pillow and NumPy into a project-local virtual environment. FFmpeg is required for the videos. The harness also requires a macOS desktop session, Xcode and the two trusted local website checkouts with their build tools. It builds local templates on synthetic posts. A change in the default branch templates, installed fonts or macOS rendering can legitimately require review.
 

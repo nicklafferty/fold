@@ -510,6 +510,24 @@ import WebKit
       VoiceStudio(
         m: m, page: 1, problem: "The comparison stopped. Check your model connection and try again."
       ), 850, 606)
+    flow = "Local review"
+    try await render("local-setup","First local review",LocalReviewSheet(m:m,kind:.cut),640,560)
+    let example = "That was a pretty good sign I had a problem."
+    let quote = Quote(text:example,range:(m.post.body as NSString).range(of:example))
+    let finding = ReviewFinding(reason:"This sentence may add no new information.",quote:quote,
+      example:"- I basically took a look at three pages.\n+ I checked three pages.",
+      proposed:m.post.body.replacingOccurrences(of:example,with:""))
+    m.reviewMarks = [finding]
+    m.lastCheck = .cut
+    m.revisit = finding
+    try await render("local-cut","Review a possible cut",LocalReviewSheet(m:m,kind:.cut),640,560)
+    m.reviewMarks = []
+    m.revisit = nil
+    var voting = trials[0]
+    voting.picks = voting.rounds.map { _ in BlindPick(currentFirst:true,prediction:"Current") }
+    try await render("local-blind","Choose between anonymous drafts",BlindReview(m:m,trial:voting),750,575)
+    voting.picks = voting.rounds.map { _ in BlindPick(currentFirst:true,prediction:"Current",human:"Current") }
+    try await render("local-agreement","Compare predictions with author votes",BlindReview(m:m,trial:voting),750,575)
     flow = "Configure writing"
     chat.request = "Review this introduction."
     for tab in WritingTab.allCases {

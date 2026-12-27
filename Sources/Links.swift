@@ -178,6 +178,22 @@ struct LinkPlan: Identifiable {
     guard pick.line != 0 else { throw Failure("No natural link found. Try another source.") }
     return try match(pick.line, pick.anchor)
   }
+  func deciderText(_ path: String) -> String {
+    let choices = candidates().enumerated().map { i, c in
+      "option_\(i+1) · " + c.anchor + "\n" + c.line.text
+    }
+    return ([target.title, path, description] + choices).joined(separator: "\n")
+  }
+  func decide(_ path: String, port: Int, client: Decider = .shared) async throws -> LinkMatch? {
+    try check(path)
+    let candidates = candidates()
+    guard !candidates.isEmpty else { throw Failure("No matching phrases found.") }
+    let keys = candidates.indices.map { "option_\($0+1)" }
+    let decision = try await client.choose(port, deciderText(path),
+      "Which anchor accurately describes the destination and is natural in context? Choose none if uncertain.",
+      keys + ["none"])
+    return keys.firstIndex(of: decision.label).map { candidates[$0] }
+  }
   func candidates() -> [LinkMatch] {
     let keywords = Set(Self.words(target.title + " " + description)).subtracting(Self.stop)
     let regex = try! NSRegularExpression(pattern: #"[\p{L}\p{N}]+(?:[-’'][\p{L}\p{N}]+)*"#)
@@ -407,6 +423,7 @@ struct LinkReview: View {
   @State var session = UUID()
   var info: String {
     switch engine {
+    case "Decider": return "Checks anchor candidates on this Mac using Decider. Enable Local review for this site first."
     case "Jev":
       return
         "Jev grades up to three anchors. Each call sends one source paragraph, both titles, anchor, destination path and description. Your key is saved in Keychain."
@@ -426,6 +443,7 @@ struct LinkReview: View {
         Picker("Model", selection: $engine) {
           Text(provider.rawValue).tag("Chat")
           Text("Jev · latest").tag("Jev")
+          Text("Decider for Mac").tag("Decider")
           Text("Local server").tag("Local")
         }.labelsHidden().frame(width: 175).disabled(request != nil)
       }
@@ -456,6 +474,9 @@ struct LinkReview: View {
             .sheet(isPresented: $showJev, onDismiss: { problem = "" }) {
               WritingSettings(m: m, tab: .jev)
             }
+        } else if engine == "Decider" {
+          Button("Local review settings…") { showJev = true }.disabled(request != nil)
+            .sheet(isPresented:$showJev) { WritingSettings(m:m,tab:.local) }
         } else if engine == "Local" {
           TextField("Local model ID", text: $localModel).disabled(request != nil)
         }
@@ -509,6 +530,7 @@ struct LinkReview: View {
       .onDisappear { stop() }
   }
   var input: String {
+    if engine == "Decider" { return plan.deciderText(path) }
     if engine == "Jev" {
       let items = plan.candidates().map { plan.jevBody($0, path) }
       if items.isEmpty { return "No matching phrases found." }
@@ -557,6 +579,12 @@ struct LinkReview: View {
         let packet = plan.prompt(path)
         let result: LinkMatch
         switch engine {
+        case "Decider":
+          let port = try await Decider.shared.connect(m.site)
+          guard let match = try await plan.decide(path, port: port) else {
+            throw Failure("No suitable anchor found.")
+          }
+          result = match
         case "Jev":
           guard let secret = JevKey.get() else {
             throw Failure("Open Jev settings to save your TypeSafe API key.")

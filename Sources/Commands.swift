@@ -16,6 +16,14 @@ enum DeskAction: String, CaseIterable {
   case voice = "Voice studio"
   case hero = "Generate hero image"
   case social = "Generate social image"
+  case reviewCut = "What would I cut?"
+  case reviewLead = "Find my opening"
+  case reviewVoice = "Where do I sound different?"
+  case reviewEvidence = "Check my receipts"
+  case reviewMeaning = "Did I change the meaning?"
+  case reviewSkip = "What can I skip?"
+  case reviewTitle = "Does the headline pay off?"
+  case reviewCard = "Check the share card"
   case settings = "Writing settings"
   var symbol: String {
     switch self {
@@ -33,11 +41,20 @@ enum DeskAction: String, CaseIterable {
     case .voice: return "waveform"
     case .hero: return "photo"
     case .social: return "rectangle.on.rectangle"
+    case .reviewCut, .reviewLead, .reviewVoice, .reviewEvidence, .reviewMeaning, .reviewSkip, .reviewTitle, .reviewCard: return "text.magnifyingglass"
     case .settings: return "gearshape"
     }
   }
   var hint: String {
     switch self {
+    case .reviewCut: return "decider local review trim filler sentences"
+    case .reviewLead: return "decider local review lead intro hook"
+    case .reviewVoice: return "decider local review voice tone drift"
+    case .reviewEvidence: return "decider local review evidence claims sources"
+    case .reviewMeaning: return "decider local review rewrite facts changes"
+    case .reviewSkip: return "decider local review duplicate repetition paragraphs"
+    case .reviewTitle: return "decider local review title promise"
+    case .reviewCard: return "decider local review thumbnail crop social og"
     case .hero: return "cover artwork picture"
     case .social: return "og og:image open graph share card artwork"
     case .chat: return "chat assistant question"
@@ -127,6 +144,8 @@ extension Model {
       } else {
         sidebar.toggle()
       }
+    case .reviewCut, .reviewLead, .reviewVoice, .reviewEvidence, .reviewMeaning, .reviewSkip, .reviewTitle, .reviewCard:
+      if selected != nil && !busy && save(true) { localReview = ReviewKind(rawValue: action.rawValue) }
     case .hero, .social:
       if selected != nil && !busy && save(true) { artworkPanel = action == .hero ? .hero : .social }
     case .voice: openStudio()

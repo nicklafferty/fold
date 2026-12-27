@@ -470,6 +470,7 @@ struct Desk: View {
       .sheet(isPresented: $m.studio) { VoiceStudio(m: m) }
       .sheet(isPresented: $m.onboarding) { Onboarding(m: m) }
       .sheet(isPresented: $m.showSettings) { WritingSettings(m: m, tab: m.settingsTab) }
+      .sheet(item: $m.localReview) { kind in LocalReviewSheet(m: m, kind: kind) }
       .sheet(item: $m.artworkPanel) { kind in ArtworkPanel(m: m, initial: kind) }
       .sheet(isPresented: $m.showingHistory) { History(m: m) }
       .alert(m.pendingArtwork.isEmpty ? "Push this file to a new branch?" : "Push this post and its images?", isPresented: $m.confirm) {

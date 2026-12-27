@@ -97,6 +97,7 @@ struct VoiceStudio: View {
   @State var runID = UUID()
   @State var query = ""
   @State var opened: UUID?
+  @State private var blind: VoiceTrial?
   var current: VoiceVersion { VoiceVersion(m.settings.rules(m.site)) }
   var previous: VoiceTrial? { VoiceTrial.prior(to: current, in: trials) }
   var baseline: VoiceVersion { previous?.current ?? .plain }
@@ -197,6 +198,7 @@ struct VoiceStudio: View {
       look.accent
     )
     .preferredColorScheme(look == .midnight ? .dark : .light)
+    .sheet(item:$blind,onDismiss:reload) { BlindReview(m:m,trial:$0) }
     .sheet(isPresented: $learning, onDismiss: reload) { Learning(m: m) }
     .sheet(isPresented: $building, onDismiss: reload) { Onboarding(m: m) }
     .sheet(isPresented: $inspecting) { inputs }
@@ -301,6 +303,9 @@ struct VoiceStudio: View {
       Text(
         "Each row compares the current profile at test time with its predecessor. Three passages give a directional signal. Compare runs using the same posts and model."
       ).foregroundStyle(look.subtle).fixedSize(horizontal: false, vertical: true)
+      if trials.contains(where: { $0.picks != nil }) {
+        Text(VoiceTrial.agreement(trials)).font(.callout).foregroundStyle(look.accent)
+      }
       if trials.isEmpty {
         Text("Your first result will appear here.").padding(.vertical)
       } else {
@@ -369,7 +374,13 @@ struct VoiceStudio: View {
                 ).font(.caption).foregroundStyle(look.subtle)
               }.contentShape(Rectangle())
             }.buttonStyle(.plain)
-            if opened == trial.id {
+            HStack {
+              Button(trial.finishedVoting ? "Your votes" : trial.picks == nil ? "Vote blind" : "Resume voting") {
+                blind = trial
+              }
+              if !trial.finishedVoting { Text("Vote before opening the answers.").foregroundStyle(look.subtle) }
+            }.font(.caption)
+            if opened == trial.id && (trial.picks == nil || trial.finishedVoting) {
               DisclosureGroup("Profiles") {
                 Text(
                   verbatim: "Current\n" + trial.current.text + "\n\nPrevious\n"
@@ -462,8 +473,9 @@ struct VoiceStudio: View {
           engine: engine.rawValue + " · " + choice.label + " " + choice.model, rounds: rounds)
         try m.store.save([trial] + trials, VoiceTrial.file(m.site))
         reload()
-        opened = trial.id
+        opened = nil
         page = 2
+        if Decider.port(m.site) != nil { blind = trial }
       } catch { if runID == token { problem = error.localizedDescription } }
       if runID == token {
         running = false

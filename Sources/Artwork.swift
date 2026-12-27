@@ -166,6 +166,7 @@ struct ArtworkPanel: View {
   @State private var problem = ""
   @State private var job: StreamJob?
   @State private var showPrompt = false
+  @State private var checkingCard = false
   @State private var existing: [ArtKind: NSImage] = [:]
   @State private var thumbnails: [URL: NSImage] = [:]
 
@@ -299,6 +300,8 @@ struct ArtworkPanel: View {
         HStack {
           Button("Discard") { self.result = nil; problem = ""; alt = "" }
           Button("Export…") { export(result) }
+          Button("Check card") { checkingCard = true }
+            .sheet(isPresented:$checkingCard) { LocalReviewSheet(m:m,kind:.card,image:result) }
           Spacer()
           Button("Apply to draft") {
             do { try m.applyArtwork(result, kind: kind, alt: alt); dismiss() }

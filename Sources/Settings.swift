@@ -9,6 +9,7 @@ enum WritingTab: String, CaseIterable {
   case files = "Voice & skills"
   case context = "Context"
   case jev = "Jev API"
+  case local = "Local review"
   case preview = "Request preview"
   var icon: String {
     switch self {
@@ -19,6 +20,7 @@ enum WritingTab: String, CaseIterable {
     case .files: return "doc.on.doc"
     case .context: return "slider.horizontal.3"
     case .jev: return "key"
+    case .local: return "desktopcomputer"
     case .preview: return "eye"
     }
   }
@@ -163,6 +165,7 @@ struct WritingSettings: View {
               }
             }.disabled((rules.learned ?? "").isEmpty)
           }
+        case .local: DeciderSetup(site:m.site)
         case .jev: jev
         case .files: files
         case .context: context
@@ -186,7 +189,7 @@ struct WritingSettings: View {
         }
         Divider()
         HStack {
-          if tab != .preview && tab != .jev { Button("Preview request") { tab = .preview } }
+          if tab != .local && tab != .preview && tab != .jev { Button("Preview request") { tab = .preview } }
           Spacer()
           Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
           Button("Save settings") { save() }.disabled(checking != nil).keyboardShortcut(

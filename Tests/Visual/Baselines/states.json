@@ -435,6 +435,26 @@
     "title" : "Recover from a failed comparison"
   },
   {
+    "flow" : "Local review",
+    "id" : "local-setup",
+    "title" : "First local review"
+  },
+  {
+    "flow" : "Local review",
+    "id" : "local-cut",
+    "title" : "Review a possible cut"
+  },
+  {
+    "flow" : "Local review",
+    "id" : "local-blind",
+    "title" : "Choose between anonymous drafts"
+  },
+  {
+    "flow" : "Local review",
+    "id" : "local-agreement",
+    "title" : "Compare predictions with author votes"
+  },
+  {
     "flow" : "Configure writing",
     "id" : "settings-prompt",
     "title" : "System prompt"
@@ -478,6 +498,11 @@
     "flow" : "Configure writing",
     "id" : "settings-jev-ready",
     "title" : "Confirm a successful connection"
+  },
+  {
+    "flow" : "Configure writing",
+    "id" : "settings-local",
+    "title" : "Local review"
   },
   {
     "flow" : "Configure writing",

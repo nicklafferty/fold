@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct AssistantPanel: View {
+  @State private var checkMeaning = false
   @ObservedObject var m: Model
   @ObservedObject var chat: Conversation
   let look: Look
@@ -211,6 +212,8 @@ struct AssistantPanel: View {
       Text("Review rewrite").font(.title2.bold())
       DiffView(before: t.target?.text ?? "", after: t.replacement)
       HStack {
+        Button("Check meaning") { checkMeaning = true }
+          .sheet(isPresented:$checkMeaning) { LocalReviewSheet(m:m,kind:.meaning,rewrite:t) }
         Button("Cancel") { review = nil }.keyboardShortcut(.cancelAction)
         Spacer()
         if t.snapshot.utf8.elementsEqual(m.post.body.utf8) {

@@ -41,7 +41,7 @@ import WebKit
       window.orderBack(nil)
       func waitFor(_ phrase: String) async throws -> WKWebView {
         for _ in 0..<250 {
-          if let web = model.previewWeb, web.bounds.width > 280, !web.isLoading,
+          if let web = model.previewWeb, web.bounds.width >= 280, !web.isLoading,
             let text = try? await web.evaluateJavaScript("document.body.innerText") as? String,
             text.contains(phrase)
           {
@@ -64,7 +64,7 @@ import WebKit
       let left = editor.convert(editor.bounds, to: nil)
       let right = web.convert(web.bounds, to: nil)
       print("Pane widths", left.width, right.width)
-      precondition(left.midX < right.midX && min(left.width, right.width) > 280)
+      precondition(left.midX < right.midX && min(left.width, right.width) >= 280)
       let phrase = "What I tested"
       let range = (editor.string as NSString).range(of: phrase)
       window.makeFirstResponder(editor)

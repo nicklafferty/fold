@@ -28,6 +28,19 @@ enum Mode: String, CaseIterable {
   @Published var onboarding = false
   @Published var creating = false
   @Published var studio = false
+  @Published var localReview: ReviewKind?
+  var reviewKeeps = Set<String>()
+  @Published var reviewMarks: [ReviewFinding] = []
+  var lastCheck: ReviewKind?
+  var revisit: ReviewFinding?
+  func inspectMark(at index: Int) {
+    guard let kind = lastCheck, !busy, let hit = reviewMarks.first(where: { row in
+      guard let q = row.quote else { return false }
+      return NSLocationInRange(index,q.range) && q.matches(post.body)
+    }) else { return }
+    revisit = hit
+    localReview = kind
+  }
   @Published var artworkPanel: ArtKind?
   var afterSetup = false
   func openStudio() {
@@ -203,6 +216,9 @@ enum Mode: String, CaseIterable {
       threads[key] = chat
       prepared.queue.stop(clear: true)
       prepared = PreparedPreview()
+      reviewKeeps.removeAll()
+      reviewMarks = []
+      revisit = nil
       session = UUID()
       selected = p
       draft = d
@@ -221,6 +237,7 @@ enum Mode: String, CaseIterable {
     analyzed = s
   }
   func edit(_ text: String) {
+    if !reviewMarks.isEmpty { reviewMarks = [] }
     draft.text = text
     warm(delay: mode == .split ? .milliseconds(650) : .milliseconds(1350))
     status = "Editing"
@@ -238,6 +255,15 @@ enum Mode: String, CaseIterable {
     do {
       if status == "Editing" || record && checkpoint != draft.text {
         try store.save(draft, site.folder + "/" + p.path + ".json")
+        if record || status == "Editing" {
+          let log = ReviewLog.load(store,site)
+          if let removed = log.pending[p.path] {
+            reviewEvent {
+              if !post.body.contains(removed) { $0.retained += 1 }
+              $0.pending.removeValue(forKey:p.path)
+            }
+          }
+        }
         if p.localOnly, let i = posts.firstIndex(where: { $0.path == p.path }) {
           posts[i] = .placeholder(p.path, draft)
         }
