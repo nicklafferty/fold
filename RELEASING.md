@@ -2,7 +2,27 @@
 
 Fold builds for Apple silicon on macOS 26. The tag sets both bundle versions. The app keeps its original bundle identifier, Keychain service and support folder.
 
-## One-time setup
+## Local release using the existing Developer ID
+
+Use a clean main checkout on the signing Mac. Run `./test.sh` and `./visual-tests.sh` first. Choose the SHA-1 fingerprint for your Developer ID Application identity from `security find-identity -v -p codesigning`. Set SIGN_IDENTITY to that fingerprint and NOTARY_PROFILE to your saved notarytool profile. Keep the repository variable FOLD_SIGN_IN_CI unset for local releases.
+
+```sh
+export VERSION=0.1.0 # replace with the next version
+: "${SIGN_IDENTITY:?select a Developer ID}" "${NOTARY_PROFILE:?select a Keychain profile}"
+export SIGN_IDENTITY NOTARY_PROFILE
+./build.sh && ./notarize.sh
+```
+
+After Gatekeeper accepts the stapled app, verify the zip and publish from the same commit.
+
+```sh
+(cd dist && shasum -a 256 -c SHA256SUMS)
+git tag -a "v$VERSION" -m "Fold $VERSION"
+git push origin "v$VERSION"
+gh release create "v$VERSION" dist/Fold.zip dist/SHA256SUMS --verify-tag --generate-notes --title "Fold $VERSION"
+```
+
+## Optional GitHub Actions setup
 
 In the Fold repository under Settings → Secrets and variables → Actions, add these five repository secrets. Plink’s repository secrets are separate. Never commit credentials.
 
@@ -14,7 +34,9 @@ In the Fold repository under Settings → Secrets and variables → Actions, add
 
 Restrict creation of v* tags to trusted maintainers. The release workflow signs code from the tagged commit.
 
-## Publish
+Set the repository Actions variable `FOLD_SIGN_IN_CI` to `true` only after configuring all five secrets. This enables automatic publishing for subsequent version tags.
+
+## Publish with Actions
 
 Review the changes since the last tag. From a clean, pushed main checkout, run the local integration and visual tests on the development Mac. Replace the example version with a new patch, minor or major version.
 

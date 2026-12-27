@@ -4,6 +4,10 @@
 
 A native Markdown editor for Mac with GitHub review branches, side-by-side preview and optional AI writing tools.
 
+## Install
+
+[Download Fold for Mac](https://github.com/nicklafferty/fold/releases/latest/download/Fold.zip) for Apple silicon on macOS 26 or later. Unzip, drag Fold into Applications and open it. If upgrading from Folio, quit Folio first. Both apps use the same drafts and settings.
+
 ## Build from source
 
 On an Apple silicon Mac running macOS 26 or newer with Xcode 26 or newer installed, run
