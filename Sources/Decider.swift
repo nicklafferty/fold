@@ -154,6 +154,7 @@ actor Decider {
 
   static let idleKey = "fold.deciderQuitWhenIdle"
   private var launched: NSRunningApplication?
+  private var idleStart: ContinuousClock.Instant?
   private var idleTask: Task<Void, Never>?
   static func idleLimit(_ load: Load) -> Duration {
     load == .normal ? .seconds(300) : .seconds(60)
@@ -163,6 +164,7 @@ actor Decider {
     idleTask?.cancel()
     guard launched != nil else { return }
     let start = ContinuousClock.now
+    idleStart = start
     idleTask = Task {
       // Both deadlines count from the last request. No pressure polling during the first minute.
       var wake = start.advanced(by: Self.idleLimit(.warning))
@@ -175,11 +177,20 @@ actor Decider {
         wake = min(deadline, now.advanced(by: .seconds(2)))
       }
       guard UserDefaults.standard.bool(forKey: Self.idleKey), let app = launched else { return }
+      idleStart = nil
       if app.terminate() {
         launched = nil
         cache.removeAll()
       }
     }
+  }
+
+  func status(for pid: pid_t) -> DeciderStatus {
+    let managed = launched?.processIdentifier == pid && launched?.isTerminated == false
+    let timed = managed && UserDefaults.standard.bool(forKey: Self.idleKey)
+    let elapsed = timed ? idleStart?.duration(to: .now) : nil
+    let remaining = elapsed.map { Self.idleLimit(pressureSample()) - $0 }
+    return DeciderStatus(bytes: DeciderStatus.footprint(pid), active: active, remaining: remaining)
   }
 
   static func loadingMessage(_ body: Data) -> String {
@@ -227,6 +238,7 @@ actor Decider {
     while active { try await Task.sleep(for: .milliseconds(60)) }
     active = true
     idleTask?.cancel()
+    idleStart = nil
     defer { active = false; scheduleIdle() }
     let load = try checkMemory()
     let request = try Self.payload(state, instructions, options, image: image)

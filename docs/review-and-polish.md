@@ -12,6 +12,8 @@ In Settings → Optional tools → Decider → Connection options, you can ask F
 
 Jev is optional. Add your TypeSafe key in Settings → Optional tools → Internal links. Selecting Jev prompts you before sending anything. Jev gets individual original and proposed lines for wording, or the source title and line, proposed anchor and destination path, title and short description for links. Each decision can count toward usage. Manual flags, feedback history and the rest of the article stay local. Changing checkboxes while using Jev switches back to local rules. There is no automatic cloud fallback.
 
+While Decider is running, the editor footer shows its memory footprint and a countdown when Fold has scheduled a quit. The timer adjusts to memory pressure. Hover over the readout for details. If you opened Decider yourself, Fold leaves it running. Checking the status never starts Decider or resets the timer.
+
 ## How Fold learns
 
 When you apply, Fold counts checked changes as accepted and unchecked ones as skipped. Uncheck everything and choose **Skip all** to reject every proposed edit. Canceling, closing, switching models and manual advisory notes do not teach the reviewer anything.

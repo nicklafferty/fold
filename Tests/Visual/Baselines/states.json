@@ -166,6 +166,16 @@
   },
   {
     "flow" : "Write and revise",
+    "id" : "decider-countdown",
+    "title" : "Track Decider memory and idle quit"
+  },
+  {
+    "flow" : "Write and revise",
+    "id" : "decider-narrow",
+    "title" : "Check Decider in a narrow window"
+  },
+  {
+    "flow" : "Write and revise",
     "id" : "write-compact",
     "title" : "Write in a smaller window"
   },
@@ -333,6 +343,16 @@
     "flow" : "Review and publish",
     "id" : "git-history",
     "title" : "Compare local revisions"
+  },
+  {
+    "flow" : "Review and publish",
+    "id" : "history-diff",
+    "title" : "Review unified diff"
+  },
+  {
+    "flow" : "Review and publish",
+    "id" : "history-saved",
+    "title" : "Read a saved draft"
   },
   {
     "flow" : "Review and publish",

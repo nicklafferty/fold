@@ -90,7 +90,7 @@ import WebKit
     }
     // Allow native focus and text field layout to settle before sampling the sheet.
     let focusSheet = ["chat-", "commands-", "new-", "art-"].contains { key.hasPrefix($0) }
-    try await Task.sleep(for: .milliseconds(key == "new-empty" ? 850 : focusSheet ? 450 : 170))
+    try await Task.sleep(for: .milliseconds(key.hasPrefix("new-") ? 850 : focusSheet ? 450 : 170))
     if tour, key == "write-highlights" {
       func editor(_ view: NSView) -> NSTextView? {
         if let text = view as? WritingView { return text }
@@ -329,6 +329,12 @@ import WebKit
     m.highlightStyle.hidden.insert(Mark.passive.rawValue)
     try await desk("write-timber", "Hide passive voice and use Snowy Timber")
     m.highlightStyle = HighlightStyle()
+    m.sidebar = true
+    DeciderIndicator.fixture = DeciderStatus(bytes: 1_422_000_000, active: false, remaining: .seconds(49))
+    try await desk("decider-countdown", "Track Decider memory and idle quit", .midnight, 1260, 790)
+    try await desk("decider-narrow", "Check Decider in a narrow window", .midnight, 1000, 620)
+    DeciderIndicator.fixture = nil
+    m.sidebar = false
     try await desk("write-compact", "Write in a smaller window", .midnight, 1000, 620)
     m.mode = .source
     try await desk("write-source", "Edit front matter and Markdown")
@@ -445,10 +451,17 @@ import WebKit
     m.draft.review = "https://github.com/example/website/compare/main...demo"
     m.status = "Pushed to review branch"
     try await desk("git-review", "Return to the pull request form")
-    m.history = history
-    try await render("git-history", "Compare local revisions", History(m: m), 710, 520)
+    m.history = (0..<8).map { i in
+      Revision(time: date.addingTimeInterval(-Double(i)*12340), site: m.site.name, path: m.post.path,
+        before: "## The first pass\n\nI basically took a look at the 48 pages on my website.\n\nThree pages had no links.\n\nI added a couple of links.",
+        after: "## The first pass\n\nI checked all 48 pages on my website.\n\nThree pages had no incoming links.\n\nI linked to each one from a related post.",
+        author: i == 1 ? "AI" : nil)
+    }
+    try await render("git-history", "Compare local revisions", History(m: m), 878, 548)
+    try await render("history-diff", "Review unified diff", History(m: m, mode: .git), 878, 548)
+    try await render("history-saved", "Read a saved draft", History(m: m, mode: .saved), 878, 548)
     m.history = []
-    try await render("git-empty", "Open history before the first edit", History(m: m), 710, 520)
+    try await render("git-empty", "Open history before the first edit", History(m: m), 878, 548)
     m.history = history
     flow = "Explore internal links"
     m.mode = .topics

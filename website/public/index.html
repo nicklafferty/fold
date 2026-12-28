@@ -28,7 +28,8 @@
 <button aria-pressed="false" data-view="write-highlights">Write</button>
 <button aria-pressed="false" data-view="chat-quote">Chat</button>
 <button aria-pressed="false" data-view="voice-results">Voice</button>
-<button aria-pressed="false" data-view="git-diff">Review</button>
+<button aria-pressed="false" data-view="history">History</button>
+<button aria-pressed="false" data-view="history-diff">Git diff</button>
 <button aria-pressed="false" data-view="push">Push</button>
 </div>
 <figure>
@@ -78,6 +79,10 @@
 <p>Decider is an optional model that runs on your Mac. It can weigh a shorter sentence against your original, choose link text or suggest cuts based on past edits. Install <a href="https://docs.perplexity.ai/docs/decisions/decider-for-mac">Decider for Mac</a> separately, then enable it in Fold’s Settings under Optional tools. Once enabled for a site, Decider is the first choice for Review &amp; Polish.</p></details>
 <details><summary>What happens when my Mac runs low on memory?</summary>
 <p>Fold slows down Decider when your Mac gets busy. If memory gets too tight, Fold finishes the review with local rules and tells you why. It checks again the next time you review a post.</p></details>
+<details><summary>How do I see what changed in a draft?</summary>
+<p>Click the clock or press ⇧⌘H and choose a save. Words highlights the phrases you changed. Git diff shows numbered additions and deletions. Full text opens the whole draft as it was then. Restore lets you go back without losing your current draft.</p></details>
+<details><summary>How do I know if Decider is running?</summary>
+<p>Look beside the word count for Decider’s memory use. When Fold has scheduled a shutdown, you’ll also see a countdown. Both disappear when Decider quits.</p></details>
 <details><summary>Can Fold quit Decider when I’m done?</summary>
 <p>Yes. In Settings → Optional tools → Decider → Connection options, turn on automatic quitting. If Fold opened Decider, it can close it after five idle minutes, or 60 seconds when your Mac runs low on memory. Fold reopens Decider when you need it. Leave this off if other apps use Decider too.</p></details>
 <details><summary>How does Fold learn from my edits?</summary>
@@ -88,5 +93,5 @@
 <p>Connect a repository and sign in with GitHub CLI to create a pull request inside Fold. You can also finish the pull request in your browser. Each batch covers one repository. Merge on GitHub and Fold checks for the published changes when you return.</p></details>
 </section>
 </main>
-<footer><span>Made by <a href="https://nicklafferty.com/">Nick Lafferty</a></span><a href="https://github.com/nicklafferty/fold/releases/tag/v0.5.2">Fold 0.5.2 release notes ↗</a></footer>
+<footer><span>Made by <a href="https://nicklafferty.com/">Nick Lafferty</a></span><a href="https://github.com/nicklafferty/fold/releases/tag/v0.6.0">Fold 0.6.0 release notes ↗</a></footer>
 </body></html>

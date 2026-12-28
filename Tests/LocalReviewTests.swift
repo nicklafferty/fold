@@ -55,6 +55,12 @@ private actor SampleServer {
         .utf8)
     let mixed = try Decider.parse(split, options: ["filler", "preface", "repeat", "keep"])
     precondition(mixed.label == "filler" && mixed.cutScore > 0.85)
+    precondition((DeciderStatus.footprint(getpid()) ?? 0) > 0)
+    let countdown = DeciderStatus(bytes: 1_422_000_000, active: false, remaining: .milliseconds(59_100))
+    precondition(countdown.countdown == "1:00" && countdown.memory == "1.4 GB")
+    precondition(DeciderStatus(bytes: nil, active: true, remaining: .seconds(60)).countdown == nil)
+    precondition(DeciderStatus(bytes: nil, active: false, remaining: nil).countdown == nil)
+    precondition(DeciderStatus(bytes: 1, active: false, remaining: .seconds(-1)).countdown == "0:00")
     precondition(Decider.idleLimit(.normal) == .seconds(300))
     for load in [Decider.Load.warning, .constrained, .critical] {
       precondition(Decider.idleLimit(load) == .seconds(60))

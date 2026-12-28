@@ -11,6 +11,25 @@ import Foundation
       steps += 1
       print("  ✓", name)
     }
+    let original = "Title\nI like cats.\nEnd"
+    let edited = "Title\nI like dogs.\nEnd\nNew"
+    let comparison = RevisionDiff(before: original, after: edited)
+    try check("History • word emphasis preserves punctuation",
+      comparison.blocks.first?.oldTokens.filter(\.changed).map(\.text) == ["cats"] &&
+      comparison.blocks.first?.newTokens.filter(\.changed).map(\.text) == ["dogs"])
+    try check("History • adjacent changes share Git context",
+      comparison.hunks.count == 1 && comparison.blocks.count == 2 &&
+      comparison.additions == 2 && comparison.deletions == 1)
+    let gap = String(repeating: "\nunchanged", count: 9)
+    let apart = RevisionDiff(before: "A"+gap+"\nB", after: "C"+gap+"\nD")
+    try check("History • split distant hunks", apart.hunks.count == 2)
+    for (a,b) in [("","First"), ("Last",""), ("🍎\n\nx\nx","🍏\nx\n"), (original,edited), ("a","a")] {
+      let rows = RevisionDiff(before: a, after: b).lines
+      try check("History • reconstruct both snapshots",
+        rows.filter { $0.old != nil }.map(\.text).joined(separator:"\n") == a &&
+        rows.filter { $0.new != nil }.map(\.text).joined(separator:"\n") == b)
+    }
+
     do {
       let publishModel = Model()
       publishModel.store = Store(root: PreviewWorkspace.temporary())
@@ -200,6 +219,24 @@ import Foundation
     while library.busy { try await Task.sleep(for: .milliseconds(10)) }
     try check("Cross-site result opens exact post and clears search", library.site == other
       && library.selected?.path == destination.path && library.query.isEmpty && library.shelf.pins.isEmpty)
+    do {
+      let revisions = Model()
+      revisions.store = Store(root: PreviewWorkspace.temporary())
+      defer { try? FileManager.default.removeItem(at: revisions.store.root) }
+      let post = Post(site.root + "blog/restore-test.md", "Original paragraph.")
+      revisions.open(post)
+      revisions.edit("Saved paragraph.")
+      revisions.showHistory()
+      try check("History • capture the open draft", revisions.showingHistory &&
+        revisions.history.first?.after == "Saved paragraph.")
+      revisions.showingHistory = false
+      revisions.replace(with: post.text)
+      let recovered = try revisions.store.history()
+      try check("History • restore leaves the displaced draft recoverable",
+        revisions.draft.text == post.text && recovered.contains {
+          $0.author == "Restore" && $0.before == "Saved paragraph." && $0.after == post.text
+        })
+    }
     let old = "+++\r\ndate = \"2020-01-01\"\r\nlastmod = \"2021-02-02\" # keep\r\n+++\r\nBody"
     let article = Post(site.root + "blog/dates.md", old)
     let dates = Model()

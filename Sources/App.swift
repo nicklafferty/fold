@@ -177,36 +177,18 @@ struct Desk: View {
         }
         m.ask()
       } label: {
-        HStack(spacing: 5) {
-          Image(systemName: "bubble.left")
-          Text("Chat")
-        }
-      }.buttonStyle(.plain).foregroundStyle(
-        m.assistant ? look.accent : look.text
-      ).help("Toggle chat")
-      Button("⌘K") { m.commandK() }.buttonStyle(.plain).font(.system(size: 12, weight: .medium))
-        .padding(.horizontal, 6).padding(.vertical, 3).background(
-          look.selection, in: RoundedRectangle(cornerRadius: 5)
-        ).keyboardShortcut("k").help("Commands or quote selection")
-      Button {
-        m.openStudio()
-      } label: {
-        Image(systemName: "waveform")
-      }.buttonStyle(.plain).help("Voice studio · ⇧⌘V").keyboardShortcut(
-        "v", modifiers: [.command, .shift])
-      Button {
-        m.showHistory()
-      } label: {
+        Image(systemName: m.assistant ? "bubble.left.fill" : "bubble.left")
+          .frame(width: 24, height: 30).contentShape(Rectangle())
+      }.buttonStyle(.plain).foregroundStyle(m.assistant ? look.accent : look.text)
+        .accessibilityLabel("Chat").help("Toggle chat or quote a selection")
+      Button { m.showHistory() } label: {
         Image(systemName: "clock.arrow.circlepath")
-      }.buttonStyle(.plain).help("Revision history and voice").keyboardShortcut(
-        "h", modifiers: [.command, .shift])
-      Button { m.perform(.polish) } label: {
-        ViewThatFits(in: .horizontal) {
-          Text("Review & Polish").fixedSize()
-          Image(systemName: "wand.and.stars")
-        }.font(.system(size: 12, weight: .medium))
-      }.buttonStyle(.plain).foregroundStyle(look.accent)
-        .help("Review & Polish").accessibilityLabel("Review & Polish").disabled(m.selected == nil)
+          .frame(width: 24, height: 30).contentShape(Rectangle())
+      }.buttonStyle(.plain).accessibilityLabel("Revision history")
+        .help("Revision history  ⇧⌘H").keyboardShortcut("h", modifiers: [.command, .shift])
+      Button("Review") { m.perform(.polish) }
+        .font(.system(size: 12, weight: .semibold)).buttonStyle(.plain)
+        .foregroundStyle(look.accent).help("Review & Polish").disabled(m.selected == nil)
       Button {
         if m.save(true) { m.confirm = true }
       } label: {
@@ -327,18 +309,22 @@ struct Desk: View {
         Button {
           m.perform(.highlights)
         } label: {
-          Label("Highlights", systemImage: "highlighter")
+          Label("Highlights", systemImage: "highlighter").fixedSize()
         }.buttonStyle(.plain).foregroundStyle(m.highlights && Mark.allCases.contains(where: m.highlightStyle.shows) ? look.accent : muted)
         .contextMenu { Button("Customize highlights…") { m.perform(.highlightSettings) } }
         if m.highlights {
           ViewThatFits(in: .horizontal) {
             markKey(true)
             markKey(false)
+            Color.clear.frame(width: 0, height: 0)
           }
         }
       }
-      Spacer()
-      Text("\(m.stats.words) words   ·   \(max(1,(m.stats.words+219)/220)) min")
+      DeciderIndicator(accent: look.accent)
+      ViewThatFits(in: .horizontal) {
+        Text("\(m.stats.words) words   ·   \(max(1,(m.stats.words+219)/220)) min").fixedSize()
+        Text("\(m.stats.words) words").fixedSize()
+      }
       Divider().frame(height: 14)
       if m.busy { ProgressView().controlSize(.small) }
       Text(m.busy ? "Working with Git…" : m.status)
@@ -427,47 +413,6 @@ struct Desk: View {
   }
 }
 
-struct History: View {
-  @ObservedObject var m: Model
-  @State var learn = false
-  var body: some View {
-    let list = m.history.filter { $0.site == m.site.name && $0.path == m.post.path }
-    VStack(alignment: .leading, spacing: 16) {
-      HStack {
-        Text("Revision history").font(.title2.bold())
-        Spacer()
-        Button("Learn from edits…") { learn = true }.sheet(isPresented: $learn) { Learning(m: m) }
-        Button("Open Voice.md") {
-          NSWorkspace.shared.open(library.appendingPathComponent("Voice.md"))
-        }.disabled(m.history.isEmpty)
-        Button("Done") { m.showingHistory = false }.keyboardShortcut(.cancelAction)
-      }
-      Text(
-        "Press ⌘S to capture an edit. Fold collects your wording changes across all sites and counts repeated substitutions."
-      ).foregroundStyle(.secondary)
-      ScrollView {
-        if list.isEmpty { Text("No revisions for this post yet.").padding() }
-        LazyVStack(alignment: .leading, spacing: 14) {
-          ForEach(list.indices, id: \.self) { i in
-            let r = list[i]
-            HStack {
-              Text(r.author ?? "You").bold()
-              Text(r.time.formatted())
-              Spacer()
-              Button("Restore before") {
-                m.replace(with: r.before)
-                m.showingHistory = false
-              }
-            }
-            DiffView(before: r.before, after: r.after).frame(height: 140)
-            Divider()
-          }
-        }
-      }
-    }.padding(24).frame(width: 710, height: 520)
-  }
-}
-
 @main struct Fold: App {
   @StateObject var model = Model()
   init() {
@@ -502,6 +447,11 @@ struct History: View {
         ).disabled(model.busy || model.onboarding || model.showSettings)
       }
       CommandGroup(after: .toolbar) {
+        Button("Commands or Quote Selection") { model.commandK() }.keyboardShortcut("k")
+          .disabled(model.selected == nil || (!model.canSwitchSite && !model.palette))
+        Button("Voice Studio…") { model.openStudio() }.keyboardShortcut("v", modifiers: [.command, .shift])
+          .disabled(model.selected == nil || !model.canSwitchSite)
+        Divider()
         Button("Write") { model.navigate(.write) }.keyboardShortcut("[")
           .disabled(model.selected == nil || !model.canSwitchSite)
         Button("Split") { model.navigate(.split) }.keyboardShortcut("]")
