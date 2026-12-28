@@ -2,9 +2,9 @@ const controls = document.querySelector('.controls')
 const screenImage = document.querySelector('#screen')
 const captions = {
   'live-astro': document.querySelector('figcaption').textContent,
-  'write-highlights': 'Spot long sentences, passive voice and filler as you write.',
+  'write-highlights': 'Choose from five palettes or pick your own colors for long sentences, passive voice, adverbs and filler.',
   'chat-quote': 'Select a passage and press ⌘ K to bring it into chat.',
-  'voice-results': 'Sample blind comparisons show how voice profiles change over time.',
+  'voice-results': 'Voice Studio shows sample scores here. Vote blind to compare your picks with Decider’s.',
   'git-diff': 'Review additions and cuts before pushing to a branch.'
 }
 controls.hidden = false
