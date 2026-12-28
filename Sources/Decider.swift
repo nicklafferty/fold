@@ -18,27 +18,57 @@ struct LocalChoice: Equatable, Sendable {
 actor Decider {
   static let shared = Decider(
     memoryGB: Int(ProcessInfo.processInfo.physicalMemory >> 30),
-    underPressure: { Decider.systemPressure() }, transport: { try await Decider.post($0, $1) })
+    pressureSample: { Decider.systemPressure() }, live: true, transport: { try await Decider.post($0, $1) })
 
-  // Dispatch reports transitions. Also check the current level before the first request.
-  static func systemPressure() -> Bool {
+  enum Load: Equatable {
+    case normal, warning, constrained, critical
+    static func classify(_ level: Int32, headroom: UInt64) -> Self {
+      if level & 4 != 0 { return .critical }
+      if level & 2 == 0 { return .normal }
+      return headroom >= 1 << 30 ? .warning : .constrained
+    }
+  }
+
+  // Approximate reclaimable memory. File-backed inactive pages can be evicted.
+  static func headroom() -> UInt64 {
+    let host = mach_host_self()
+    defer { mach_port_deallocate(mach_task_self_, host) }
+    var vm = vm_statistics64()
+    var count = mach_msg_type_number_t(MemoryLayout.size(ofValue: vm) / MemoryLayout<integer_t>.size)
+    let status = withUnsafeMutablePointer(to: &vm) { ptr in
+      ptr.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+        host_statistics64(host, HOST_VM_INFO64, $0, &count)
+      }
+    }
+    guard status == KERN_SUCCESS else { return 0 }
+    return (UInt64(vm.free_count) + UInt64(min(vm.inactive_count, vm.external_page_count)))
+      * UInt64(vm_kernel_page_size)
+  }
+
+  static func systemPressure() -> Load {
     var level: Int32 = 0
     var size = MemoryLayout.size(ofValue: level)
-    return sysctlbyname("kern.memorystatus_vm_pressure_level", &level, &size, nil, 0) == 0
-      && level & 6 != 0
+    guard sysctlbyname("kern.memorystatus_vm_pressure_level", &level, &size, nil, 0) == 0
+    else { return .constrained }
+    return Load.classify(level, headroom: level == 2 ? headroom() : 0)
   }
 
-  static func spacing(_ gb: Int) -> Duration {
-    gb < 24 ? .milliseconds(750) : gb < 32 ? .milliseconds(350) : .milliseconds(100)
+  static func spacing(_ gb: Int, warning: Bool = false) -> Duration {
+    if warning { return .seconds(gb < 24 ? 3 : gb < 32 ? 2 : 1) }
+    return gb < 24 ? .milliseconds(750) : gb < 32 ? .milliseconds(350) : .milliseconds(100)
   }
   private let memoryGB: Int
-  private let underPressure: (@Sendable () -> Bool)?
+  private let pressureSample: @Sendable () -> Load
+  private let live: Bool
   private var lastCompletion: ContinuousClock.Instant?
-  private func checkMemory() throws {
+  @discardableResult private func checkMemory() throws -> Load {
     guard memoryGB >= 16 else { throw Failure("Decider needs 16 GB of memory.") }
-    guard !paused, underPressure?() != true else {
-      cache.removeAll()
-      throw Failure("Local review paused because memory is running low.")
+    let load = pressureSample()
+    if load != .normal { cache.removeAll() }
+    switch load {
+    case .critical: throw Failure("macOS reported critical memory pressure.")
+    case .constrained: throw Failure("Too little memory is available for Decider.")
+    default: return load
     }
   }
   static let model = "pplx-decider-flash-v1.2"
@@ -99,29 +129,46 @@ actor Decider {
   let transport: Transport
   private var cache: [Data: LocalChoice] = [:]
   private var active = false
-  private var pressure: DispatchSourceMemoryPressure?
-  private var paused = false
-  private func monitor() {
-    guard pressure == nil else { return }
-    let source = DispatchSource.makeMemoryPressureSource(
-      eventMask: [.normal, .warning, .critical], queue: .global(qos: .utility))
-    source.setEventHandler { [weak self] in
-      let high = !source.data.contains(.normal)
-      Task { await self?.setPressure(high) }
-    }
-    source.resume()
-    pressure = source
-  }
-  private func setPressure(_ high: Bool) {
-    paused = high
-    if high { cache.removeAll() }
-  }
-  init(memoryGB: Int = 32, underPressure: (@Sendable () -> Bool)? = nil,
-       transport: @escaping Transport) {
+  init(memoryGB: Int = 32, pressureSample: @escaping @Sendable () -> Load = { .normal },
+       live: Bool = false, transport: @escaping Transport) {
     self.memoryGB = memoryGB
-    self.underPressure = underPressure
+    self.pressureSample = pressureSample
+    self.live = live
     self.transport = transport
   }
+
+  // Cancel the URLSession request if memory becomes critical during inference.
+  private func guardedPost(_ url: URL, _ request: Data) async throws -> Data {
+    try await withThrowingTaskGroup(of: Data.self) { group in
+      group.addTask { [transport] in try await transport(url, request) }
+      group.addTask {
+        while true {
+          try await Task.sleep(for: .milliseconds(200))
+          try await self.checkMemory()
+        }
+      }
+      defer { group.cancelAll() }
+      return try await group.next()!
+    }
+  }
+
+  static let idleKey = "fold.deciderQuitWhenIdle"
+  private var launched: NSRunningApplication?
+  private var idleTask: Task<Void, Never>?
+  private func scheduleIdle() {
+    idleTask?.cancel()
+    guard launched != nil else { return }
+    idleTask = Task {
+      do { try await Task.sleep(for: .seconds(300)) } catch { return }
+      guard !Task.isCancelled, !active, UserDefaults.standard.bool(forKey: Self.idleKey),
+        let app = launched, !app.isTerminated else { return }
+      if app.terminate() {
+        launched = nil
+        cache.removeAll()
+      }
+    }
+  }
+
   static func loadingMessage(_ body: Data) -> String {
     if let root = try? JSONSerialization.jsonObject(with: body) as? Object,
       let detail = root["error"] as? Object, let message = detail["message"] as? String,
@@ -166,29 +213,41 @@ actor Decider {
     try Task.checkCancellation()
     while active { try await Task.sleep(for: .milliseconds(60)) }
     active = true
-    defer { active = false }
-    if underPressure != nil { monitor() }
-    try checkMemory()
+    idleTask?.cancel()
+    defer { active = false; scheduleIdle() }
+    let load = try checkMemory()
     let request = try Self.payload(state, instructions, options, image: image)
     var key = Data("\(port):".utf8)
     key.append(request)
     if !fresh, let hit = cache[key] { return hit }
-    if let lastCompletion {
-      try await Task.sleep(until: lastCompletion.advanced(by: Self.spacing(memoryGB)), clock: .continuous)
+    let previous = lastCompletion ?? .now
+    if lastCompletion != nil || load == .warning {
+      try await Task.sleep(until: previous.advanced(by: Self.spacing(memoryGB, warning: load == .warning)), clock: .continuous)
+      if load == .normal, try checkMemory() == .warning {
+        try await Task.sleep(until: previous.advanced(by: Self.spacing(memoryGB, warning: true)), clock: .continuous)
+      }
     }
     try Task.checkCancellation()
     try checkMemory()
     defer { lastCompletion = .now }
-    let bytes = try await transport(url, request)
+    let bytes = try await guardedPost(url, request)
     try Task.checkCancellation()
     try checkMemory()
     let choice = try Self.parse(bytes, options: options)
-    if !fresh && image == nil && key.count < 48_000 {
+    if pressureSample() == .normal && !fresh && image == nil && key.count < 48_000 {
       if cache.count >= (memoryGB < 24 ? 40 : memoryGB < 32 ? 90 : 180) { cache.removeAll() }
       cache[key] = choice
     }
     return choice
   }
+  func reviewChoice(_ port: Int, _ state: String, _ instructions: String, _ options: [String]) async throws -> LocalChoice {
+    do { return try await choose(port, state, instructions, options) }
+    catch let error as URLError where live && port == 8080 && error.code == .cannotConnectToHost {
+      try await ensureReady(port)
+      return try await choose(port, state, instructions, options)
+    }
+  }
+
   func test(_ port: Int) async throws {
     let answer = try await choose(
       port, "An apple is a fruit.", "Which category describes the apple?",
@@ -224,7 +283,12 @@ actor Decider {
       }
       let config = NSWorkspace.OpenConfiguration()
       config.activates = false
-      _ = try await NSWorkspace.shared.openApplication(at: app, configuration: config)
+      let alreadyOpen = !NSRunningApplication.runningApplications(withBundleIdentifier: "ai.perplexity.decider").isEmpty
+      let opened = try await NSWorkspace.shared.openApplication(at: app, configuration: config)
+      if !alreadyOpen && opened.bundleIdentifier == "ai.perplexity.decider" {
+        launched = opened
+        scheduleIdle()
+      }
     }
     for attempt in 0..<12 {
       try await Task.sleep(for: .seconds(1))
@@ -246,6 +310,7 @@ struct DeciderSetup: View {
   var action = "Enable local review"
   var cancel: (() -> Void)? = nil
   var ready: ((Int) -> Void)? = nil
+  @AppStorage(Decider.idleKey) private var quitIdle = false
   @State private var port = "8080"
   @State private var checking = false
   @State private var connected = false
@@ -322,6 +387,11 @@ struct DeciderSetup: View {
               Button(Decider.port(site) == Int(port) && connected ? "Test connection" : "Connect") {
                 test()
               }.disabled(checking)
+            }
+            if ready == nil && port == "8080" {
+              Toggle("Quit Decider after 5 minutes without a Fold request", isOn: $quitIdle)
+              Text("Only when Fold opened Decider. Leave this off if other apps use it too.")
+                .font(.caption).foregroundStyle(look.subtle)
             }
             Link(
               "Decider setup guide",

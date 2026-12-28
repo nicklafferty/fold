@@ -143,7 +143,7 @@ import Foundation
       try check("Polish • keep Decider verdicts", try await !skip.review(automatic: true).fallback)
       var busy = skip
       for gb in [8, 24] {
-        busy.client = Decider(memoryGB: gb, underPressure: { gb == 24 }, transport: { _, _ in
+        busy.client = Decider(memoryGB: gb, pressureSample: { gb == 24 ? .critical : .normal }, transport: { _, _ in
           fatalError("Unsafe request")
         })
         let result = try await busy.review(automatic: true)

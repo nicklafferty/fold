@@ -209,14 +209,15 @@ struct Preflight {
     return edits
   }
 
-  func review(automatic: Bool) async throws -> (edits: [PublishEdit], fallback: Bool) {
-    do { return (try await run(), false) }
+  func review(automatic: Bool) async throws -> (edits: [PublishEdit], fallback: Bool, reason: String?) {
+    do { return (try await run(), false, nil) }
     catch {
       try Task.checkCancellation()
       guard automatic, port != nil, jevKey == nil else { throw error }
       let local = Preflight(site: site, selected: selected, older: older, enabled: enabled,
                             port: nil, history: history)
-      return (try await local.run(), true)
+      let reason = (error as? Failure)?.localizedDescription ?? "Decider couldn’t finish this review."
+      return (try await local.run(), true, reason)
     }
   }
 
@@ -325,7 +326,7 @@ struct PolishSheet: View {
     case jev = "Jev"
   }
   @State private var automatic = true
-  @State private var fallback = false
+  @State private var fallback: String?
   @State private var engine = Engine.rules
   @State private var history = PolishHistory()
   @State private var confirmJev = false
@@ -333,7 +334,7 @@ struct PolishSheet: View {
   @State private var generation = 0
   private func restart(_ next: Engine, auto: Bool = false) {
     automatic = auto
-    fallback = false
+    fallback = nil
     results = nil
     accepted = []
     issue = ""
@@ -386,7 +387,7 @@ struct PolishSheet: View {
             }.padding(20).frame(width: 350).fixedSize(horizontal: false, vertical: true)
           }
       }
-      Text(fallback ? "Decider unavailable. Reviewed with local rules." : m.post.title).lineLimit(1).foregroundStyle(look.subtle)
+      Text(fallback.map { "Local rules · \($0)" } ?? m.post.title).lineLimit(fallback == nil ? 1 : 2).foregroundStyle(look.subtle)
       HStack(spacing: 18) {
         ForEach(PublishCheck.allCases, id: \.self) { kind in
           Toggle(
@@ -500,11 +501,11 @@ struct PolishSheet: View {
           older: m.posts.filter { !m.dirty.contains($0.id) && $0.id != m.selected?.id },
           enabled: checks, port: engine == .decider ? port : nil, jevKey: key, history: history)
         do {
-          let (edits, usedRules) = try await request.review(automatic: automatic)
+          let (edits, usedRules, reason) = try await request.review(automatic: automatic)
           try Task.checkCancellation()
           if usedRules {
             engine = .rules
-            fallback = true
+            fallback = reason
           }
           results = edits
           accepted = Set(edits.filter { $0.advice == nil }.map(\.id))

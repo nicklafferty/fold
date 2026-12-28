@@ -224,7 +224,7 @@ extension Preflight {
     let prose = edit.target == nil
     let yes = prose ? "cut" : "option_1"
     let no = prose ? "keep" : "none"
-    let answer = try await client.choose(
+    let answer = try await client.reviewChoice(
       port, d.state,
       d.instruction + " Answer \(yes) for yes and \(no) for no.", [yes, no])
     return answer.label == yes

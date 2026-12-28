@@ -1,4 +1,5 @@
 import AppKit
+import os
 
 private actor SampleServer {
   var calls = 0
@@ -54,6 +55,34 @@ private actor SampleServer {
         .utf8)
     let mixed = try Decider.parse(split, options: ["filler", "preface", "repeat", "keep"])
     precondition(mixed.label == "filler" && mixed.cutScore > 0.85)
+    let gib: UInt64 = 1 << 30
+    precondition(Decider.Load.classify(1, headroom: 0) == .normal)
+    precondition(Decider.Load.classify(2, headroom: gib) == .warning)
+    precondition(Decider.Load.classify(2, headroom: gib - 1) == .constrained)
+    precondition(Decider.Load.classify(4, headroom: 8 * gib) == .critical)
+    precondition(Decider.spacing(24, warning: true) == .seconds(2))
+    let pressure = OSAllocatedUnfairLock(initialState: Decider.Load.normal)
+    let simulator = SampleServer()
+    let adaptive = Decider(pressureSample: { pressure.withLock { $0 } }) { url, data in
+      if await simulator.calls == 0 {
+        _ = try await simulator.serve(url, data)
+        pressure.withLock { $0 = .critical }
+        try await Task.sleep(for: .seconds(5))
+        preconditionFailure("Critical pressure should cancel the pending call")
+      }
+      return try await simulator.serve(url, data)
+    }
+    do {
+      try await adaptive.test(8080)
+      preconditionFailure("Expected memory fallback")
+    } catch let error as Failure { precondition(error.localizedDescription.contains("critical")) }
+    pressure.withLock { $0 = .warning }
+    try await adaptive.test(8080)
+    pressure.withLock { $0 = .normal }
+    try await adaptive.test(8080)
+    let calls = await simulator.calls
+    precondition(calls == 3)
+    print("Adaptive review, in-flight cancellation and recovery passed")
     let server = SampleServer()
     let client = Decider(transport: { try await server.serve($0, $1) })
     precondition((try? Decider.url(0)) == nil && (try? Decider.url(65536)) == nil)
