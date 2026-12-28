@@ -61,3 +61,5 @@ summary::marker{color:#7053b0}
 @media(max-width:860px){.review-intro{grid-template-columns:1fr;gap:24px}.review-notes{margin:28px 0 0}.example{padding:20px}.review-intro>div>p{font-size:16px}#passage{font-size:14px;min-height:6.8em}.decision{font-size:13px}}
 @media(max-width:550px){nav{gap:12px;font-size:13px}.decision{align-items:flex-start;flex-direction:column}.decision button{min-height:40px}summary{font-size:16px}}
 @media(max-width:420px){nav a:last-child{display:none}}
+#zoom:has([src="/push.png"]){background:#15161a}
+@media(max-width:560px){.controls{flex-wrap:wrap;justify-content:center;max-width:310px}.controls button{flex:1 0 23%;min-height:38px}footer{gap:16px;flex-wrap:wrap}}
