@@ -11,6 +11,109 @@ import Foundation
       steps += 1
       print("  ✓", name)
     }
+    do {
+      let publishModel = Model()
+      publishModel.store = Store(root: PreviewWorkspace.temporary())
+      defer { try? FileManager.default.removeItem(at: publishModel.store.root) }
+      let fresh = Post("content/blog/orchards.md", """
+        ---
+        title: Apple orchards
+        ---
+        It's worth noting that fruit production increased by 15%.
+
+        I used the winter pruning guide to protect the trees.
+
+        ```
+        In conclusion, this is an example inside code.
+        ```
+        """)
+      let old = Post("content/blog/pruning.md", """
+        ---
+        title: Winter pruning guide
+        ---
+        Local apple orchards benefit from a hard frost in January.
+        """)
+      let newDraft = Draft(base: "", text: fresh.text, isNew: true)
+      let storagePath = publishModel.site.folder + "/" + fresh.path + ".json"
+      try publishModel.store.save(newDraft, storagePath)
+      publishModel.posts = [Post.placeholder(fresh.path, newDraft), old]
+      publishModel.dirty.insert(fresh.id)
+      let scan = Preflight(site: publishModel.site, selected: [fresh], older: [old],
+        enabled: Set(PublishCheck.allCases), port: nil)
+      let proposals = try await scan.run()
+      try check("Pre-publish • filler and both link directions", proposals.map(\.kind) == [.prose,.outgoing,.incoming])
+      let copy = Post("content/blog/check.md", """
+        Experts agree that prices will fall next year.
+
+        This marks a pivotal moment for the local market.
+
+        It’s not a demo. It’s a whole new product.
+
+        We sold five boxes, showcasing the power of local farming.
+
+        Our cutting-edge technology is available today.
+
+        Imagine a world where apples grow in winter.
+
+        I walked in order to reach the market.
+
+        > Studies show that apples grow on trees.
+
+        She said "I walked in order to reach the market."
+
+        I spent $42 in order to test [this tool](/blog/test/).
+        """)
+      let findings = try await scan.prose(copy)
+      try check("Polish • six manual flags and one editable phrase", findings.count == 7 &&
+        findings.filter { $0.advice != nil }.count == 6 && findings.last?.preview == "I walked to reach the market.")
+      var refused = false
+      do { try publishModel.applyPreflight(findings, for: scan.site) } catch { refused = true }
+      try check("Polish • manual flags cannot be applied", refused)
+      var action = CommandSearch()
+      action.query = "review polish"
+      try check("Polish • separate command", action.current == .polish)
+      action.query = "push"
+      try check("Push • separate command", action.current == .push)
+      publishModel.open(publishModel.posts[0])
+      publishModel.perform(.polish)
+      try check("Polish • no GitHub dialog", publishModel.polishing && !publishModel.confirm)
+      publishModel.polishing = false
+      publishModel.perform(.push)
+      try check("Push • bypass polish", !publishModel.polishing && publishModel.confirm)
+      publishModel.confirm = false
+      publishModel.selected = nil
+      let off = Preflight(site: scan.site, selected: [fresh], older: [old], enabled: [], port: nil)
+      try check("Pre-publish • disable checks", try await off.run().isEmpty)
+      let skip = Preflight(site: scan.site, selected: [fresh], older: [old], enabled: Set(PublishCheck.allCases),
+        port: 8080, client: Decider(transport: { _, data in
+          let message = String(decoding: data, as: UTF8.self)
+          let choice = message.contains("\"keep\"") ? "keep" : "none"
+          let other = choice == "keep" ? "cut" : "option_1"
+          return try JSONSerialization.data(withJSONObject: ["answers":["review":["choice":choice,
+            "probabilities":[choice:0.98,other:0.02]]]])
+        }))
+      try check("Pre-publish • respect Decider abstentions", try await skip.run().isEmpty)
+      if ProcessInfo.processInfo.environment["FOLD_TEST_DECIDER"] == "1" {
+        let live = Preflight(site: scan.site, selected: [fresh], older: [old], enabled: scan.enabled, port: 8080)
+        print("Decider pre-publish fixture", try await live.run().map(\.kind))
+      }
+      var changedDraft = newDraft
+      changedDraft.text += "Another edit"
+      try publishModel.store.save(changedDraft, storagePath)
+      var stale = false
+      do { try publishModel.applyPreflight(proposals, for: scan.site) } catch { stale = true }
+      try check("Pre-publish • reject stale batch", stale && publishModel.dirty.count == 1)
+      try publishModel.store.save(newDraft, storagePath)
+      try publishModel.applyPreflight(proposals, for: scan.site)
+      let ready = try publishModel.pushItems()
+      try check("Pre-publish • new and old in one PR", ready.count == 2 &&
+        ready[0].post.text.contains("Fruit production increased by 15%.") &&
+        ready[0].post.text.contains("In conclusion, this is an example inside code.") &&
+        ready[0].post.text.contains("[winter pruning guide](/blog/pruning/)") &&
+        ready[1].post.text.contains("[apple orchards](/blog/orchards/)"))
+      try check("Pre-publish • no duplicate links", try await Preflight(site: scan.site, selected: [ready[0].post],
+        older: [ready[1].post], enabled: scan.enabled, port: nil).run().isEmpty)
+    }
     let library = Model()
     library.store = Store(root: PreviewWorkspace.temporary())
     defer { try? FileManager.default.removeItem(at: library.store.root) }
@@ -123,6 +226,46 @@ import Foundation
     try check("Switching to one site restores its active draft",
       !batchModel.allSites && batchModel.site == site && batchModel.changeCount(site) == 1
         && batchModel.selected?.path == firstPost.path && batchModel.draft.text == storedEdit?.text)
+    let session = batchModel.session
+    let watch = ReviewRefresh(site: site, reviews: batchModel.pendingReviews[site] ?? [:])
+    var checks = 0
+    let openReview = try watch.check(git: Git(site)) { endpoint, _ in
+      checks += 1
+      precondition(endpoint.hasSuffix("/pulls/42"))
+      return Data(#"{"state":"open","merged_at":null}"#.utf8)
+    }
+    try check("One check per batch, no fetch for open PR", checks == 1 && openReview.posts.isEmpty)
+    let closedReview = try watch.check(git: Git(site)) { _, _ in
+      Data(#"{"state":"closed","merged_at":null}"#.utf8)
+    }
+    try check("Closed unmerged PR keeps drafts", !closedReview.closed.isEmpty && closedReview.posts.isEmpty)
+    var merged = watch
+    merged.posts = batch.map(\.post)
+    batchModel.edit(batchModel.draft.text + " while checking")
+    try batchModel.applyMerged(merged)
+    try check("Merge clears matching posts and keeps later typing without reopening editor",
+      batchModel.dirty == [firstPost.path] && batchModel.session == session &&
+      batchModel.draft.base == batch[0].post.text && batchModel.draft.text.hasSuffix(" while checking")
+      && batchModel.draft.sent == nil && !batchModel.conflict && batchModel.changeCount(site) == 1)
+    let mergedCopy = try batchModel.store.draft(site, batch[1].id)
+    try check("Merged batch reconciles the other saved posts", mergedCopy?.sent == nil &&
+      mergedCopy?.text == mergedCopy?.base && batchModel.pendingReviews[site]?.isEmpty == true)
+    let river = Post(other.root + "blog/river.md",
+      "---\r\ntitle: Test\r\nlayout: river\r\ndescription: \"Original\" # keep\r\n---\r\nBody 🐈")
+    try check("Only visible Growth Circuit descriptions become subheadings",
+      Subheading(river, site: other)?.text == "Original" && Subheading(river, site: site) == nil
+      && Subheading(Post(river.path, river.text.replacingOccurrences(of: "layout: river", with: "")), site: other) == nil)
+    dates.open(river)
+    let sub = "Holly’s \"notes\": 40% #1"
+    dates.editSubheading(sub)
+    try check("Subheading round-trip keeps body, quotes, comments and line endings",
+      dates.save(true) && Subheading(dates.post, site: other)?.text == sub &&
+      dates.post.body == river.body && dates.prefix == dates.post.meta && dates.prefix.contains(" # keep\r\n"))
+    var shortcutSearch = CommandSearch()
+    shortcutSearch.query = "hotkeys"
+    dates.perform(.shortcuts)
+    try check("Command palette opens the shortcut reference", shortcutSearch.current == .shortcuts
+      && dates.showSettings && dates.settingsTab == .shortcuts)
     let model = Model()
     model.store = Store(root: PreviewWorkspace.temporary())
     defer { try? FileManager.default.removeItem(at: model.store.root) }
@@ -143,6 +286,10 @@ import Foundation
     try check("Down • wrap to AI chat", search.current == .chat)
     search.query = "sPLit"
     try check("Filter by alias • reset cursor", search.current == .split && search.index == 0)
+    for (query, mode) in [("open split", DeskAction.split), ("open write", .write), ("write", .write)] {
+      search.query = query
+      try check("Command palette • " + query, search.current == mode && !mode.shortcut.isEmpty)
+    }
     search.query = "og:image"
     try check("OG image command", search.current == .social)
     search.query = "cover"

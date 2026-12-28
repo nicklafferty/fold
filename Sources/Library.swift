@@ -138,6 +138,12 @@ struct LibraryList: View {
     }
   }
 
+  private struct IndexKey: Equatable {
+    let active: Site
+    let sites: [Site]
+    let version: Int
+  }
+
   // Keep only labels and paths in memory for background repositories.
   private func indexOthers() async {
     others = others.filter { m.sites.contains($0.key) && $0.key != m.site }
@@ -150,12 +156,13 @@ struct LibraryList: View {
           let posts = try Git(site).posts()
           let drafts = try store.localPosts(site, excluding: Set(posts.map(\.path)))
           let list = drafts + posts
-          return (list.map { LibraryItem($0, site) }, try store.libraryChanges(site, list).unpushed)
+          return (list.map { LibraryItem($0, site) }, try store.libraryChanges(site, list))
         }.value
         guard !Task.isCancelled else { return }
         guard site != m.site else { continue }
         others[site] = rows
-        m.unpushed[site] = changes
+        m.unpushed[site] = changes.unpushed
+        m.pendingReviews[site] = changes.reviews
       } catch {
         guard !Task.isCancelled else { return }
         failures.insert(site)
@@ -251,7 +258,9 @@ struct LibraryList: View {
     .onChange(of: m.blogs) { regroup() }
     .onChange(of: m.dirty) { regroup() }
     .onChange(of: m.shelf) { regroup() }
-    .task(id: [m.site] + m.sites) { await indexOthers() }
+    .task(id: IndexKey(active: m.site, sites: m.sites, version: m.backgroundLibraryVersion)) {
+      await indexOthers()
+    }
   }
   @ViewBuilder private var results: some View {
     let terms = words
@@ -344,14 +353,23 @@ struct LibraryList: View {
 }
 
 extension Store {
-  func libraryChanges(_ site: Site, _ posts: [Post]) throws -> (dirty: Set<String>, unpushed: Set<String>) {
+  func libraryChanges(_ site: Site, _ posts: [Post], reconcile: Bool = false) throws
+    -> (dirty: Set<String>, unpushed: Set<String>, reviews: [String: String]) {
+    var reviews = [String: String]()
     var dirty = Set<String>(), local = Set<String>()
     for p in posts {
-      guard let d = try draft(site, p.path), d.text != p.text, d.text != d.base else { continue }
+      guard var d = try draft(site, p.path) else { continue }
+      if let sent = d.sent, let link = d.review {
+        if !p.localOnly && sent.utf8.elementsEqual(p.text.utf8) {
+          d.acceptPublished(p)
+          if reconcile { try save(d, site.folder + "/" + p.path + ".json") }
+        } else if d.text != p.text { reviews[p.path] = link }
+      }
+      guard d.text != p.text, d.text != d.base else { continue }
       dirty.insert(p.path)
       if d.sent != d.text { local.insert(p.path) }
     }
-    return (dirty, local)
+    return (dirty, local, reviews)
   }
 }
 

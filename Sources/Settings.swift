@@ -12,8 +12,10 @@ enum WritingTab: String, CaseIterable {
   case local = "Local review"
   case preview = "Request preview"
   case highlights = "Highlights"
+  case shortcuts = "Keyboard shortcuts"
   var group: SettingsGroup {
     switch self {
+    case .shortcuts: return .shortcuts
     case .highlights: return .highlights
     case .site, .voice, .learned: return .voice
     case .context, .files, .prompt, .preview: return .assistant
@@ -31,7 +33,7 @@ enum WritingTab: String, CaseIterable {
     case .preview: return "Preview"
     case .local: return "Local review"
     case .jev: return "Internal links"
-    case .highlights: return rawValue
+    case .highlights, .shortcuts: return rawValue
     }
   }
 }
@@ -41,8 +43,10 @@ enum SettingsGroup: String, CaseIterable {
   case voice = "Your voice"
   case assistant = "AI chat"
   case tools = "Optional tools"
+  case shortcuts = "Shortcuts"
   var pages: [WritingTab] {
     switch self {
+    case .shortcuts: return [.shortcuts]
     case .highlights: return [.highlights]
     case .voice: return [.site, .voice, .learned]
     case .assistant: return [.context, .files, .prompt, .preview]
@@ -51,6 +55,7 @@ enum SettingsGroup: String, CaseIterable {
   }
   var icon: String {
     switch self {
+    case .shortcuts: return "keyboard"
     case .highlights: return "highlighter"
     case .voice: return "waveform"
     case .assistant: return "bubble.left"
@@ -59,6 +64,7 @@ enum SettingsGroup: String, CaseIterable {
   }
   var detail: String {
     switch self {
+    case .shortcuts: return "Keyboard commands"
     case .highlights: return "Colors and checks"
     case .voice: return "How you write"
     case .assistant: return "What the model sees"
@@ -215,6 +221,7 @@ struct WritingSettings: View {
               }
             }.disabled((rules.learned ?? "").isEmpty)
           }
+        case .shortcuts: ShortcutList(look: look, sites: m.sites)
         case .highlights:
           HighlightSettings(style: $m.highlightStyle, look: look)
         case .local:

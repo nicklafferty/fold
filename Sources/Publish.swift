@@ -36,6 +36,7 @@ extension Model {
       saved.reviewTitle = title
       saved.reviewBody = body
       try store.save(saved, site.folder + "/" + item.id + ".json")
+      pendingReviews[site, default: [:]][item.id] = saved.review
       unpushed[site]?.remove(item.id)
       if selected?.path == item.id { draft = saved }
     }
@@ -247,7 +248,7 @@ struct PushSheet: View {
         Text(title).font(.headline)
         HStack {
           Spacer()
-          Button("View & Merge on GitHub") { NSWorkspace.shared.open(completed) }
+          Button("View & Merge on GitHub") { if NSWorkspace.shared.open(completed) { dismiss() } }
             .buttonStyle(MergeButtonStyle())
             .keyboardShortcut(.defaultAction)
         }.onExitCommand { dismiss() }

@@ -536,6 +536,11 @@
   },
   {
     "flow" : "Configure writing",
+    "id" : "settings-shortcuts",
+    "title" : "Keyboard shortcuts"
+  },
+  {
+    "flow" : "Configure writing",
     "id" : "settings-beach",
     "title" : "Beach Umbrella"
   },
@@ -548,6 +553,11 @@
     "flow" : "Configure writing",
     "id" : "settings-invalid",
     "title" : "Catch an incomplete prompt"
+  },
+  {
+    "flow" : "Review and publish",
+    "id" : "git-edits",
+    "title" : "Review wording and internal links"
   },
   {
     "flow" : "Review and publish",

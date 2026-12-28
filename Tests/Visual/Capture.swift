@@ -581,6 +581,20 @@ import WebKit
       try m.store.save(Draft(base: file.text, text: file.text + "New paragraph."),
         site.folder + "/" + file.path + ".json")
     }
+    let newArticle = Post("content/blog/search-traffic.md",
+      "---\ntitle: Search traffic\n---\nIt's worth noting that clicks fell by 15%.\n\nI checked the internal links on all 48 pages.")
+    let previous = Post("content/blog/internal-links.md",
+      "---\ntitle: Internal links\n---\nThe pages with the fewest clicks still get search traffic.")
+    let edits = try await Preflight(site: Site.all[0], selected: [newArticle], older: [previous],
+      enabled: Set(PublishCheck.allCases), port: nil).run()
+    guard edits.count == 3 else { throw Failure("Missing publish review examples") }
+    let polishModel = Model()
+    polishModel.store = m.store
+    polishModel.site = Site.all[0]
+    polishModel.posts = [newArticle, previous]
+    polishModel.open(newArticle)
+    try await render("git-edits", "Review wording and internal links",
+      PolishSheet(m: polishModel, look: .midnight), 570, 552)
     try await render("git-confirm", "Review posts and create a pull request",
       PushSheet(m: reviewModel, look: .midnight), 560, 530)
     try await render(

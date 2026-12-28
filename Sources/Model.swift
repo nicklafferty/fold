@@ -98,6 +98,9 @@ enum Mode: String, CaseIterable {
   @Published var selected: Post?
   @Published var draft = Draft(base: "", text: "")
   @Published var dirty: Set<String> = []
+  var pendingReviews: [Site: [String: String]] = [:]
+  var checkingMerges = false
+  @Published var backgroundLibraryVersion = 0
   @Published var allSites = false
   @Published var unpushed: [Site: Set<String>] = [:]
 
@@ -110,7 +113,7 @@ enum Mode: String, CaseIterable {
 
   var canSwitchSite: Bool {
     !busy && !creating && !palette && !studio && !onboarding && !showSettings
-      && localReview == nil && artworkPanel == nil && !showingHistory && !confirm && !discard && error == nil
+      && localReview == nil && artworkPanel == nil && !showingHistory && !polishing && !confirm && !discard && error == nil
   }
 
   func switchLibrary(to target: Site?) {
@@ -140,6 +143,7 @@ enum Mode: String, CaseIterable {
   @Published var analyzed = ""
   @Published var history: [Revision] = []
   @Published var showingHistory = false
+  @Published var polishing = false
   @Published var confirm = false
   @Published var discard = false
   @Published var sidebar = true
@@ -212,7 +216,10 @@ enum Mode: String, CaseIterable {
     busy = true
     let last = path ?? (site == target ? selected?.path : nil)
     Task {
-      defer { busy = false }
+      defer {
+        busy = false
+        if started && !refresh && pendingReviews[target]?.isEmpty == false { checkForMerges() }
+      }
       do {
         var list = try await Task.detached {
           let git = Git(target)
@@ -221,13 +228,14 @@ enum Mode: String, CaseIterable {
         }.value
         list.insert(
           contentsOf: try store.localPosts(target, excluding: Set(list.map { $0.path })), at: 0)
-        let changes = try store.libraryChanges(target, list)
+        let changes = try store.libraryChanges(target, list, reconcile: true)
         if let path, !list.contains(where: { $0.path == path }) {
           throw Failure("This file is no longer available. Refresh the repository and try again.")
         }
         shelf = try Shelf.read(store, target)
         site = target
         posts = list
+        pendingReviews[target] = changes.reviews
         dirty = changes.dirty
         unpushed[target] = changes.unpushed
         selected = nil

@@ -3,8 +3,8 @@ import WebKit
 
 enum DeskAction: String, CaseIterable {
   case chat = "Ask AI about this post"
-  case split = "Write with live preview"
-  case write = "Write without preview"
+  case split = "Open Split"
+  case write = "Open Write"
   case newPost = "New post"
   case source = "Edit Markdown source"
   case preview = "Preview post"
@@ -16,6 +16,8 @@ enum DeskAction: String, CaseIterable {
   case voice = "Voice studio"
   case hero = "Generate hero image"
   case social = "Generate social image"
+  case polish = "Review & Polish"
+  case push = "Push to GitHub"
   case reviewCut = "What would I cut?"
   case reviewLead = "Find my opening"
   case reviewVoice = "Where do I sound different?"
@@ -25,9 +27,12 @@ enum DeskAction: String, CaseIterable {
   case reviewTitle = "Does the headline pay off?"
   case reviewCard = "Check the share card"
   case highlightSettings = "Customize highlights"
+  case shortcuts = "Keyboard shortcuts"
   case settings = "Writing settings"
   var symbol: String {
     switch self {
+    case .polish: return "wand.and.stars"
+    case .push: return "arrow.up"
     case .chat: return "bubble.left"
     case .split: return "rectangle.split.2x1"
     case .write: return "pencil"
@@ -44,11 +49,15 @@ enum DeskAction: String, CaseIterable {
     case .social: return "rectangle.on.rectangle"
     case .reviewCut, .reviewLead, .reviewVoice, .reviewEvidence, .reviewMeaning, .reviewSkip, .reviewTitle, .reviewCard: return "text.magnifyingglass"
     case .highlightSettings: return "paintpalette"
+    case .shortcuts: return "keyboard"
     case .settings: return "gearshape"
     }
   }
   var hint: String {
     switch self {
+    case .polish: return "ai tells filler checker internal links publish"
+    case .push: return "publish pull request"
+    case .shortcuts: return "hotkeys key bindings keys commands settings"
     case .highlightSettings: return "palette color colour adverbs passive filler long sentence settings"
     case .reviewCut: return "decider local review trim filler sentences"
     case .reviewLead: return "decider local review lead intro hook"
@@ -61,7 +70,7 @@ enum DeskAction: String, CaseIterable {
     case .hero: return "cover artwork picture"
     case .social: return "og og:image open graph share card artwork"
     case .chat: return "chat assistant question"
-    case .split: return "split website side by side"
+    case .split: return "live preview website side by side"
     case .write: return "editor focus close split"
     case .source: return "front matter"
     case .topics: return "links skyline"
@@ -70,6 +79,8 @@ enum DeskAction: String, CaseIterable {
   }
   var shortcut: String {
     switch self {
+    case .write: return "⌘["
+    case .split: return "⌘]"
     case .newPost: return "⌘N"
     case .history: return "⇧⌘H"
     case .library: return "⌘B"
@@ -129,6 +140,10 @@ extension Model {
       if mode == .topics { navigate(.write) }
       assistant = true
       chat.focus = UUID()
+    case .polish:
+      if selected != nil && save(true) { polishing = true }
+    case .push:
+      if (changed || !dirty.isEmpty) && save(true) { confirm = true }
     case .newPost: creating = true
     case .split: navigate(.split)
     case .write: navigate(.write)
@@ -153,6 +168,9 @@ extension Model {
     case .hero, .social:
       if selected != nil && !busy && save(true) { artworkPanel = action == .hero ? .hero : .social }
     case .voice: openStudio()
+    case .shortcuts:
+      settingsTab = .shortcuts
+      showSettings = true
     case .settings, .highlightSettings:
       settingsTab = action == .highlightSettings ? .highlights : .context
       showSettings = true
@@ -246,7 +264,8 @@ struct CommandPalette: View {
                     item == search.current ? look.accent : look.subtle)
                   Text(item.rawValue)
                   Spacer()
-                  Text(item == search.current ? "↩" : item.shortcut).foregroundStyle(look.subtle)
+                  Text(item.shortcut).foregroundStyle(look.subtle)
+                  if item == search.current { Text("↩").foregroundStyle(look.subtle) }
                 }.padding(.horizontal, 12).frame(height: 37).background(
                   item == search.current ? look.selection : .clear,
                   in: RoundedRectangle(cornerRadius: 7)

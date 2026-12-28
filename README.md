@@ -29,7 +29,7 @@ Fold scans the default branch for UTF-8 .md, .mdx and .markdown files. Review de
 
 Use ⌘0 to browse all connected sites, or ⌘1 through ⌘9 to switch sites in picker order. Purple badges count posts with unpushed changes. Push always reviews one repository at a time.
 
-Choose recent samples in the same format by the same author. The optional profile measures approximate English sentence lengths, paragraph lengths, questions, numbers and pronoun use on this Mac. Edit the text before saving. Rebuild from the site menu. Enable sharing separately for Voice, Polish and Social.
+Choose recent samples in the same format by the same author. The optional profile measures approximate English sentence lengths, paragraph lengths, questions, numbers and pronoun use on this Mac. Edit the text before saving. Rebuild from File → Build Voice Profile. Enable sharing separately for Voice, Polish and Social.
 
 Write folds YAML and TOML metadata. Change the title and metadata in Source. Highlights flag sentences of 25+ words, possible passive voice, adverbs and filler using local heuristics. ⌘B hides the library. Preview renders Markdown with local raster images from the checkout's static or public folder. Remote assets are blocked. Use Option and the left or right arrow to move by word, Command to move to a line boundary, and Shift to extend the selection. Reduce Motion disables the brief caret glide.
 
@@ -45,13 +45,15 @@ Press ⌘N to pick a format, a filename and a starting point. Blank and Outline 
 
 ### Website preview
 
-Write and Split are the two main tabs. The ellipsis button opens Source, Preview, Topics and Changes. These actions are also available through ⌘K.
+Use ⌘[ for Write and ⌘] for Split. With no selection, press ⌘K and search for Open Write, Open Split or Keyboard shortcuts. Settings → Shortcuts lists the keys by action. The ellipsis button opens Source, Preview, Topics and Changes. These actions are also available through ⌘K.
 
 Choose Split for writing on the left and a resizable live page on the right. Fold starts a local build in the background when it opens a blog post in the two original trusted local checkouts. It prepares one WebKit view and reuses it on entry to Split. Opening Split during warmup joins that build. While writing outside Split it waits 1.35 seconds after edits before updating the cached page.
 
 Select text in the editor to highlight the corresponding passage in the preview. Fold uses nearby words to distinguish repeated phrases and skips ambiguous matches. The preview can follow an offscreen selection when scroll sync is on. Plain text edits appear immediately when the original line matches one rendered text run. Formatting changes and other edits appear with the next render.
 
 The chain button beside the width controls toggles one-way scroll sync and saves the preference on this Mac. Reconnecting immediately aligns the preview to the editor. Fold matches unique paragraph and heading text, interpolating between matches. Where those are missing it uses relative progress. Website headers, images, shortcodes and footers can make alignment approximate.
+
+Growth Circuit posts with the River layout show an editable subheading below the title in Write and Split. This updates the description in front matter.
 
 On the two supported blogs, Fold builds automatically 650 ms after typing stops. It reuses the prepared checkout and keeps the previous page visible while building. A failed rebuild keeps the last good page and shows a warning with details. Use the refresh arrow to retry. Write closes the preview. Other content uses the lightweight Markdown renderer.
 
@@ -79,7 +81,7 @@ Uses existing codex, claude and agy sign-ins in ~/.local/bin, /opt/homebrew/bin 
 
 Push opens a pull request editor for the current repository. Review the selected drafts, expand a post to inspect its changes, and edit the title and Markdown description. Fold includes approved images, checks every selected file against the latest default branch, and creates one review branch for the batch. A stale file blocks the whole push. The working tree and staging area stay untouched.
 
-Sign in with GitHub CLI using `gh auth login` to create the PR inside Fold. If the CLI is unavailable, Fold offers to open a prefilled GitHub form. If PR creation fails after the push, retry on the existing branch. Merge on GitHub and refresh Fold afterward.
+Sign in with GitHub CLI using `gh auth login` to create the PR inside Fold. If the CLI is unavailable, Fold offers to open a prefilled GitHub form. If PR creation fails after the push, retry on the existing branch. Merge on GitHub. Fold checks pending reviews when you return and every minute while active. Edits made after the push stay local. Use ⌘R for a manual refresh.
 
 Use the style menu at the bottom left of the manuscript to switch between Paper, Studio and Midnight. Click any colored count to jump to the next match. Run `./previews.sh` to regenerate the native style samples in Previews.
 
@@ -155,3 +157,7 @@ Run `./visual-tests.sh` on this development Mac. It compiles a separate native h
 Add `--video` to export the silent walkthrough and fast reel. Use `--record` only after inspecting intentional changes, then rerun without that flag to verify independently. The test runner installs Pillow and NumPy into a project-local virtual environment. FFmpeg is required for the videos. The harness also requires a macOS desktop session, Xcode and the two trusted local website checkouts with their build tools. It builds local templates on synthetic posts. A change in the default branch templates, installed fonts or macOS rendering can legitimately require review.
 
 These are sampled screen states and specific interaction tests. Some are initialized directly, including mocked AI replies, Jev results, failure paths, review branch states and score history. The visual suite never submits a provider request or pushes. It complements the editor and website interaction suites. Run `FOLIO_TEST_WEBSITES=1 ./test.sh` to exercise those flows. System-owned dialogs such as file pickers and GitHub authorization are outside the visual baseline.
+
+## Review & Polish
+
+[See exactly what Fold checks](docs/review-and-polish.md) before applying wording changes and internal links. Push remains a separate GitHub action.

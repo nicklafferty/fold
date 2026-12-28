@@ -96,6 +96,7 @@ extension Model {
       threads.removeValue(forKey: site.name + "/" + p.path)?.stop()
       selected = nil
       posts.removeAll { $0.path == p.path }
+      pendingReviews[site]?.removeValue(forKey: p.path)
       dirty.remove(p.path)
       unpushed[site]?.remove(p.path)
       status = ""

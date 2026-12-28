@@ -86,20 +86,13 @@ struct Desk: View {
             m.switchLibrary(to: target)
           }
           Divider()
-          Button("Connect repository…") {
+          Button {
             choosingSite = false
             m.setup()
-          }
-          if !m.posts.isEmpty {
-            Button("Voice studio…") {
-              choosingSite = false
-              m.openStudio()
-            }
-            Button("Build voice profile…") {
-              choosingSite = false
-              m.setup(profile: true)
-            }
-          }
+          } label: {
+            Label("Add new website", systemImage: "plus")
+              .frame(maxWidth: .infinity, alignment: .leading).padding(7).contentShape(Rectangle())
+          }.buttonStyle(.plain).foregroundStyle(look.accent)
         }.frame(width: 238).padding(10)
       }
       .onChange(of: m.site) { choosingSite = false }
@@ -119,7 +112,7 @@ struct Desk: View {
           m.load(m.site, refresh: true)
         } label: {
           Image(systemName: "arrow.clockwise")
-        }.buttonStyle(.plain).help("Fetch from GitHub").keyboardShortcut("r")
+        }.buttonStyle(.plain).help("Fetch from GitHub  ⌘R")
       }.font(.system(size: 12)).foregroundStyle(muted).padding(.horizontal, 16).padding(.bottom, 13)
     }.padding(.top, 7).frame(width: libraryWidth).background(look.rail)
   }
@@ -153,8 +146,8 @@ struct Desk: View {
             }
         }.buttonStyle(.plain).help(
           mode == .split
-            ? "Write alongside the live preview. Runs local builds for supported blogs."
-            : mode.rawValue)
+            ? "Split  ⌘] · Build and preview the site alongside your draft."
+            : "Write  ⌘[")
       }
       Button {
         more.toggle()
@@ -207,6 +200,13 @@ struct Desk: View {
         Image(systemName: "clock.arrow.circlepath")
       }.buttonStyle(.plain).help("Revision history and voice").keyboardShortcut(
         "h", modifiers: [.command, .shift])
+      Button { m.perform(.polish) } label: {
+        ViewThatFits(in: .horizontal) {
+          Text("Review & Polish").fixedSize()
+          Image(systemName: "wand.and.stars")
+        }.font(.system(size: 12, weight: .medium))
+      }.buttonStyle(.plain).foregroundStyle(look.accent)
+        .help("Review & Polish").accessibilityLabel("Review & Polish").disabled(m.selected == nil)
       Button {
         if m.save(true) { m.confirm = true }
       } label: {
@@ -252,6 +252,15 @@ struct Desk: View {
             .tracking(look == .studio ? -0.9 : -0.45)
             .lineSpacing(2).padding(.horizontal, 9).padding(.top, look == .paper ? 48 : 34)
             .textSelection(.enabled)
+            if let subheading = Subheading(p, site: m.site) {
+              TextField("Subheading", text: Binding(
+                get: { subheading.text }, set: { m.editSubheading($0) }), axis: .vertical)
+                .id(m.session)
+                .textFieldStyle(.plain).font(.system(size: 16)).lineSpacing(3)
+                .lineLimit(1...5).foregroundStyle(look.subtle)
+                .padding(.horizontal, 9).padding(.top, 10)
+                .accessibilityLabel("Subheading")
+            }
           }
           Manuscript(
             text: Binding(
@@ -399,6 +408,7 @@ struct Desk: View {
       .sheet(item: $m.localReview) { kind in LocalReviewSheet(m: m, kind: kind) }
       .sheet(item: $m.artworkPanel) { kind in ArtworkPanel(m: m, initial: kind) }
       .sheet(isPresented: $m.showingHistory) { History(m: m) }
+      .sheet(isPresented: $m.polishing) { PolishSheet(m: m, look: look) }
       .sheet(isPresented: $m.confirm) { PushSheet(m: m, look: look) }
       .alert(
         m.selected?.localOnly == true ? "Delete this local draft?" : "Restore the repository copy?",
@@ -468,6 +478,15 @@ struct History: View {
   var body: some Scene {
     Window("Fold", id: "folio") {
       Desk(m: model).onAppear { model.start() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+          model.checkForMerges()
+        }
+        .task {
+          while !Task.isCancelled {
+            do { try await Task.sleep(for: .seconds(60)) } catch { return }
+            if NSApp.isActive { model.checkForMerges() }
+          }
+        }
         .onReceive(
           NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)
         ) { _ in model.save(true) }
@@ -478,9 +497,15 @@ struct History: View {
         Button("New Post…") { model.creating = true }.keyboardShortcut("n").disabled(
           model.site == .empty || model.busy || model.creating || model.onboarding
             || model.showSettings)
-        Button("Connect Repository…") { model.setup() }.keyboardShortcut(
+        Button("Add New Website…") { model.setup() }.keyboardShortcut(
           "o", modifiers: [.command, .shift]
         ).disabled(model.busy || model.onboarding || model.showSettings)
+      }
+      CommandGroup(after: .toolbar) {
+        Button("Write") { model.navigate(.write) }.keyboardShortcut("[")
+          .disabled(model.selected == nil || !model.canSwitchSite)
+        Button("Split") { model.navigate(.split) }.keyboardShortcut("]")
+          .disabled(model.selected == nil || !model.canSwitchSite)
       }
       CommandGroup(replacing: .appSettings) {
         Button("Writing Settings…") {
@@ -490,6 +515,10 @@ struct History: View {
           ",", modifiers: .command)
       }
       CommandGroup(replacing: .saveItem) {
+        Button("Refresh from GitHub") { model.load(model.site, refresh: true) }
+          .keyboardShortcut("r").disabled(model.site == .empty || !model.canSwitchSite)
+        Button("Build Voice Profile…") { model.setup(profile: true) }
+          .disabled(model.posts.isEmpty || !model.canSwitchSite)
         Button("Save Revision") { model.save(true) }.keyboardShortcut("s")
       }
     }

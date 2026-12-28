@@ -55,7 +55,7 @@ struct LinkPlan: Identifiable {
   static let stop = Set(
     "the and this that with are your how for when what why have from can you about into will who their was our but they not best most more all than its these like here"
       .split(separator: " ").map(String.init))
-  init(site: Site, source: Post, target: Post) {
+  init(site: Site, source: Post, target: Post, limit: Int = 10) {
     self.site = site
     self.source = source
     self.target = target
@@ -108,7 +108,7 @@ struct LinkPlan: Identifiable {
       result.append(LinkLine(id: number, text: text, offset: offset, rank: score))
     }
     lines = Array(
-      result.sorted { $0.rank == $1.rank ? $0.id < $1.id : $0.rank > $1.rank }.prefix(10))
+      result.sorted { $0.rank == $1.rank ? $0.id < $1.id : $0.rank > $1.rank }.prefix(limit))
   }
   func check(_ path: String) throws {
     guard source.path != target.path, Self.valid(path) else {
@@ -256,34 +256,42 @@ extension Model {
   }
   func applyLink(_ plan: LinkPlan, _ choice: LinkMatch, _ route: String) throws {
     guard site == plan.site, !busy else { throw Failure("Reopen Link Paths for this site.") }
-    var d = try linkDraft(plan.source.id)
+    let d = try linkDraft(plan.source.id)
     let target = try linkDraft(plan.target.id)
     guard d.text.utf8.elementsEqual(plan.source.text.utf8),
       target.text.utf8.elementsEqual(plan.target.text.utf8)
     else { throw Failure("The source or destination changed. Request a fresh suggestion.") }
-    let before = d
-    d.text = ModifiedDate.stamp(try plan.updated(choice, route), base: d.base,
-      site: site, path: plan.source.id)
-    let name = site.folder + "/" + plan.source.id + ".json"
+    try saveSuggestion(plan.source, draft: d, text: plan.updated(choice, route))
+  }
+
+  func saveSuggestion(_ source: Post, draft before: Draft, text: String) throws {
+    var d = before
+    d.text = ModifiedDate.stamp(text, base: d.base, site: site, path: source.id)
+    let name = site.folder + "/" + source.id + ".json"
     try store.save(d, name)
     do {
       let rev = Revision(
-        time: Date(), site: site.name, path: plan.source.id, before: before.text, after: d.text,
+        time: Date(), site: site.name, path: source.id, before: before.text, after: d.text,
         author: "AI")
       try store.save(rev, "Revisions/" + UUID().uuidString + ".json")
     } catch {
       try store.save(before, name)
       throw error
     }
-    dirty.insert(plan.source.id)
-    if d.sent != d.text { unpushed[site, default: []].insert(plan.source.id) }
-    else { unpushed[site]?.remove(plan.source.id) }
-    if selected?.id == plan.source.id {
+    if d.isNew == true, let i = posts.firstIndex(where: { $0.id == source.id }) {
+      posts[i] = .placeholder(source.id, d)
+    }
+    if d.text == d.base { dirty.remove(source.id) } else { dirty.insert(source.id) }
+    if d.sent != d.text && d.text != d.base { unpushed[site, default: []].insert(source.id) }
+    else { unpushed[site]?.remove(source.id) }
+    if selected?.id == source.id {
       pending?.cancel()
       draft = d
       lastSavedText = d.text
       checkpoint = d.text
       prefix = post.meta
+      reviewMarks = []
+      warm(delay: .milliseconds(100))
       analyze()
       status = "Saved locally"
     }
