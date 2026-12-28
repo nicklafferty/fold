@@ -276,6 +276,8 @@ extension Model {
       throw error
     }
     dirty.insert(plan.source.id)
+    if d.sent != d.text { unpushed[site, default: []].insert(plan.source.id) }
+    else { unpushed[site]?.remove(plan.source.id) }
     if selected?.id == plan.source.id {
       pending?.cancel()
       draft = d

@@ -97,6 +97,7 @@ extension Model {
       selected = nil
       posts.removeAll { $0.path == p.path }
       dirty.remove(p.path)
+      unpushed[site]?.remove(p.path)
       status = ""
       if let next = filtered.first ?? posts.first { open(next) }
     } catch { self.error = error.localizedDescription }
@@ -112,6 +113,7 @@ extension Model {
     let row = Post.placeholder(post.path, d)
     posts.insert(row, at: 0)
     dirty.insert(row.path)
+    unpushed[site, default: []].insert(row.path)
     query = ""
     open(row)
     assistant = request != nil

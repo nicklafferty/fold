@@ -73,7 +73,7 @@ struct Desk: View {
       } label: {
         HStack(spacing: 10) {
           Bookplate(color: look.accent)
-          Text(m.site.name).lineLimit(1).truncationMode(.middle).font(
+          Text(m.allSites ? "All sites" : m.site.name).lineLimit(1).truncationMode(.middle).font(
             .custom("InterVariable", size: 14).weight(.semibold))
           Spacer()
           Image(systemName: "chevron.up.chevron.down").font(.system(size: 11)).foregroundStyle(
@@ -81,17 +81,9 @@ struct Desk: View {
         }.contentShape(Rectangle())
       }.buttonStyle(.plain).popover(isPresented: $choosingSite) {
         VStack(alignment: .leading, spacing: 6) {
-          ForEach(m.sites, id: \.self) { site in
-            Button {
-              choosingSite = false
-              m.load(site)
-            } label: {
-              HStack {
-                Text(site.name)
-                Spacer()
-                if m.site == site { Image(systemName: "checkmark") }
-              }.padding(7).contentShape(Rectangle())
-            }.buttonStyle(.plain)
+          SiteChoices(m: m) { target in
+            choosingSite = false
+            m.switchLibrary(to: target)
           }
           Divider()
           Button("Connect repository…") {
@@ -110,14 +102,17 @@ struct Desk: View {
           }
         }.frame(width: 238).padding(10)
       }
+      .onChange(of: m.site) { choosingSite = false }
+      .onChange(of: m.allSites) { choosingSite = false }
       .padding(.horizontal, 19).frame(height: 44)
       LibraryList(m: m, look: look)
       Divider()
       HStack {
         Image(systemName: "arrow.triangle.branch")
-        Text(m.site.branch)
+        if m.allSites { Text(m.site.name).lineLimit(1).truncationMode(.middle) }
+        Text(m.site.branch).lineLimit(1)
         Spacer()
-        if m.query.isEmpty {
+        if !m.allSites && m.query.isEmpty {
           Text("\(m.posts.count { !m.blogs || m.site.isArticle($0.path) || m.dirty.contains($0.path) }) files")
         }
         Button {
@@ -478,6 +473,7 @@ struct History: View {
         ) { _ in model.save(true) }
         .onDisappear { model.save(true) }
     }.defaultSize(width: 1220, height: 830).commands {
+      SiteCommands(m: model)
       CommandGroup(replacing: .newItem) {
         Button("New Post…") { model.creating = true }.keyboardShortcut("n").disabled(
           model.site == .empty || model.busy || model.creating || model.onboarding

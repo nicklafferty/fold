@@ -81,19 +81,48 @@ import Foundation
     try check("Browser fallback preserves punctuation", pr.web.absoluteString.contains("C%2B%2B"))
     let batchModel = Model()
     batchModel.store = library.store
-    batchModel.posts = [article, Post(site.root + "blog/second.md", "Before")]
+    batchModel.posts = Array(try Git(site).posts().filter { site.isArticle($0.path) }.prefix(2))
+    let firstPost = batchModel.posts[0]
     for file in batchModel.posts {
       batchModel.dirty.insert(file.path)
       try library.store.save(Draft(base: file.text, text: file.text + "!"), site.folder + "/" + file.path + ".json")
     }
+    let localChanges = try batchModel.store.libraryChanges(site, batchModel.posts)
+    batchModel.unpushed[site] = localChanges.unpushed
+    try check("Picker counts unsent posts per site", batchModel.changeCount(site) == 2 && batchModel.changeCount(other) == 0)
     let batch = try batchModel.pushItems()
     try batchModel.remember(batch, compare, title: pr.title, body: pr.body)
+    let pushed = try batchModel.store.libraryChanges(site, batchModel.posts)
+    try check("Pushed drafts leave the count but keep their review history",
+      batchModel.changeCount(site) == 0 && pushed.unpushed.isEmpty && pushed.dirty.count == 2)
     let pending = try batchModel.pushItems()
     try check("Save the review branch and PR details on both drafts", pending.count == 2 &&
       pending.allSatisfy { $0.sent && $0.draft.review == compare.absoluteString && $0.draft.reviewBody == pr.body })
     try batchModel.remember(batch, result, title: pr.title, body: pr.body)
     let submitted = try batchModel.pushItems()
     try check("Both drafts keep the same PR", submitted.allSatisfy { $0.draft.review == result.absoluteString })
+    batchModel.open(firstPost)
+    batchModel.edit(batchModel.draft.text + " New edit")
+    try check("Count the active edit before autosave", batchModel.changeCount(site) == 1)
+    batchModel.sites = [site, other]
+    batchModel.sidebar = false
+    batchModel.switchLibrary(to: nil)
+    try check("All sites keeps the current article", batchModel.allSites && batchModel.sidebar &&
+      batchModel.selected?.path == firstPost.path)
+    batchModel.load(other, path: destination.path)
+    while batchModel.busy { try await Task.sleep(for: .milliseconds(10)) }
+    let storedEdit = try batchModel.store.draft(site, firstPost.path)
+    try check("Opening another site's article preserves the combined library and saves the draft",
+      batchModel.allSites && batchModel.site == other && storedEdit?.text.hasSuffix(" New edit") == true)
+    batchModel.confirm = true
+    batchModel.switchLibrary(to: site)
+    try check("Site shortcuts respect the PR sheet", !batchModel.busy && batchModel.site == other)
+    batchModel.confirm = false
+    batchModel.switchLibrary(to: site)
+    while batchModel.busy { try await Task.sleep(for: .milliseconds(10)) }
+    try check("Switching to one site restores its active draft",
+      !batchModel.allSites && batchModel.site == site && batchModel.changeCount(site) == 1
+        && batchModel.selected?.path == firstPost.path && batchModel.draft.text == storedEdit?.text)
     let model = Model()
     model.store = Store(root: PreviewWorkspace.temporary())
     defer { try? FileManager.default.removeItem(at: model.store.root) }

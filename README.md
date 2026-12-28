@@ -27,6 +27,8 @@ Use ⇧⌘O to connect a GitHub.com URL, owner/repo or existing GitHub checkout.
 
 Fold scans the default branch for UTF-8 .md, .mdx and .markdown files. Review detected groups before loading. A URL creates a shallow repository cache without a working tree under ~/Library/Application Support/Folio/Repositories. Cached content remains on disk even if you cancel. Select an existing checkout for local image previews. Uncommitted work stays separate. Use ⌘R to refresh. Reconnect to change the folder selection.
 
+Use ⌘0 to browse all connected sites, or ⌘1 through ⌘9 to switch sites in picker order. Purple badges count posts with unpushed changes. Push always reviews one repository at a time.
+
 Choose recent samples in the same format by the same author. The optional profile measures approximate English sentence lengths, paragraph lengths, questions, numbers and pronoun use on this Mac. Edit the text before saving. Rebuild from the site menu. Enable sharing separately for Voice, Polish and Social.
 
 Write folds YAML and TOML metadata. Change the title and metadata in Source. Highlights flag sentences of 25+ words, possible passive voice, adverbs and filler using local heuristics. ⌘B hides the library. Preview renders Markdown with local raster images from the checkout's static or public folder. Remote assets are blocked. Use Option and the left or right arrow to move by word, Command to move to a line boundary, and Shift to extend the selection. Reduce Motion disables the brief caret glide.

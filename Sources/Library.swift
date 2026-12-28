@@ -106,6 +106,7 @@ struct LibraryList: View {
   @State private var local: [LibraryItem] = []
   @State private var others: [Site: [LibraryItem]] = [:]
   @State private var failures = Set<Site>()
+  @State private var closedSites = Set<Site>()
   @State private var targeted = false
   @State private var topTarget = false
   @State private var token = UUID().uuidString
@@ -139,19 +140,22 @@ struct LibraryList: View {
 
   // Keep only labels and paths in memory for background repositories.
   private func indexOthers() async {
-    others = [:]
+    others = others.filter { m.sites.contains($0.key) && $0.key != m.site }
     failures = []
     let store = m.store
     for site in m.sites where site != m.site {
       if Task.isCancelled { return }
       do {
-        let rows = try await Task.detached(priority: .utility) {
+        let (rows, changes) = try await Task.detached(priority: .utility) {
           let posts = try Git(site).posts()
           let drafts = try store.localPosts(site, excluding: Set(posts.map(\.path)))
-          return (drafts + posts).map { LibraryItem($0, site) }
+          let list = drafts + posts
+          return (list.map { LibraryItem($0, site) }, try store.libraryChanges(site, list).unpushed)
         }.value
         guard !Task.isCancelled else { return }
+        guard site != m.site else { continue }
         others[site] = rows
+        m.unpushed[site] = changes
       } catch {
         guard !Task.isCancelled else { return }
         failures.insert(site)
@@ -170,7 +174,7 @@ struct LibraryList: View {
         }
       }.padding(.horizontal, 10).frame(height: 32)
         .background(look.canvas, in: RoundedRectangle(cornerRadius: 7)).padding(.horizontal, 14)
-      if words.isEmpty {
+      if words.isEmpty && !m.allSites {
         HStack {
           Menu {
             Picker("View", selection: $mode) {
@@ -206,7 +210,7 @@ struct LibraryList: View {
       }
       ScrollView {
         LazyVStack(alignment: .leading, spacing: 2) {
-          if !words.isEmpty { results }
+          if m.allSites || !words.isEmpty { results }
           else if local.isEmpty && !m.busy { Text("No files").padding() }
           else {
             ForEach(groups) { group in
@@ -234,11 +238,15 @@ struct LibraryList: View {
             }
           }
         }.padding(.horizontal, 8).padding(.bottom, 10).foregroundStyle(look.subtle)
-      }.id(words.isEmpty ? mode.rawValue + m.site.folder : "search")
+      }.id(!words.isEmpty ? "search" : m.allSites ? "all-sites" : mode.rawValue + m.site.folder)
     }
     .onAppear { resetGroups() }
     .onChange(of: mode) { resetGroups() }
-    .onChange(of: m.site) { token = UUID().uuidString; resetGroups() }
+    .onChange(of: m.site) { old, _ in
+      others[old] = local
+      token = UUID().uuidString
+      resetGroups()
+    }
     .onChange(of: m.libraryVersion) { rebuild() }
     .onChange(of: m.blogs) { regroup() }
     .onChange(of: m.dirty) { regroup() }
@@ -247,15 +255,29 @@ struct LibraryList: View {
   }
   @ViewBuilder private var results: some View {
     let terms = words
-    let sites = [m.site] + m.sites.filter { $0 != m.site }
+    let sites = m.allSites ? m.sites : [m.site] + m.sites.filter { $0 != m.site }
     let matches = sites.map { site in
-      (site == m.site ? local : others[site] ?? []).filter { $0.matches(terms) }
+      let rows = site == m.site ? local : others[site] ?? []
+      return terms.isEmpty ? rows : rows.filter { $0.matches(terms) }
     }
     ForEach(sites.indices, id: \.self) { i in
       let site = sites[i]
       if !matches[i].isEmpty {
-        Text(site.name).font(.caption.bold()).padding(9)
-        ForEach(matches[i]) { row in item(row, site, full: true) }
+        if terms.isEmpty {
+          Button {
+            if closedSites.contains(site) { closedSites.remove(site) } else { closedSites.insert(site) }
+          } label: {
+            HStack {
+              Image(systemName: closedSites.contains(site) ? "chevron.right" : "chevron.down")
+              Text(site.name).lineLimit(1)
+              Spacer()
+              Text(String(matches[i].count)).monospacedDigit()
+            }.font(.system(size: 12, weight: .semibold)).padding(9).contentShape(Rectangle())
+          }.buttonStyle(.plain)
+        } else { Text(site.name).font(.caption.bold()).padding(9) }
+        if !terms.isEmpty || !closedSites.contains(site) {
+          ForEach(matches[i]) { row in item(row, site, full: !terms.isEmpty) }
+        }
       } else if failures.contains(site) {
         Text("Couldn’t search " + site.name).font(.caption).padding(9)
       } else if site != m.site && others[site] == nil {
@@ -296,7 +318,7 @@ struct LibraryList: View {
       } else if !here { m.load(site, path: row.path) }
     } label: {
       HStack(alignment: .firstTextBaseline, spacing: 7) {
-        if mode == .dates && words.isEmpty {
+        if !m.allSites && mode == .dates && words.isEmpty {
           Text(row.date.isEmpty ? "" : String(row.date.suffix(2))).font(.caption.monospacedDigit())
             .foregroundStyle(look.subtle).frame(width: 17)
         }
@@ -304,7 +326,7 @@ struct LibraryList: View {
           .foregroundStyle(look.text).lineLimit(full || active ? nil : 2)
           .lineSpacing(2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
         Spacer(minLength: 0)
-        if here && m.dirty.contains(row.path) {
+        if here ? m.dirty.contains(row.path) : m.unpushed[site]?.contains(row.path) == true {
           Circle().fill(.blue).frame(width: 6, height: 6).accessibilityLabel("Draft")
         }
       }.padding(.horizontal, 10).padding(.vertical, 8)
@@ -318,5 +340,73 @@ struct LibraryList: View {
         }
       }
       .draggable(here ? token + row.path : row.path) { Text(row.title).padding(8) }
+  }
+}
+
+extension Store {
+  func libraryChanges(_ site: Site, _ posts: [Post]) throws -> (dirty: Set<String>, unpushed: Set<String>) {
+    var dirty = Set<String>(), local = Set<String>()
+    for p in posts {
+      guard let d = try draft(site, p.path), d.text != p.text, d.text != d.base else { continue }
+      dirty.insert(p.path)
+      if d.sent != d.text { local.insert(p.path) }
+    }
+    return (dirty, local)
+  }
+}
+
+struct SiteChoices: View {
+  @ObservedObject var m: Model
+  let choose: (Site?) -> Void
+
+  var body: some View {
+    if m.sites.count > 1 {
+      choice(nil, number: 0)
+      Divider()
+    }
+    ForEach(Array(m.sites.enumerated()), id: \.element) { index, site in
+      choice(site, number: index + 1)
+    }
+  }
+
+  private func choice(_ site: Site?, number: Int) -> some View {
+    let active = site.map { !m.allSites && $0 == m.site } ?? m.allSites
+    let count = site.map { m.changeCount($0) } ?? m.sites.reduce(0) { $0 + m.changeCount($1) }
+    return Button { choose(site) } label: {
+      HStack(spacing: 8) {
+        Text(site?.name ?? "All sites").lineLimit(1).truncationMode(.middle)
+        Spacer(minLength: 2)
+        if count > 0 {
+          Text(String(count)).font(.system(size: 11, weight: .semibold).monospacedDigit())
+            .foregroundStyle(.white).padding(.horizontal, 5).frame(minWidth: 19, minHeight: 18)
+            .background(Color(red: 0.43, green: 0.28, blue: 0.82), in: RoundedRectangle(cornerRadius: 5))
+            .help(count == 1 ? "1 post with local changes" : "\(count) posts with local changes")
+            .accessibilityLabel(count == 1 ? "1 unpushed post" : "\(count) unpushed posts")
+        }
+        if number < 10 {
+          Text("⌘\(number)").font(.system(size: 12).monospacedDigit()).foregroundStyle(.secondary)
+        }
+        Image(systemName: "checkmark").frame(width: 14).opacity(active ? 1 : 0)
+          .accessibilityHidden(true)
+      }.padding(7).contentShape(Rectangle())
+    }.buttonStyle(.plain).accessibilityAddTraits(active ? .isSelected : [])
+  }
+}
+
+struct SiteCommands: Commands {
+  @ObservedObject var m: Model
+  var body: some Commands {
+    CommandMenu("Sites") {
+      if m.sites.count > 1 {
+        Button("All sites") { m.switchLibrary(to: nil) }.keyboardShortcut("0")
+          .disabled(!m.canSwitchSite)
+        Divider()
+      }
+      ForEach(Array(m.sites.prefix(9).enumerated()), id: \.element) { index, site in
+        Button(site.name) { m.switchLibrary(to: site) }
+          .keyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: .command)
+          .disabled(!m.canSwitchSite)
+      }
+    }
   }
 }

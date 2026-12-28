@@ -98,6 +98,29 @@ enum Mode: String, CaseIterable {
   @Published var selected: Post?
   @Published var draft = Draft(base: "", text: "")
   @Published var dirty: Set<String> = []
+  @Published var allSites = false
+  @Published var unpushed: [Site: Set<String>] = [:]
+
+  func changeCount(_ target: Site) -> Int {
+    let paths = unpushed[target] ?? []
+    guard target == site, let p = selected else { return paths.count }
+    let edited = changed && draft.text != draft.base && draft.text != draft.sent
+    return paths.count - (paths.contains(p.path) ? 1 : 0) + (edited ? 1 : 0)
+  }
+
+  var canSwitchSite: Bool {
+    !busy && !creating && !palette && !studio && !onboarding && !showSettings
+      && localReview == nil && artworkPanel == nil && !showingHistory && !confirm && !discard && error == nil
+  }
+
+  func switchLibrary(to target: Site?) {
+    guard canSwitchSite, target.map({ sites.contains($0) }) ?? true else { return }
+    query = ""
+    allSites = target == nil
+    if mode == .topics { mode = .write }
+    sidebar = true
+    if let target, target != site { load(target) }
+  }
   @Published var linkTarget: String?
   @Published var mode = Mode.write { didSet { if mode != .topics { linkTarget = nil } } }
   @Published var query = ""
@@ -198,19 +221,15 @@ enum Mode: String, CaseIterable {
         }.value
         list.insert(
           contentsOf: try store.localPosts(target, excluding: Set(list.map { $0.path })), at: 0)
-        var marked: Set<String> = []
-        for p in list {
-          if let d = try store.draft(target, p.path), d.text != p.text && d.text != d.base {
-            marked.insert(p.path)
-          }
-        }
+        let changes = try store.libraryChanges(target, list)
         if let path, !list.contains(where: { $0.path == path }) {
           throw Failure("This file is no longer available. Refresh the repository and try again.")
         }
         shelf = try Shelf.read(store, target)
         site = target
         posts = list
-        dirty = marked
+        dirty = changes.dirty
+        unpushed[target] = changes.unpushed
         selected = nil
         query = ""
         let preferred = last ?? shelf.recent.first
@@ -307,6 +326,11 @@ enum Mode: String, CaseIterable {
           posts[i] = .placeholder(p.path, draft)
         }
         if changed { dirty.insert(p.path) } else { dirty.remove(p.path) }
+        if changed && draft.text != draft.base && draft.text != draft.sent {
+          unpushed[site, default: []].insert(p.path)
+        } else {
+          unpushed[site]?.remove(p.path)
+        }
         if record && checkpoint != draft.text {
           try store.record(revision)
           checkpoint = draft.text

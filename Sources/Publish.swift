@@ -36,6 +36,7 @@ extension Model {
       saved.reviewTitle = title
       saved.reviewBody = body
       try store.save(saved, site.folder + "/" + item.id + ".json")
+      unpushed[site]?.remove(item.id)
       if selected?.path == item.id { draft = saved }
     }
   }
@@ -245,10 +246,11 @@ struct PushSheet: View {
           .foregroundStyle(look.accent)
         Text(title).font(.headline)
         HStack {
-          Link("View on GitHub", destination: completed)
           Spacer()
-          Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
-        }
+          Button("View & Merge on GitHub") { NSWorkspace.shared.open(completed) }
+            .buttonStyle(MergeButtonStyle())
+            .keyboardShortcut(.defaultAction)
+        }.onExitCommand { dismiss() }
       } else {
         form.disabled(working || checking)
         Divider()
@@ -348,5 +350,17 @@ struct PushSheet: View {
         DiffView(before: item.draft.base, after: item.post.text).frame(height: 128)
       }
     }.padding(9).background(look.canvas, in: RoundedRectangle(cornerRadius: 7))
+  }
+}
+
+
+private struct MergeButtonStyle: ButtonStyle {
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label
+      .font(.system(size: 13, weight: .semibold))
+      .foregroundStyle(.white)
+      .padding(.horizontal, 14).frame(height: 30)
+      .background(Color(red: 0.43, green: 0.28, blue: 0.82), in: RoundedRectangle(cornerRadius: 8))
+      .opacity(configuration.isPressed ? 0.78 : 1)
   }
 }
