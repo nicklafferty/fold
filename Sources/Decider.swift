@@ -155,13 +155,26 @@ actor Decider {
   static let idleKey = "fold.deciderQuitWhenIdle"
   private var launched: NSRunningApplication?
   private var idleTask: Task<Void, Never>?
+  static func idleLimit(_ load: Load) -> Duration {
+    load == .normal ? .seconds(300) : .seconds(60)
+  }
+
   private func scheduleIdle() {
     idleTask?.cancel()
     guard launched != nil else { return }
+    let start = ContinuousClock.now
     idleTask = Task {
-      do { try await Task.sleep(for: .seconds(300)) } catch { return }
-      guard !Task.isCancelled, !active, UserDefaults.standard.bool(forKey: Self.idleKey),
-        let app = launched, !app.isTerminated else { return }
+      // Both deadlines count from the last request. No pressure polling during the first minute.
+      var wake = start.advanced(by: Self.idleLimit(.warning))
+      while true {
+        do { try await Task.sleep(until: wake, clock: .continuous) } catch { return }
+        guard !Task.isCancelled, !active, launched?.isTerminated == false else { return }
+        let now = ContinuousClock.now
+        let deadline = start.advanced(by: Self.idleLimit(pressureSample()))
+        if now >= deadline { break }
+        wake = min(deadline, now.advanced(by: .seconds(2)))
+      }
+      guard UserDefaults.standard.bool(forKey: Self.idleKey), let app = launched else { return }
       if app.terminate() {
         launched = nil
         cache.removeAll()
@@ -389,8 +402,8 @@ struct DeciderSetup: View {
               }.disabled(checking)
             }
             if ready == nil && port == "8080" {
-              Toggle("Quit Decider after 5 minutes without a Fold request", isOn: $quitIdle)
-              Text("Only when Fold opened Decider. Leave this off if other apps use it too.")
+              Toggle("Quit Decider when idle", isOn: $quitIdle)
+              Text("After 5 minutes, or 60 seconds under memory pressure. Only applies when Fold opened Decider. Leave off if other apps use it.")
                 .font(.caption).foregroundStyle(look.subtle)
             }
             Link(

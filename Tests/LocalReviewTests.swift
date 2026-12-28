@@ -55,6 +55,10 @@ private actor SampleServer {
         .utf8)
     let mixed = try Decider.parse(split, options: ["filler", "preface", "repeat", "keep"])
     precondition(mixed.label == "filler" && mixed.cutScore > 0.85)
+    precondition(Decider.idleLimit(.normal) == .seconds(300))
+    for load in [Decider.Load.warning, .constrained, .critical] {
+      precondition(Decider.idleLimit(load) == .seconds(60))
+    }
     let gib: UInt64 = 1 << 30
     precondition(Decider.Load.classify(1, headroom: 0) == .normal)
     precondition(Decider.Load.classify(2, headroom: gib) == .warning)

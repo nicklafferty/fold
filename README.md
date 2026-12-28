@@ -160,6 +160,6 @@ These are sampled screen states and specific interaction tests. Some are initial
 
 ## Review & Polish
 
-Fold tries Decider first on sites where you enabled it. Fold slows requests during memory warnings. If memory gets too tight or Decider is unavailable, Fold finishes automatic review with local rules and shows why. In Connection options, you can have Fold quit Decider after five idle minutes when Fold launched it. Open **What gets checked?** to see your approval rate by reviewer and reset feedback for this site.
+Fold tries Decider first on sites where you enabled it. Fold slows requests during memory warnings. If memory gets too tight or Decider is unavailable, Fold finishes automatic review with local rules and shows why. In Connection options, you can have Fold quit Decider after five idle minutes, or 60 seconds under memory pressure. This only applies when Fold launched Decider. Open **What gets checked?** to see your approval rate by reviewer and reset feedback for this site.
 
 [See exactly what Fold checks](docs/review-and-polish.md) before applying wording changes and internal links. Push remains a separate GitHub action.
