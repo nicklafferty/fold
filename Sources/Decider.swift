@@ -16,7 +16,31 @@ struct LocalChoice: Equatable, Sendable {
 }
 
 actor Decider {
-  static let shared = Decider()
+  static let shared = Decider(
+    memoryGB: Int(ProcessInfo.processInfo.physicalMemory >> 30),
+    underPressure: { Decider.systemPressure() }, transport: { try await Decider.post($0, $1) })
+
+  // Dispatch reports transitions. Also check the current level before the first request.
+  static func systemPressure() -> Bool {
+    var level: Int32 = 0
+    var size = MemoryLayout.size(ofValue: level)
+    return sysctlbyname("kern.memorystatus_vm_pressure_level", &level, &size, nil, 0) == 0
+      && level & 6 != 0
+  }
+
+  static func spacing(_ gb: Int) -> Duration {
+    gb < 24 ? .milliseconds(750) : gb < 32 ? .milliseconds(350) : .milliseconds(100)
+  }
+  private let memoryGB: Int
+  private let underPressure: (@Sendable () -> Bool)?
+  private var lastCompletion: ContinuousClock.Instant?
+  private func checkMemory() throws {
+    guard memoryGB >= 16 else { throw Failure("Decider needs 16 GB of memory.") }
+    guard !paused, underPressure?() != true else {
+      cache.removeAll()
+      throw Failure("Local review paused because memory is running low.")
+    }
+  }
   static let model = "pplx-decider-flash-v1.2"
   static func key(_ site: Site) -> String { "fold.decider." + site.slug }
   static func port(_ site: Site, defaults: UserDefaults = .standard) -> Int? {
@@ -92,7 +116,10 @@ actor Decider {
     paused = high
     if high { cache.removeAll() }
   }
-  init(transport: @escaping Transport = { try await Decider.post($0, $1) }) {
+  init(memoryGB: Int = 32, underPressure: (@Sendable () -> Bool)? = nil,
+       transport: @escaping Transport) {
+    self.memoryGB = memoryGB
+    self.underPressure = underPressure
     self.transport = transport
   }
   static func loadingMessage(_ body: Data) -> String {
@@ -136,23 +163,28 @@ actor Decider {
     image: Data? = nil, fresh: Bool = false
   ) async throws -> LocalChoice {
     let url = try Self.url(port)
-    let request = try Self.payload(state, instructions, options, image: image)
     try Task.checkCancellation()
     while active { try await Task.sleep(for: .milliseconds(60)) }
     active = true
     defer { active = false }
+    if underPressure != nil { monitor() }
+    try checkMemory()
+    let request = try Self.payload(state, instructions, options, image: image)
     var key = Data("\(port):".utf8)
     key.append(request)
     if !fresh, let hit = cache[key] { return hit }
-    monitor()
-    guard !paused else {
-      throw Failure("Local review paused because memory is running low.")
+    if let lastCompletion {
+      try await Task.sleep(until: lastCompletion.advanced(by: Self.spacing(memoryGB)), clock: .continuous)
     }
+    try Task.checkCancellation()
+    try checkMemory()
+    defer { lastCompletion = .now }
     let bytes = try await transport(url, request)
     try Task.checkCancellation()
+    try checkMemory()
     let choice = try Self.parse(bytes, options: options)
     if !fresh && image == nil && key.count < 48_000 {
-      if cache.count >= 180 { cache.removeAll() }
+      if cache.count >= (memoryGB < 24 ? 40 : memoryGB < 32 ? 90 : 180) { cache.removeAll() }
       cache[key] = choice
     }
     return choice

@@ -214,8 +214,7 @@ struct LinkPlan: Identifiable {
             value.count >= 4 || (value.count >= 2 && value == value.uppercased()),
             let choice = try? match(line.id, value)
           else { continue }
-          let score =
-            hits * 10 + (target.title.localizedCaseInsensitiveContains(value) ? 12 : 0) + line.rank
+          guard let score = Self.anchorScore(value, title: target.title, line: line.text) else { continue }
           choices.append((score, choice))
         }
       }

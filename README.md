@@ -160,4 +160,6 @@ These are sampled screen states and specific interaction tests. Some are initial
 
 ## Review & Polish
 
+Fold tries Decider first on sites where you enabled it. If your Mac is low on memory or Decider is unavailable, automatic review uses local rules. Open **What gets checked?** to see your approval rate by reviewer and reset feedback for this site.
+
 [See exactly what Fold checks](docs/review-and-polish.md) before applying wording changes and internal links. Push remains a separate GitHub action.

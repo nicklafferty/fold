@@ -82,6 +82,51 @@ import Foundation
       try check("Push • bypass polish", !publishModel.polishing && publishModel.confirm)
       publishModel.confirm = false
       publishModel.selected = nil
+      for fragment in ["on top", "just as", "on 13", "one of", "in 2027", "AI is", "building a"] {
+        try check("Polish • reject \(fragment)",LinkPlan.anchorScore(fragment,title:fragment,line:fragment) == nil)
+      }
+      func intent(_ phrase: String, _ text: String, _ title: String) throws -> Bool {
+        let target = Post("content/blog/guide.md", "---\ntitle: \(title)\n---\n")
+        let plan = LinkPlan(site: scan.site, source: Post(fresh.path, text), target: target)
+        return LinkPlan.matchesIntent(try plan.match(1, phrase), target: target)
+      }
+      try check("Polish • skip hiring links on author credentials",
+        try !intent("product designer", "I work as a product designer for a small software company.", "How to hire a product designer"))
+      try check("Polish • match action and role",
+        try intent("product designer", "We are recruiting a product designer for our new team.", "How to hire a product designer"))
+      try check("Polish • avoid truncating product versions",
+        try !intent("Nimbus Studio", "We purchased Nimbus Studio 5 for the entire team.", "Nimbus Studio"))
+      try check("Polish • distinguish a category roundup from transaction evidence",
+        try !intent("editing tools", "The company acquired four editing tools last quarter.", "Best editing tools"))
+      try check("Polish • ignore edition dates in a guide",
+        try intent("building garden sheds", "I started building garden sheds in my spare time last summer.", "Building garden sheds [Updated August 2026]"))
+      let specific = Post(fresh.id, "That's not a joke, it's me trying to write before sunrise.\n\nI made a point of writing every morning during the course of the trial.")
+      let tight = try await scan.prose(specific)
+      try check("Polish • preserve the personal aside and trim a wordy phrase",
+        tight.count == 1 && tight[0].preview.hasSuffix("during the trial."))
+      let duplicate = "These eight words introduce the same paragraph for everyone."
+      let more = Post(fresh.id, duplicate + "\n\n" + duplicate +
+        "\n\nBefore we begin, consider this example of a broad opening.\n\nThere is no one-size-fits-all solution to this problem.\n\nI pack and ship boxes on a weekly basis.")
+      let extra = try await scan.prose(more)
+      try check("Polish • repetition, setup, generic claims and frequency",
+        extra.compactMap(\.advice).count == 3 && extra.last?.preview == "I pack and ship boxes weekly.")
+      var learned = PolishHistory()
+      let acceptedID = proposals[1].id
+      for _ in 0..<3 { learned.record(proposals,accepted:[acceptedID]) }
+      try publishModel.store.save(learned,PolishHistory.path(scan.site))
+      var adapted = scan
+      adapted.history = PolishHistory.read(publishModel.store,scan.site)
+      try check("Polish • remember explicit feedback",try await adapted.run().map(\.kind) == [.outgoing])
+      try check("Polish • site boundary",PolishHistory.read(publishModel.store,Site.all[1]).votes.isEmpty)
+      try check("Polish • positive weight",adapted.history.weight(proposals[1]) == 3)
+      for _ in 0..<5 { learned.record(findings,accepted:[]) }
+      try check("Polish • advisory notes do not vote",learned.votes.count == 4)
+      try check("Polish • reviewer totals survive reload",
+        adapted.history.totals?["Local rules"]?.yes == 3 &&
+        adapted.history.totals?["Local rules"]?.no == 3 * (proposals.count - 1))
+      learned.record(proposals, accepted: [], reviewer: "Decider on this Mac")
+      try check("Polish • separate rejection counts",
+        learned.totals?["Decider on this Mac"]?.no == proposals.count)
       let off = Preflight(site: scan.site, selected: [fresh], older: [old], enabled: [], port: nil)
       try check("Pre-publish • disable checks", try await off.run().isEmpty)
       let skip = Preflight(site: scan.site, selected: [fresh], older: [old], enabled: Set(PublishCheck.allCases),
@@ -93,6 +138,18 @@ import Foundation
             "probabilities":[choice:0.98,other:0.02]]]])
         }))
       try check("Pre-publish • respect Decider abstentions", try await skip.run().isEmpty)
+      try check("Polish • spacing scales with RAM", Decider.spacing(16) > Decider.spacing(24)
+        && Decider.spacing(24) > Decider.spacing(32))
+      try check("Polish • keep Decider verdicts", try await !skip.review(automatic: true).fallback)
+      var busy = skip
+      for gb in [8, 24] {
+        busy.client = Decider(memoryGB: gb, underPressure: { gb == 24 }, transport: { _, _ in
+          fatalError("Unsafe request")
+        })
+        let result = try await busy.review(automatic: true)
+        try check("Polish • low memory fallback", result.fallback && result.edits.map(\.kind) == proposals.map(\.kind))
+        try check("Polish • explicit Decider reports errors", (try? await busy.review(automatic: false)) == nil)
+      }
       if ProcessInfo.processInfo.environment["FOLD_TEST_DECIDER"] == "1" {
         let live = Preflight(site: scan.site, selected: [fresh], older: [old], enabled: scan.enabled, port: 8080)
         print("Decider pre-publish fixture", try await live.run().map(\.kind))

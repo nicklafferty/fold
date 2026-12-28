@@ -1,18 +1,34 @@
-# Review & Polish in Fold 0.4.0
+# Review & Polish in Fold
 
 Open a post and choose **Review & Polish** or find it with ⌘K. Fold saves your current draft and runs the selected checks. Turn off any check for this site. Review the suggestions and deselect any changes you disagree with. **Apply to drafts** saves the selected edits locally. **Push** is a separate command. Review the selected files there before creating a pull request.
 
+## Choose a reviewer
+
+The menu at the bottom of Review & Polish offers local rules, Decider on this Mac and Jev via TypeSafe. Fold starts with Decider if you have enabled it for this site. Otherwise it uses local rules. If automatic review loses Decider or macOS reports memory pressure, Fold reruns the whole review with local rules and labels the results accordingly. Choosing a reviewer manually shows errors instead.
+
+Fold sends one Decider request at a time. After each request it waits 750 ms on Macs with 16 to under 24 GB of RAM, 350 ms with 24 to under 32 GB, and 100 ms with 32 GB or more. Below 16 GB it skips Decider. Memory warnings clear cached decisions and pause new requests. The separate Decider app controls its own model memory.
+
+Jev is optional. Add your TypeSafe key in Settings → Optional tools → Internal links. Selecting Jev prompts you before sending anything. Jev gets individual original and proposed lines for wording, or the source title and line, proposed anchor and destination path, title and short description for links. Each decision can count toward usage. Manual flags, feedback history and the rest of the article stay local. Changing checkboxes while using Jev switches back to local rules. There is no automatic cloud fallback.
+
+## How Fold learns
+
+When you apply, Fold counts checked changes as accepted and unchecked ones as skipped. Uncheck everything and choose **Skip all** to reject every proposed edit. Canceling, closing, switching models and manual advisory notes do not teach the reviewer anything.
+
+Open **What gets checked?** to see accepted and rejected counts and the percentage accepted by reviewer for this site. Only edits you could apply count toward that rate.
+
+Fold keeps local counts for each phrase or lead-in, and for each combination of anchor text and destination. The counts are separate for each repository and shared by its reviewers. Frequent accepts move that pattern up the list. Three more skips than accepts hide the pattern. **What gets checked? → Reset this site’s feedback** clears the counts and restores hidden patterns. This changes how Fold ranks suggestions. It does not train a model.
+
 ## How the writing check works
 
-An example from the test suite starts with “It's worth noting that fruit production increased by 15%.” The local rule offers “Fruit production increased by 15%.” The number survives. When we tested that same sentence with the optional local model, it chose to keep the original. Reasonable editors can disagree.
+An example from the test suite starts with “It's worth noting that fruit production increased by 15%.” The local rule offers “Fruit production increased by 15%.” The number survives. A model can decline the change if it judges that the emphasis matters. Reasonable editors can disagree.
 
 1. Fold reads the current post body. It skips front matter, headings, fenced code, block quotes, lines with double quotation marks, and lines containing links or inline markup such as backticks, square brackets or HTML tags. The plain prose filter accepts 20 to 1,400 characters per line. It uses line patterns, so it can miss text in complex Markdown. Check your changes before pushing.
-2. Fold looks for six kinds of wording that need a human decision. The first match per line gets a note. A note never changes text.
+2. Fold looks for recurring patterns that need a human decision. The first match per line gets a note. A note never changes text.
 3. Fold looks for one small edit per eligible line, starting with a removable lead-in. Otherwise it offers the first matching phrase substitution. It preserves the rest of the line.
 4. If Decider is enabled for this site, Fold sends the original line and proposed line to the local service and asks whether the edit preserves meaning, tone and grammar. Only a cut decision proceeds. Manual notes stay visible either way. A service failure stops the check. There is no cloud fallback.
 5. Fold shows the original and proposed wording. Before applying edits, Fold checks the drafts against the text it reviewed and rejects stale changes. It records each changed file in revision history as an assisted edit so the suggestion does not count as a personal writing sample.
 
-### Six manual checks
+### Examples of manual checks
 
 | What Fold sees | Example | What to check |
 | --- | --- | --- |
@@ -23,7 +39,9 @@ An example from the test suite starts with “It's worth noting that fruit produ
 | Stock phrasing | “Cutting-edge technology” | What can someone do with it? |
 | Generic opening | “Imagine a world where” | What actually happened? |
 
-### Edits Fold can apply
+Fold also flags repeated plain-text passages of at least eight words after normalizing punctuation and case. Lines with digits are excluded from that repetition rule. Additional patterns cover generic advice, promotional claims, formulaic double clauses and setup sentences. A note asks you to review the text. Fold never deletes an entire repeated passage automatically.
+
+### Examples of edits Fold can apply
 
 Lead-ins include “It’s worth noting that,” “It is important to remember that,” “In conclusion,” “At the end of the day,” “As we all know,” “Needless to say,” and a few stock openings about a fast-paced or ever-evolving world. The rule requires at least 15 characters after the lead-in and capitalizes the next letter.
 
@@ -32,7 +50,9 @@ Lead-ins include “It’s worth noting that,” “It is important to remember 
 | in order to | to |
 | due to the fact that | because |
 | at this point in time | now |
-| a wide range of | many |
+| a wide range of | a variety of |
+| on a weekly basis | weekly |
+| all of the | all the |
 | delve into | explore |
 | delves into | explores |
 | in the event that | if |
@@ -44,7 +64,9 @@ The exact English patterns are in [Preflight.swift](../Sources/Preflight.swift).
 
 Fold compares the current article with other articles on the same site. It skips older posts with local edits, known drafts, future dates and unsupported routes. It ranks candidates by shared words between the source body and destination title, then checks up to ten relevant prose lines per pair for an existing, unambiguous phrase. It skips existing links and avoids stacking edits on one line.
 
-Without Decider, a multiword phrase must appear in the destination title. With Decider, Fold sends the title, path, description and up to three candidate phrases with their lines to the local model. It can decline all of them. Fold asks about at most eight pairs in each direction and suggests up to three links each way. An accepted incoming link edits the older article. Include both articles in the PR if the destination is new.
+Fold checks the surrounding sentence for matching intent, so a job title in a bio is less likely to trigger a link to a hiring guide. Fold shortlists up to 24 posts each way. Anchors must start and end with meaningful words and share at least two distinct substantive words with the destination title. For looser matches, Fold also requires more evidence elsewhere on the same line. A date or two connecting words can no longer qualify on their own. Check that model names include their versions and broad phrases accurately describe specific destinations.
+
+Each reviewer starts from the same ranked pool of up to six links per direction. Rules use the top results. Decider and Jev can veto candidates. Fold stops after three accepted links per direction. An accepted incoming link edits the older article. Include both articles in the PR if the destination is new.
 
 ## Why use editing rules?
 
