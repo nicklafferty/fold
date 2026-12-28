@@ -7,7 +7,7 @@ Fold builds for Apple silicon on macOS 26. The tag sets both bundle versions. Th
 Use a clean main checkout on the signing Mac. Run `./test.sh` and `./visual-tests.sh` first. Choose the SHA-1 fingerprint for your Developer ID Application identity from `security find-identity -v -p codesigning`. Set SIGN_IDENTITY to that fingerprint and NOTARY_PROFILE to your saved notarytool profile. Keep the repository variable FOLD_SIGN_IN_CI unset for local releases.
 
 ```sh
-export VERSION=0.1.0 # replace with the next version
+export VERSION=0.2.0 # replace with the next version
 : "${SIGN_IDENTITY:?select a Developer ID}" "${NOTARY_PROFILE:?select a Keychain profile}"
 export SIGN_IDENTITY NOTARY_PROFILE
 ./build.sh && ./notarize.sh
@@ -42,13 +42,13 @@ Review the changes since the last tag. From a clean, pushed main checkout, run t
 
 ```sh
 ./test.sh && ./visual-tests.sh
-git tag -a v0.1.0 -m 'Fold 0.1.0'
-git push origin v0.1.0
+git tag -a v0.2.0 -m 'Fold 0.2.0'
+git push origin v0.2.0
 ```
 
 Check [Actions](https://github.com/nicklafferty/fold/actions). The release job signs the build, submits it to Apple, staples and validates the ticket, checks Gatekeeper and publishes Fold.zip and SHA256SUMS with generated notes. A failed job can be rerun after correcting missing credentials. Verify the download on a clean Mac with `shasum -a 256 -c SHA256SUMS` and open the extracted app.
 
-To test packaging locally without publishing, use `VERSION=0.1.0 SIGN_IDENTITY="Developer ID Application: …" ./build.sh` then `NOTARY_PROFILE=your-keychain-profile ./notarize.sh`.
+To test packaging locally without publishing, use `VERSION=0.2.0 SIGN_IDENTITY="Developer ID Application: …" ./build.sh` then `NOTARY_PROFILE=your-keychain-profile ./notarize.sh`.
 
 ## Website
 
