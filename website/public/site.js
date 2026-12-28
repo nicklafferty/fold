@@ -5,7 +5,7 @@ const captions = {
   'write-highlights': 'Choose from five palettes or pick your own colors for long sentences, passive voice, adverbs and filler.',
   'chat-quote': 'Select a passage and press ⌘ K to bring it into chat.',
   'voice-results': 'Voice Studio shows sample scores here. Vote blind to compare your picks with Decider’s.',
-  'library': 'Keep drafts, pinned posts and recent writing together. Switch to topic folders or browse by date.',
+  'library': 'Pin posts in Working Set. Press ⌘0 to see all sites or ⌘1 through ⌘9 to switch between them.',
   'push': 'Select posts from one repository and create a pull request in Fold using your GitHub CLI sign-in.',
   'git-diff': 'Review additions and cuts before pushing to a branch.'
 }
@@ -23,7 +23,7 @@ fetch('https://api.github.com/repos/nicklafferty/fold/releases/latest', {referre
   .then(response => response.ok ? response.json() : null)
   .then(release => {
     if (!release || !/^v\d+\.\d+\.\d+$/.test(release.tag_name)) return
-    if (release.tag_name.localeCompare('v0.3.0', 'en', {numeric:true}) < 0) return
+    if (release.tag_name.localeCompare('v0.3.1', 'en', {numeric:true}) < 0) return
     const zip = release.assets.find(asset => asset.name === 'Fold.zip' && asset.state === 'uploaded')
     if (!zip) return
     const link = document.querySelector('#get')
