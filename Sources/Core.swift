@@ -201,39 +201,61 @@ struct Git {
     return result.sorted { $0.date == $1.date ? $0.title < $1.title : $0.date > $1.date }
   }
   func push(_ post: Post, base: String, creating: Bool = false, images: [String: Data] = [:]) throws -> URL {
+    try pushBatch([Change(post: post, base: base, creating: creating, images: images)],
+      title: (creating ? "Create " : "Edit ") + post.title)
+  }
+
+  struct Change {
+    let post: Post
+    let base: String
+    let creating: Bool
+    let images: [String: Data]
+  }
+
+  func pushBatch(_ changes: [Change], title: String) throws -> URL {
+    guard !changes.isEmpty, Set(changes.map { $0.post.path }).count == changes.count,
+      !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    else { throw Failure("Choose posts and enter a title.") }
     try fetch()
     let parent = try run(["rev-parse", ref]).trimmingCharacters(in: .newlines)
-    if creating {
-      guard base.isEmpty, site.contains(post.path), Post.safeNewPath(post.path),
-        try run(["ls-tree", parent, "--", ":(literal)" + post.path]).isEmpty
-      else {
-        throw Failure("This path already exists or is invalid. Refresh before pushing.")
-      }
-    } else if try !run(["show", parent + ":" + post.path]).utf8.elementsEqual(base.utf8) {
-      throw Failure("This file changed on GitHub. Refresh and compare your draft before pushing.")
-    }
     let idx = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     defer { try? FileManager.default.removeItem(at: idx) }
     try run(["read-tree", parent], index: idx.path)
-    let blob = try run(["hash-object", "-w", "--stdin"], input: post.text).trimmingCharacters(
-      in: .newlines)
-    try run(["update-index", "--add", "--cacheinfo", "100644", blob, post.path], index: idx.path)
-    for (path, bytes) in images {
-      let prefix = site.slug == Site.all[0].slug ? "static" : "public"
-      guard path.hasPrefix(prefix + "/"), post.meta.contains(String(path.dropFirst(prefix.count))),
-        path.range(of: #"^(static/uploads|public/blog/[a-zA-Z0-9_-]+/img)/fold-[a-f0-9-]{36}\.jpg$"#, options: .regularExpression) != nil,
-        bytes.starts(with: [0xff, 0xd8]), bytes.count < 12_000_000
-      else { throw Failure("Invalid image for this draft.") }
-      let hash = try run(["hash-object", "-w", "--stdin"], binary: bytes).trimmingCharacters(in: .newlines)
-      let existing = try run(["ls-tree", parent, "--", ":(literal)" + path])
-      guard existing.isEmpty || existing.hasPrefix("100644 blob " + hash + "\t") else {
-        throw Failure("Image already exists on GitHub. Choose a new image.")
+    var assets: [String: Data] = [:]
+    for change in changes {
+      let post = change.post, creating = change.creating, base = change.base, images = change.images
+      guard site.contains(post.path) else { throw Failure("File outside this site.") }
+      if creating {
+        guard base.isEmpty, site.contains(post.path), Post.safeNewPath(post.path),
+          try run(["ls-tree", parent, "--", ":(literal)" + post.path]).isEmpty
+        else {
+          throw Failure("\(post.path) already exists or is invalid. Refresh before pushing.")
+        }
+      } else if try !run(["show", parent + ":" + post.path]).utf8.elementsEqual(base.utf8) {
+        throw Failure("\(post.path) changed on GitHub. Refresh and compare your draft before pushing.")
       }
-      try run(["update-index", "--add", "--cacheinfo", "100644", hash, path], index: idx.path)
+      let blob = try run(["hash-object", "-w", "--stdin"], input: post.text).trimmingCharacters(
+        in: .newlines)
+      try run(["update-index", "--add", "--cacheinfo", "100644", blob, post.path], index: idx.path)
+      for (path, bytes) in images {
+        if let prior = assets[path], prior != bytes { throw Failure("Two posts use different images at " + path) }
+        assets[path] = bytes
+        let prefix = site.slug == Site.all[0].slug ? "static" : "public"
+        guard path.hasPrefix(prefix + "/"), post.meta.contains(String(path.dropFirst(prefix.count))),
+          path.range(of: #"^(static/uploads|public/blog/[a-zA-Z0-9_-]+/img)/fold-[a-f0-9-]{36}\.jpg$"#, options: .regularExpression) != nil,
+          bytes.starts(with: [0xff, 0xd8]), bytes.count < 12_000_000
+        else { throw Failure("Invalid image for this draft.") }
+        let hash = try run(["hash-object", "-w", "--stdin"], binary: bytes).trimmingCharacters(in: .newlines)
+        let existing = try run(["ls-tree", parent, "--", ":(literal)" + path])
+        guard existing.isEmpty || existing.hasPrefix("100644 blob " + hash + "\t") else {
+          throw Failure("Image already exists on GitHub. Choose a new image.")
+        }
+        try run(["update-index", "--add", "--cacheinfo", "100644", hash, path], index: idx.path)
+      }
     }
     let tree = try run(["write-tree"], index: idx.path).trimmingCharacters(in: .newlines)
     let commit = try run([
-      "commit-tree", tree, "-p", parent, "-m", (creating ? "Create " : "Edit ") + post.title,
+      "commit-tree", tree, "-p", parent, "-m", title,
     ])
     .trimmingCharacters(in: .newlines)
     let branch = "folio/" + UUID().uuidString.lowercased().prefix(12)
@@ -251,6 +273,7 @@ struct Draft: Codable {
   var isNew: Bool?
   var review: String?
   var sent: String?
+  var reviewTitle, reviewBody: String?
   var artwork: [String: UUID]?
 }
 struct Revision: Codable {

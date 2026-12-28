@@ -65,6 +65,10 @@ import WebKit
     let domain = "FolioVisual." + UUID().uuidString
     let defaults = UserDefaults(suiteName: domain)!
     defer { defaults.removePersistentDomain(forName: domain) }
+    defaults.set(key == "library-topics" ? LibraryMode.topics.rawValue :
+      key == "library-dates" ? LibraryMode.dates.rawValue : LibraryMode.working.rawValue,
+      forKey: "fold.library.mode")
+    defaults.set(276.0, forKey: "fold.library.width")
     defaults.set(look.rawValue, forKey: "folioLook")
     defaults.set(engine, forKey: "folio.link.engine")
     defaults.set(Provider.codex.rawValue, forKey: "provider")
@@ -86,7 +90,7 @@ import WebKit
     }
     // Allow native focus and text field layout to settle before sampling the sheet.
     let focusSheet = ["chat-", "commands-", "new-", "art-"].contains { key.hasPrefix($0) }
-    try await Task.sleep(for: .milliseconds(focusSheet ? 450 : 170))
+    try await Task.sleep(for: .milliseconds(key == "new-empty" ? 850 : focusSheet ? 450 : 170))
     if tour, key == "write-highlights" {
       func editor(_ view: NSView) -> NSTextView? {
         if let text = view as? WritingView { return text }
@@ -263,6 +267,13 @@ import WebKit
     }
     flow = "Find a post"
     try await desk("library-all", "Browse the blog")
+    m.dirty = [list[1].path]
+    m.updateShelf(m.shelf.toggling(list[2].path))
+    try await desk("library-working", "Keep drafts and pinned posts nearby")
+    try await desk("library-topics", "Browse by topic")
+    try await desk("library-dates", "Browse by month")
+    m.dirty = []
+    m.updateShelf(m.shelf.toggling(list[2].path))
     m.query = "reader"
     try await desk("library-search", "Find posts by title")
     m.query = "No matching result"
@@ -420,6 +431,9 @@ import WebKit
     chat.notice = ""
     m.assistant = false
     m.accept(turn)
+    // Freeze the automatically generated date so tomorrow's captures still match.
+    m.draft.text = ModifiedDate.stamp(m.draft.text, base: p.text, site: site, path: p.path,
+      day: "2026-12-28")
     try await desk("chat-apply", "Apply the accepted sentence")
     flow = "Review and publish"
     m.mode = .changes
@@ -558,8 +572,17 @@ import WebKit
       WritingSettings.fixture(m, .prompt, "invalid"), 812, 572)
     flow = "Review and publish"
     m.mode = .changes
-    try await render(
-      "git-confirm", "Confirm a review branch", Desk(m: m), 1260, 790, alert: { m.confirm = true })
+    let reviewModel = Model()
+    reviewModel.store = m.store
+    reviewModel.site = site
+    reviewModel.posts = Array(list.prefix(3))
+    for file in reviewModel.posts {
+      reviewModel.dirty.insert(file.path)
+      try m.store.save(Draft(base: file.text, text: file.text + "New paragraph."),
+        site.folder + "/" + file.path + ".json")
+    }
+    try await render("git-confirm", "Review posts and create a pull request",
+      PushSheet(m: reviewModel, look: .midnight), 560, 530)
     try await render(
       "git-restore", "Confirm restoring the repository copy", Desk(m: m), 1260, 790,
       alert: { m.discard = true })

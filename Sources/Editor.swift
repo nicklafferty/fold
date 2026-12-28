@@ -10,7 +10,7 @@ enum Mark: Int, CaseIterable {
     [
       #"[^.!?\n]+"#,
       #"(?i)\b(?:am|are|is|was|were|be|been|being)\s+(?:\w+ed|written|made|built|given|seen|done|taken|sent|shown|known)\b"#,
-      #"(?i)\b(?!only\b|family\b|early\b|friendly\b|likely\b|monthly\b|weekly\b|daily\b)[a-z]{3,}ly\b"#,
+      #"(?i)\b(?!(?:only|family|early|friendly|likely|monthly|weekly|daily|reply|apply|supply|comply|imply|multiply|butterfly|assembly|holly|molly|polly|sally|kelly|emily|lilly|billy|dolly|kimberly|beverly)\b)[a-z]{3,}ly\b"#,
       #"(?i)\b(?:very|really|just|in order to|kind of|sort of|a little bit|quite)\b"#,
     ][rawValue]
   }
@@ -255,7 +255,7 @@ struct Manuscript: NSViewRepresentable {
           in: nil, in: .defaultClient, completionHandler: nil)
       }
       edit = nil
-      owner.text = view.string
+      if owner.text != view.string { owner.text = view.string }
     }
   }
   func makeCoordinator() -> Delegate { Delegate(self) }
@@ -297,6 +297,22 @@ struct Manuscript: NSViewRepresentable {
       scroll.backgroundColor = NSColor(look.canvas)
       context.coordinator.lastLook = look
       context.coordinator.lastStyled = nil
+    }
+    if source, view.string != text, !view.hasMarkedText(),
+       ModifiedDate.stamp(view.string, base: model.draft.base, site: model.site, path: model.post.path) == text {
+      // Change just the automatic date, leaving the source editor's selection and undo history intact.
+      let before = Post("", view.string).meta
+      let after = Post("", text).meta
+      let start = before.commonPrefix(with: after, options: .literal)
+      let tail = zip(before.dropFirst(start.count).reversed(), after.dropFirst(start.count).reversed())
+        .prefix { $0 == $1 }.reduce(0) { $0 + String($1.0).utf16.count }
+      let range = NSRange(location: start.utf16.count, length: before.utf16.count - start.utf16.count - tail)
+      let value = (after as NSString).substring(with: NSRange(location: range.location,
+        length: after.utf16.count - range.location - tail))
+      if view.shouldChangeText(in: range, replacementString: value) {
+        view.textStorage?.replaceCharacters(in: range, with: value)
+        view.didChangeText()
+      }
     }
     if view.string != text {
       view.string = text

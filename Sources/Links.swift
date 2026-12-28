@@ -262,7 +262,8 @@ extension Model {
       target.text.utf8.elementsEqual(plan.target.text.utf8)
     else { throw Failure("The source or destination changed. Request a fresh suggestion.") }
     let before = d
-    d.text = try plan.updated(choice, route)
+    d.text = ModifiedDate.stamp(try plan.updated(choice, route), base: d.base,
+      site: site, path: plan.source.id)
     let name = site.folder + "/" + plan.source.id + ".json"
     try store.save(d, name)
     do {
@@ -278,6 +279,7 @@ extension Model {
     if selected?.id == plan.source.id {
       pending?.cancel()
       draft = d
+      lastSavedText = d.text
       checkpoint = d.text
       prefix = post.meta
       analyze()

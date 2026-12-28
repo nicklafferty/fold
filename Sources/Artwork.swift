@@ -127,7 +127,8 @@ enum PostArt {
 }
 
 extension Model {
-  var pendingArtwork: [String: UUID] {
+  var pendingArtwork: [String: UUID] { approvedArtwork(draft, post) }
+  func approvedArtwork(_ draft: Draft, _ post: Post) -> [String: UUID] {
     guard let images = draft.artwork else { return [:] }
     let prefix = site.personal ? "static" : "public"
     let meta = post.meta

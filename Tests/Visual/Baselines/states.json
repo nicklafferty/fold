@@ -51,6 +51,21 @@
   },
   {
     "flow" : "Find a post",
+    "id" : "library-working",
+    "title" : "Keep drafts and pinned posts nearby"
+  },
+  {
+    "flow" : "Find a post",
+    "id" : "library-topics",
+    "title" : "Browse by topic"
+  },
+  {
+    "flow" : "Find a post",
+    "id" : "library-dates",
+    "title" : "Browse by month"
+  },
+  {
+    "flow" : "Find a post",
     "id" : "library-search",
     "title" : "Find posts by title"
   },
@@ -537,7 +552,7 @@
   {
     "flow" : "Review and publish",
     "id" : "git-confirm",
-    "title" : "Confirm a review branch"
+    "title" : "Review posts and create a pull request"
   },
   {
     "flow" : "Review and publish",

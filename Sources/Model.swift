@@ -83,7 +83,18 @@ enum Mode: String, CaseIterable {
     profileOnly = profile
     onboarding = true
   }
-  @Published var posts: [Post] = []
+  @Published var posts: [Post] = [] {
+    didSet { libraryVersion &+= 1 }
+  }
+  private(set) var libraryVersion = 0
+  @Published var shelf = Shelf()
+  func updateShelf(_ next: Shelf) {
+    guard next != shelf else { return }
+    do {
+      try store.save(next, Shelf.file(site))
+      shelf = next
+    } catch { self.error = error.localizedDescription }
+  }
   @Published var selected: Post?
   @Published var draft = Draft(base: "", text: "")
   @Published var dirty: Set<String> = []
@@ -136,19 +147,23 @@ enum Mode: String, CaseIterable {
   }
   func applyAI(_ replacement: String) {
     let old = draft.text
-    let new = prefix + (post.body as NSString).replacingCharacters(in: scope, with: replacement)
+    let replacementText = prefix + (post.body as NSString).replacingCharacters(in: scope, with: replacement)
+    guard replacementText != old else { return }
+    let new = ModifiedDate.stamp(replacementText, base: draft.base, site: site, path: post.path)
     do {
       try store.record(
         Revision(
           time: Date(), site: site.name, path: post.path, before: old, after: new, author: "AI"))
       checkpoint = new
       edit(new)
+      prefix = post.meta
       save(false)
       analyze()
     } catch { self.error = error.localizedDescription }
   }
   var pending: Task<Void, Never>?
   var session = UUID()
+  var lastSavedText = ""
   var checkpoint = ""
   var prefix = ""
   var post: Post { Post(selected?.path ?? "", draft.text) }
@@ -169,10 +184,10 @@ enum Mode: String, CaseIterable {
           || p.path.localizedCaseInsensitiveContains(query))
     }.sorted { dirty.contains($0.path) && !dirty.contains($1.path) }
   }
-  func load(_ target: Site, refresh: Bool = false) {
+  func load(_ target: Site, refresh: Bool = false, path: String? = nil) {
     guard target != .empty, !busy, save(true) else { return }
     busy = true
-    let last = site == target ? selected?.path : nil
+    let last = path ?? (site == target ? selected?.path : nil)
     Task {
       defer { busy = false }
       do {
@@ -189,12 +204,18 @@ enum Mode: String, CaseIterable {
             marked.insert(p.path)
           }
         }
+        if let path, !list.contains(where: { $0.path == path }) {
+          throw Failure("This file is no longer available. Refresh the repository and try again.")
+        }
+        shelf = try Shelf.read(store, target)
         site = target
         posts = list
         dirty = marked
         selected = nil
         query = ""
-        if let p = list.first(where: { $0.path == last }) ?? filtered.first ?? list.first {
+        let preferred = last ?? shelf.recent.first
+        if let p = list.first(where: { $0.path == preferred }) ?? filtered.first ?? list.first {
+          if !target.isArticle(p.path) { blogs = false }
           open(p)
           if afterSetup {
             afterSetup = false
@@ -228,8 +249,10 @@ enum Mode: String, CaseIterable {
       revisit = nil
       session = UUID()
       selected = p
+      updateShelf(shelf.opening(p.path))
       draft = d
       prepared.artwork = pendingArtwork.mapValues(store.artURL)
+      lastSavedText = d.text
       checkpoint = d.text
       prefix = post.meta
       mode = conflict ? .changes : mode == .split ? .split : .write
@@ -261,7 +284,16 @@ enum Mode: String, CaseIterable {
     if record && analyzed != post.body { analyze() }
     do {
       if status == "Editing" || record && checkpoint != draft.text {
+        if draft.text != lastSavedText && !conflict {
+          let stamped = ModifiedDate.stamp(draft.text, base: draft.base, site: site, path: p.path)
+          if stamped != draft.text {
+            if checkpoint == draft.text { checkpoint = stamped }
+            draft.text = stamped
+            prefix = post.meta
+          }
+        }
         try store.save(draft, site.folder + "/" + p.path + ".json")
+        lastSavedText = draft.text
         if record || status == "Editing" {
           let log = ReviewLog.load(store,site)
           if let removed = log.pending[p.path] {
@@ -315,27 +347,5 @@ enum Mode: String, CaseIterable {
     save(true)
     analyze()
     mode = .write
-  }
-  func push() {
-    guard let p = selected, !conflict, changed, save(true), !busy else { return }
-    let snapshot = post
-    let git = Git(site)
-    let assets = pendingArtwork
-    let storage = store
-    busy = true
-    Task {
-      defer { busy = false }
-      do {
-        let url = try await Task.detached {
-          let images = try assets.mapValues { try Data(contentsOf: storage.artURL($0)) }
-          return try git.push(snapshot, base: p.text, creating: p.localOnly, images: images)
-        }.value
-        draft.review = url.absoluteString
-        draft.sent = snapshot.text
-        NSWorkspace.shared.open(url)
-        try store.save(draft, site.folder + "/" + p.path + ".json")
-        status = "Pushed to review branch"
-      } catch { self.error = error.localizedDescription }
-    }
   }
 }

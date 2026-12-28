@@ -1,0 +1,322 @@
+import SwiftUI
+
+struct Shelf: Codable, Equatable {
+  var pins: [String] = []
+  var recent: [String] = []
+
+  static func file(_ site: Site) -> String { "Shelves/" + site.folder + ".json" }
+  static func read(_ store: Store, _ site: Site) throws -> Shelf {
+    let url = store.root.appendingPathComponent(file(site))
+    guard FileManager.default.fileExists(atPath: url.path) else { return Shelf() }
+    return try JSONDecoder().decode(Self.self, from: Data(contentsOf: url))
+  }
+  func opening(_ path: String) -> Shelf {
+    Shelf(pins: pins, recent: [path] + recent.filter { $0 != path }.prefix(30))
+  }
+  func toggling(_ path: String) -> Shelf {
+    Shelf(pins: pins.contains(path) ? pins.filter { $0 != path } : [path] + pins, recent: recent)
+  }
+}
+
+enum LibraryMode: String, CaseIterable {
+  case working = "Working Set", topics = "Topic Folders", dates = "Chronological"
+}
+
+struct LibraryItem: Identifiable {
+  let path, title, date, displayDate, topic: String
+  var id: String { path }
+  init(_ p: Post, _ site: Site, topics: Bool = false) {
+    path = p.path
+    title = p.title
+    date = p.date
+    displayDate = p.displayDate
+    topic = topics ? TopicIndex.topic(p, generic: !site.legacy) : ""
+  }
+  func matches(_ words: [Substring]) -> Bool {
+    words.allSatisfy { title.localizedCaseInsensitiveContains(String($0)) || path.localizedCaseInsensitiveContains(String($0)) }
+  }
+  var month: String {
+    let parts = date.split(separator: "-")
+    guard parts.count == 3, let n = Int(parts[1]), (1...12).contains(n) else { return "Undated" }
+    return Calendar.current.monthSymbols[n-1] + " " + parts[0]
+  }
+}
+
+struct LibraryGroup: Identifiable {
+  let title, icon: String
+  let rows: [LibraryItem]
+  var id: String { title }
+  static func make(_ mode: LibraryMode, _ rows: [LibraryItem], _ shelf: Shelf, _ dirty: Set<String>) -> [Self] {
+    switch mode {
+    case .working:
+      var remaining = Dictionary(uniqueKeysWithValues: rows.map { ($0.path, $0) })
+      func take(_ paths: [String]) -> [LibraryItem] {
+        paths.compactMap { remaining.removeValue(forKey: $0) }
+      }
+      let pins = take(shelf.pins)
+      let drafts = take(rows.map(\.path).filter(dirty.contains))
+      let recent = take(Array(shelf.recent.lazy.filter { remaining[$0] != nil }.prefix(6)))
+      return [
+        Self(title: "Drafts", icon: "circle.fill", rows: drafts),
+        Self(title: "Pinned", icon: "pin", rows: pins),
+        Self(title: "Recently opened", icon: "clock", rows: recent),
+        Self(title: "Library", icon: "books.vertical", rows: rows.filter { remaining[$0.path] != nil })
+      ].filter { !$0.rows.isEmpty || $0.icon == "pin" }
+    case .topics:
+      let groups = Dictionary(grouping: rows) { $0.topic.isEmpty ? "Other" : $0.topic }
+      return groups.keys.sorted().map { Self(title: $0, icon: "folder", rows: groups[$0]!) }
+    case .dates:
+      let groups = Dictionary(grouping: rows.sorted { $0.date > $1.date }, by: \.month)
+      return groups.map { Self(title: $0.key, icon: "calendar", rows: $0.value) }
+        .sorted { $0.rows[0].date > $1.rows[0].date }
+    }
+  }
+}
+
+struct LibraryDivider: View {
+  @Binding var width: Double
+  let look: Look
+  @State private var start: Double?
+  @State private var hovering = false
+  var body: some View {
+    Divider().overlay {
+      Rectangle().fill(hovering || start != nil ? look.accent : .clear)
+        .frame(width: 2).frame(width: 9).contentShape(Rectangle())
+        .onHover { inside in
+          hovering = inside
+          if inside { NSCursor.resizeLeftRight.set() } else { NSCursor.arrow.set() }
+        }
+        .gesture(DragGesture(minimumDistance: 1, coordinateSpace: .global)
+          .onChanged { value in
+            if start == nil { start = width }
+            width = min(420, max(220, (start ?? width) + value.translation.width))
+          }.onEnded { _ in start = nil })
+        .onTapGesture(count: 2) { width = 276 }
+        .help("Drag to resize. Double-click to reset.")
+    }.zIndex(1)
+  }
+}
+
+struct LibraryList: View {
+  @ObservedObject var m: Model
+  let look: Look
+  @AppStorage("fold.library.mode") private var mode = LibraryMode.working
+  @State private var collapsed = Set<String>()
+  @State private var groups: [LibraryGroup] = []
+  @State private var local: [LibraryItem] = []
+  @State private var others: [Site: [LibraryItem]] = [:]
+  @State private var failures = Set<Site>()
+  @State private var targeted = false
+  @State private var topTarget = false
+  @State private var token = UUID().uuidString
+  private var words: [Substring] { m.query.split(whereSeparator: \.isWhitespace) }
+
+  private func pin(_ values: [String], _ location: CGPoint) -> Bool {
+    guard let value = values.first, value.hasPrefix(token) else { return false }
+    let path = String(value.dropFirst(token.count))
+    guard local.contains(where: { $0.path == path }) else { return false }
+    if !m.shelf.pins.contains(path) { m.updateShelf(m.shelf.toggling(path)) }
+    collapsed.remove("Pinned")
+    return m.shelf.pins.contains(path)
+  }
+  private func rebuild() {
+    local = m.posts.map { LibraryItem($0, m.site, topics: mode == .topics) }
+    regroup()
+  }
+  private func regroup() {
+    let rows = local.filter { !m.blogs || m.site.isArticle($0.path) || m.dirty.contains($0.path) }
+    groups = LibraryGroup.make(mode, rows, m.shelf, m.dirty)
+  }
+  private func resetGroups() {
+    rebuild()
+    collapsed = []
+    if mode == .topics {
+      let active = groups.first { group in group.rows.contains { $0.path == m.selected?.path } }
+      collapsed = Set(groups.dropFirst(active == nil ? 1 : 0).map(\.id))
+      if let active { collapsed.remove(active.id) }
+    }
+  }
+
+  // Keep only labels and paths in memory for background repositories.
+  private func indexOthers() async {
+    others = [:]
+    failures = []
+    let store = m.store
+    for site in m.sites where site != m.site {
+      if Task.isCancelled { return }
+      do {
+        let rows = try await Task.detached(priority: .utility) {
+          let posts = try Git(site).posts()
+          let drafts = try store.localPosts(site, excluding: Set(posts.map(\.path)))
+          return (drafts + posts).map { LibraryItem($0, site) }
+        }.value
+        guard !Task.isCancelled else { return }
+        others[site] = rows
+      } catch {
+        guard !Task.isCancelled else { return }
+        failures.insert(site)
+      }
+    }
+  }
+  var body: some View {
+    VStack(spacing: 8) {
+      HStack(spacing: 8) {
+        Image(systemName: "magnifyingglass").foregroundStyle(look.subtle)
+        TextField("Search all sites", text: $m.query).textFieldStyle(.plain)
+          .onExitCommand { m.query = "" }
+        if !m.query.isEmpty {
+          Button { m.query = "" } label: { Image(systemName: "xmark.circle.fill") }
+            .buttonStyle(.plain).accessibilityLabel("Clear search")
+        }
+      }.padding(.horizontal, 10).frame(height: 32)
+        .background(look.canvas, in: RoundedRectangle(cornerRadius: 7)).padding(.horizontal, 14)
+      if words.isEmpty {
+        HStack {
+          Menu {
+            Picker("View", selection: $mode) {
+              ForEach(LibraryMode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+            }.pickerStyle(.inline)
+          } label: {
+            HStack(spacing: 5) {
+              Text(mode.rawValue).font(.system(size: 12, weight: .semibold))
+              Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold))
+            }.foregroundStyle(look.accent)
+          }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+          Spacer()
+          if m.site.folders == nil && m.site != .empty {
+            Menu {
+              Picker("Show", selection: $m.blogs) {
+                Text("Blog").tag(true)
+                Text("All content").tag(false)
+              }.pickerStyle(.inline)
+            } label: {
+              Label(m.blogs ? "Blog" : "All content", systemImage: "line.3.horizontal.decrease")
+                .font(.caption).foregroundStyle(look.subtle)
+            }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+          }
+        }.padding(.horizontal, 17).frame(height: 24)
+          .overlay {
+            if topTarget {
+              Label("Drop to pin", systemImage: "pin").foregroundStyle(look.accent)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(look.selection, in: RoundedRectangle(cornerRadius: 6))
+            }
+          }.contentShape(Rectangle())
+          .dropDestination(for: String.self, action: pin) { topTarget = $0 }
+      }
+      ScrollView {
+        LazyVStack(alignment: .leading, spacing: 2) {
+          if !words.isEmpty { results }
+          else if local.isEmpty && !m.busy { Text("No files").padding() }
+          else {
+            ForEach(groups) { group in
+              if group.icon == "pin" {
+                VStack(spacing: 2) {
+                  heading(group)
+                  if group.rows.isEmpty && !collapsed.contains(group.id) {
+                    Text("Drag a post here to pin it").font(.caption)
+                      .frame(maxWidth: .infinity, alignment: .leading).padding(.leading, 30).padding(.bottom, 8)
+                  }
+                }.contentShape(Rectangle())
+                  .background(targeted ? look.selection : .clear, in: RoundedRectangle(cornerRadius: 6))
+                  .dropDestination(for: String.self, action: pin) { targeted = $0 }
+              } else { heading(group) }
+              if !collapsed.contains(group.id) {
+                ForEach(group.rows) { row in
+                  if group.icon == "pin" {
+                    item(row, m.site, full: true)
+                      .dropDestination(for: String.self, action: pin) { targeted = $0 }
+                  } else {
+                    item(row, m.site, full: group.icon == "circle.fill")
+                  }
+                }
+              }
+            }
+          }
+        }.padding(.horizontal, 8).padding(.bottom, 10).foregroundStyle(look.subtle)
+      }.id(words.isEmpty ? mode.rawValue + m.site.folder : "search")
+    }
+    .onAppear { resetGroups() }
+    .onChange(of: mode) { resetGroups() }
+    .onChange(of: m.site) { token = UUID().uuidString; resetGroups() }
+    .onChange(of: m.libraryVersion) { rebuild() }
+    .onChange(of: m.blogs) { regroup() }
+    .onChange(of: m.dirty) { regroup() }
+    .onChange(of: m.shelf) { regroup() }
+    .task(id: [m.site] + m.sites) { await indexOthers() }
+  }
+  @ViewBuilder private var results: some View {
+    let terms = words
+    let sites = [m.site] + m.sites.filter { $0 != m.site }
+    let matches = sites.map { site in
+      (site == m.site ? local : others[site] ?? []).filter { $0.matches(terms) }
+    }
+    ForEach(sites.indices, id: \.self) { i in
+      let site = sites[i]
+      if !matches[i].isEmpty {
+        Text(site.name).font(.caption.bold()).padding(9)
+        ForEach(matches[i]) { row in item(row, site, full: true) }
+      } else if failures.contains(site) {
+        Text("Couldn’t search " + site.name).font(.caption).padding(9)
+      } else if site != m.site && others[site] == nil {
+        Text("Indexing " + site.name + "…").font(.caption).padding(9)
+      }
+    }
+    if matches.allSatisfy(\.isEmpty) && sites.count == others.count + failures.count + 1 {
+      Text("No matching files").padding()
+    }
+  }
+  private func heading(_ group: LibraryGroup) -> some View {
+    let closed = collapsed.contains(group.id)
+    func toggle() {
+      if closed { collapsed.remove(group.id) } else { collapsed.insert(group.id) }
+    }
+    return HStack(spacing: 7) {
+      Image(systemName: group.icon).frame(width: 14)
+        .foregroundStyle(group.icon == "folder" ? look.accent : look.subtle)
+      Text(group.title).lineLimit(1)
+      Spacer()
+      Text(String(group.rows.count)).font(.caption.monospacedDigit())
+      Image(systemName: closed ? "chevron.right" : "chevron.down").font(.system(size: 9))
+    }.font(.system(size: 12, weight: .semibold)).padding(.horizontal, 9).frame(height: 32)
+      .contentShape(Rectangle())
+      .gesture(TapGesture(count: 2).exclusively(before: TapGesture()).onEnded { _ in toggle() })
+      .accessibilityAddTraits(.isButton)
+      .accessibilityAction { toggle() }
+  }
+  private func item(_ row: LibraryItem, _ site: Site, full: Bool) -> some View {
+    let here = site == m.site
+    let active = here && row.path == m.selected?.path
+    let pinned = m.shelf.pins.contains(row.path)
+    return Button {
+      if here, let p = m.posts.first(where: { $0.path == row.path }) {
+        if !site.isArticle(row.path) { m.blogs = false }
+        m.open(p)
+        m.query = ""
+      } else if !here { m.load(site, path: row.path) }
+    } label: {
+      HStack(alignment: .firstTextBaseline, spacing: 7) {
+        if mode == .dates && words.isEmpty {
+          Text(row.date.isEmpty ? "" : String(row.date.suffix(2))).font(.caption.monospacedDigit())
+            .foregroundStyle(look.subtle).frame(width: 17)
+        }
+        Text(row.title).font(.custom("InterVariable", size: 13).weight(active ? .semibold : .regular))
+          .foregroundStyle(look.text).lineLimit(full || active ? nil : 2)
+          .lineSpacing(2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+        Spacer(minLength: 0)
+        if here && m.dirty.contains(row.path) {
+          Circle().fill(.blue).frame(width: 6, height: 6).accessibilityLabel("Draft")
+        }
+      }.padding(.horizontal, 10).padding(.vertical, 8)
+        .background(active ? look.selection : .clear, in: RoundedRectangle(cornerRadius: 7))
+        .contentShape(Rectangle())
+    }.buttonStyle(.plain)
+      .help([row.displayDate, row.title, row.path].filter { !$0.isEmpty }.joined(separator: "\n"))
+      .contextMenu {
+        if here {
+          Button(pinned ? "Unpin" : "Pin") { m.updateShelf(m.shelf.toggling(row.path)) }
+        }
+      }
+      .draggable(here ? token + row.path : row.path) { Text(row.title).padding(8) }
+  }
+}

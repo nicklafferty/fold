@@ -11,6 +11,89 @@ import Foundation
       steps += 1
       print("  ✓", name)
     }
+    let library = Model()
+    library.store = Store(root: PreviewWorkspace.temporary())
+    defer { try? FileManager.default.removeItem(at: library.store.root) }
+    let site = Site.all[0], other = Site.all[1]
+    let sample = ["2025-12-31", "2026-01-02", "2026-01-09", ""].enumerated().map { i, date in
+      LibraryItem(Post("content/blog/file-\(i).md",
+        "---\ntitle: Post \(i)\ncategory: Group \(i % 2)\ndate: \(date)\n---\n"), site, topics: true)
+    }
+    let pin = sample[1].path, draft = sample[2].path
+    library.updateShelf(Shelf().opening(sample[0].path).opening(pin).opening(draft).toggling(pin))
+    let stored = try Shelf.read(library.store, site)
+    let separate = try Shelf.read(library.store, other)
+    try check("Pins and recents persist per site", stored == library.shelf && separate == Shelf())
+    let groups = LibraryGroup.make(.working, sample, stored, [draft, pin])
+    try check("Working set shows each post once", groups.map { $0.rows.map(\.path) }
+      == [[draft], [pin], [sample[0].path], [sample[3].path]])
+    try check("Unpin restores draft", LibraryGroup.make(.working, sample, stored.toggling(pin),
+      [draft, pin]).first?.rows.count == 2)
+    try check("Topic folders use the topic map", LibraryGroup.make(.topics, sample, stored, [])
+      .map { $0.rows.count } == [2,2])
+    try check("Newest month and day first, undated last", LibraryGroup.make(.dates, sample, stored, [])
+      .flatMap { $0.rows.map(\.path) } == [draft,pin,sample[0].path,sample[3].path])
+    try check("Search matches across title and path", sample.filter { $0.matches(["POST", "file-1"]) }.count == 1)
+    let destination = try Git(other).posts()[1]
+    library.query = "cross site"
+    library.load(other, path: destination.path)
+    while library.busy { try await Task.sleep(for: .milliseconds(10)) }
+    try check("Cross-site result opens exact post and clears search", library.site == other
+      && library.selected?.path == destination.path && library.query.isEmpty && library.shelf.pins.isEmpty)
+    let old = "+++\r\ndate = \"2020-01-01\"\r\nlastmod = \"2021-02-02\" # keep\r\n+++\r\nBody"
+    let article = Post(site.root + "blog/dates.md", old)
+    let dates = Model()
+    dates.store = library.store
+    dates.open(article)
+    try check("Opening and saving leaves lastmod alone", dates.save(true) && !dates.changed)
+    dates.edit(old + "!")
+    try await Task.sleep(for: .milliseconds(650))
+    let stamped = old.replacingOccurrences(of: "2021-02-02", with: ModifiedDate.today()) + "!"
+    let savedDate = try dates.store.draft(site, article.path)
+    try check("Autosave stamps Hugo and preserves comments, CRLF and body", savedDate?.text == stamped
+      && dates.prefix == dates.post.meta && dates.post.body == "Body!")
+    dates.edit(dates.prefix + article.body)
+    try check("Undo restores exact repository date", dates.save(true) && !dates.changed)
+    let missing = "+++\ndate = 2020-01-01\n[cover]\nimage = \"cover.jpg\"\n+++\nHello"
+    try check("Insert missing lastmod before TOML tables", ModifiedDate.stamp(missing + "!", base: missing,
+      site: site, path: article.path, day: "2025-03-04").contains("lastmod = \"2025-03-04\"\n[cover]"))
+    let astro = "---\npublishDate: 2020-01-01\nupdatedDate: 2021-02-02\n---\nupdatedDate: body"
+    dates.site = other
+    dates.open(Post(other.root + "blog/dates.md", astro))
+    dates.edit(astro + "!")
+    try check("Growth Circuit keeps publishDate and body intact", dates.save(true)
+      && dates.draft.text == astro.replacingOccurrences(of: "2021-02-02", with: ModifiedDate.today()) + "!")
+    try check("No automatic dates outside blogs", ModifiedDate.stamp(astro, base: "",
+      site: other, path: other.root + "pages/a.md") == astro)
+    let compare = URL(string: site.remote + "/compare/master...folio/abc123?expand=1")!
+    let pr = PullRequest(site: site, compare: compare, title: "C++ & Swift", body: "A long title stays in its field.\n\n## Notes")
+    let result = try pr.create(retry: false) { endpoint, fields in
+      precondition(endpoint == "repos/" + site.slug + "/pulls")
+      precondition(fields == ["base": "master", "head": "folio/abc123", "title": pr.title, "body": pr.body])
+      return Data(#"{"number":42}"#.utf8)
+    }
+    try check("Create one PR with separate title and body", result.absoluteString == site.remote + "/pull/42")
+    let prior = try pr.create(retry: true) { endpoint, fields in
+      precondition(fields == nil && endpoint.contains("head=nicklafferty:folio/abc123"))
+      return Data(#"[{"number":42}]"#.utf8)
+    }
+    try check("Resume checks for an existing PR", prior == result)
+    try check("Browser fallback preserves punctuation", pr.web.absoluteString.contains("C%2B%2B"))
+    let batchModel = Model()
+    batchModel.store = library.store
+    batchModel.posts = [article, Post(site.root + "blog/second.md", "Before")]
+    for file in batchModel.posts {
+      batchModel.dirty.insert(file.path)
+      try library.store.save(Draft(base: file.text, text: file.text + "!"), site.folder + "/" + file.path + ".json")
+    }
+    let batch = try batchModel.pushItems()
+    try batchModel.remember(batch, compare, title: pr.title, body: pr.body)
+    let pending = try batchModel.pushItems()
+    try check("Save the review branch and PR details on both drafts", pending.count == 2 &&
+      pending.allSatisfy { $0.sent && $0.draft.review == compare.absoluteString && $0.draft.reviewBody == pr.body })
+    try batchModel.remember(batch, result, title: pr.title, body: pr.body)
+    let submitted = try batchModel.pushItems()
+    try check("Both drafts keep the same PR", submitted.allSatisfy { $0.draft.review == result.absoluteString })
     let model = Model()
     model.store = Store(root: PreviewWorkspace.temporary())
     defer { try? FileManager.default.removeItem(at: model.store.root) }

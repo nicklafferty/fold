@@ -75,7 +75,9 @@ Uses existing codex, claude and agy sign-ins in ~/.local/bin, /opt/homebrew/bin 
 
 ## Publishing
 
-Changes compares the full file with the cached default branch. Push fetches again and blocks a stale file. Review any conflict against the refreshed copy before choosing which version to keep. Each push creates a new folio branch for the post and its approved image files, then opens GitHub's PR form. Submit and merge there. Refresh after merging. No working tree files or normal staging entries are used to construct the commit.
+Push opens a pull request editor for the current repository. Review the selected drafts, expand a post to inspect its changes, and edit the title and Markdown description. Fold includes approved images, checks every selected file against the latest default branch, and creates one review branch for the batch. A stale file blocks the whole push. The working tree and staging area stay untouched.
+
+Sign in with GitHub CLI using `gh auth login` to create the PR inside Fold. If the CLI is unavailable, Fold offers to open a prefilled GitHub form. If PR creation fails after the push, retry on the existing branch. Merge on GitHub and refresh Fold afterward.
 
 Use the style menu at the bottom left of the manuscript to switch between Paper, Studio and Midnight. Click any colored count to jump to the next match. Run `./previews.sh` to regenerate the native style samples in Previews.
 

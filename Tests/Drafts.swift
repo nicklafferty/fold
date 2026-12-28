@@ -3,6 +3,9 @@ import Foundation
 
 @main struct Drafts {
   @MainActor static func checkHighlights() {
+    let sample = "Holly emailed Kelly and Emily. Quickly, Molly read Holly’s reply carefully."
+    let adverbs = (Analysis(sample).marks[.adverb] ?? []).map { (sample as NSString).substring(with: $0) }
+    precondition(adverbs == ["Quickly", "carefully"])
     let domain = "fold-highlight-test-" + UUID().uuidString
     let defaults = UserDefaults(suiteName:domain)!
     defer { defaults.removePersistentDomain(forName:domain) }

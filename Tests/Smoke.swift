@@ -57,6 +57,22 @@ import Foundation
     let files = try git.run(["--git-dir=" + git.destination, "diff", "--name-only", "main",
       "folio/" + review.lastPathComponent])
     precondition(Set(files.split(separator: "\n").map(String.init)) == [path, imagePath])
+    let edit = Git.Change(post: withImage, base: old, creating: false, images: [imagePath: image])
+    let add = Git.Change(post: fresh, base: "", creating: true, images: [:])
+    let batch = try git.pushBatch([edit, add], title: "Review two posts")
+    let batchBranch = "folio/" + batch.lastPathComponent
+    let names = try git.run(["--git-dir=" + git.destination, "diff", "--name-only", "main", batchBranch])
+    precondition(Set(names.split(separator: "\n").map(String.init)) == [path, fresh.path, imagePath])
+    let refs = ["--git-dir=" + git.destination, "branch", "--list"]
+    let prior = try git.run(refs)
+    do {
+      let stale = Git.Change(post: withImage, base: "stale", creating: false, images: [:])
+      _ = try git.pushBatch([add, stale], title: "Block both")
+      fatalError("Partial batch")
+    } catch { precondition(error.localizedDescription.contains("changed")) }
+    let after = try git.run(refs)
+    precondition(prior == after)
+    print("Atomic multi-post push, images and stale batch rejection passed")
     let current = try git.run(["diff", "--cached", "--name-only"])
     precondition(current == staged)
     print("Artwork committed with its post in an isolated review branch")

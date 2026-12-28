@@ -65,6 +65,7 @@ struct Desk: View {
   @AppStorage("folioLook") var look = Look.midnight
   @State var choosingSite = false
   var muted: Color { look.subtle }
+  @AppStorage("fold.library.width") private var libraryWidth = 276.0
   var sidebar: some View {
     VStack(spacing: 12) {
       Button {
@@ -110,88 +111,22 @@ struct Desk: View {
         }.frame(width: 238).padding(10)
       }
       .padding(.horizontal, 19).frame(height: 44)
-      HStack(spacing: 8) {
-        Image(systemName: "magnifyingglass").foregroundStyle(muted)
-        TextField("Search writing", text: $m.query).textFieldStyle(.plain)
-        if !m.query.isEmpty {
-          Button {
-            m.query = ""
-          } label: {
-            Image(systemName: "xmark.circle.fill")
-          }.buttonStyle(.plain)
-        }
-      }.padding(.horizontal, 10).frame(height: 32).background(
-        look.canvas, in: RoundedRectangle(cornerRadius: 7)
-      )
-      .overlay(RoundedRectangle(cornerRadius: 7).stroke(look.text.opacity(0.1))).padding(
-        .horizontal, 15)
-      HStack(spacing: 18) {
-        if let folders = m.site.folders {
-          Text(folders.count == 1 ? "1 selected folder" : "\(folders.count) selected folders").font(
-            .caption
-          ).foregroundStyle(muted)
-        } else if m.site != .empty {
-          ForEach([true, false], id: \.self) { value in
-            Button(value ? "Blog" : "All content") { m.blogs = value }
-              .buttonStyle(.plain).foregroundStyle(m.blogs == value ? look.accent : muted)
-              .font(.system(size: 12, weight: m.blogs == value ? .semibold : .regular))
-          }
-        }
-        Spacer()
-      }.padding(.horizontal, 21).padding(.top, 7)
-      let items = m.filtered
-      ScrollViewReader { proxy in
-        ScrollView {
-          LazyVStack(alignment: .leading, spacing: 2) {
-            if items.isEmpty && !m.busy {
-              Text("No matching files").foregroundStyle(muted).padding()
-            }
-            ForEach(items) { p in
-              Button {
-                m.open(p)
-              } label: {
-                VStack(alignment: .leading, spacing: 6) {
-                  Text(p.title).font(
-                    .custom("InterVariable", size: 13).weight(
-                      p.path == m.selected?.path ? .semibold : .regular)
-                  ).lineLimit(
-                    look == .midnight ? 1 : 2
-                  ).lineSpacing(2).multilineTextAlignment(.leading)
-                  HStack(spacing: 5) {
-                    if m.dirty.contains(p.path) {
-                      Circle().fill(.blue).frame(width: 6, height: 6)
-                      Text("Draft")
-                    }
-                    Text(p.date.isEmpty ? p.path : p.displayDate).lineLimit(1)
-                    if !m.blogs && !p.date.isEmpty {
-                      Text(
-                        "·  "
-                          + String(
-                            p.path.dropFirst(m.site.root.count).split(separator: "/").first ?? ""))
-                    }
-                  }.foregroundStyle(muted).font(.system(size: 11))
-                }.padding(11).frame(maxWidth: .infinity, alignment: .leading).background(
-                  p.path == m.selected?.path ? look.selection : .clear,
-                  in: RoundedRectangle(cornerRadius: 7)
-                ).contentShape(Rectangle())
-              }.buttonStyle(.plain).help(p.path).id(p.path)
-            }
-          }.padding(.horizontal, 9)
-        }.onChange(of: m.site) { proxy.scrollTo(items.first?.id, anchor: .top) }
-      }
+      LibraryList(m: m, look: look)
       Divider()
       HStack {
         Image(systemName: "arrow.triangle.branch")
         Text(m.site.branch)
         Spacer()
-        Text("\(items.count) files")
+        if m.query.isEmpty {
+          Text("\(m.posts.count { !m.blogs || m.site.isArticle($0.path) || m.dirty.contains($0.path) }) files")
+        }
         Button {
           m.load(m.site, refresh: true)
         } label: {
           Image(systemName: "arrow.clockwise")
         }.buttonStyle(.plain).help("Fetch from GitHub").keyboardShortcut("r")
       }.font(.system(size: 12)).foregroundStyle(muted).padding(.horizontal, 16).padding(.bottom, 13)
-    }.padding(.top, 7).frame(width: look == .midnight ? 239 : 276).background(look.rail)
+    }.padding(.top, 7).frame(width: libraryWidth).background(look.rail)
   }
   var toolbar: some View {
     HStack(spacing: 12) {
@@ -278,18 +213,13 @@ struct Desk: View {
       }.buttonStyle(.plain).help("Revision history and voice").keyboardShortcut(
         "h", modifiers: [.command, .shift])
       Button {
-        if m.draft.sent == m.draft.text, let link = m.draft.review, let url = URL(string: link) {
-          NSWorkspace.shared.open(url)
-        } else if m.save(true) {
-          m.mode = .changes
-          m.confirm = true
-        }
+        if m.save(true) { m.confirm = true }
       } label: {
-        Label(m.draft.sent == m.draft.text ? "Open PR form" : "Push", systemImage: "arrow.up").font(
+        Label("Push", systemImage: "arrow.up").font(
           .system(size: 12, weight: .medium)
         ).padding(.horizontal, 12).padding(.vertical, 7).foregroundStyle(.white).background(
           look == .midnight ? .indigo : ink, in: RoundedRectangle(cornerRadius: 6))
-      }.buttonStyle(.plain).disabled(!m.changed || m.conflict)
+      }.buttonStyle(.plain).disabled(!m.changed && m.dirty.isEmpty)
     }.padding(.horizontal, 22).frame(height: 51)
   }
   @ViewBuilder var content: some View {
@@ -414,7 +344,7 @@ struct Desk: View {
     HStack(spacing: 0) {
       if m.sidebar && m.mode != .topics {
         sidebar
-        Divider()
+        LibraryDivider(width: $libraryWidth, look: look)
       }
       VStack(spacing: 0) {
         toolbar.disabled(m.selected == nil)
@@ -474,14 +404,7 @@ struct Desk: View {
       .sheet(item: $m.localReview) { kind in LocalReviewSheet(m: m, kind: kind) }
       .sheet(item: $m.artworkPanel) { kind in ArtworkPanel(m: m, initial: kind) }
       .sheet(isPresented: $m.showingHistory) { History(m: m) }
-      .alert(m.pendingArtwork.isEmpty ? "Push this file to a new branch?" : "Push this post and its images?", isPresented: $m.confirm) {
-        Button("Push and open PR form") { m.push() }
-        Button("Cancel", role: .cancel) {}
-      } message: {
-        Text(
-          m.site.slug + "\n" + ([m.post.path] + m.pendingArtwork.keys.sorted()).joined(separator: "\n")
-            + "\nGitHub will open for review. Each push creates a separate branch.")
-      }
+      .sheet(isPresented: $m.confirm) { PushSheet(m: m, look: look) }
       .alert(
         m.selected?.localOnly == true ? "Delete this local draft?" : "Restore the repository copy?",
         isPresented: $m.discard
