@@ -1,6 +1,7 @@
 const controls = document.querySelector('.controls')
 const screenImage = document.querySelector('#screen')
 const captions = {
+  evals: 'Compare rewrites from different AI models side by side and apply your favorite in one click.',
   'chat-images': 'Fix a chart headline with Codex and compare both versions before you replace the image.',
   'live-astro': 'Catch formatting issues before you publish with a live preview of your site as you type.',
   'write-highlights': 'Spot adverbs, long sentences, and passive voice so you can tighten up your writing.',
@@ -17,7 +18,7 @@ for (const button of controls.children) {
     for (const item of controls.children) item.setAttribute('aria-pressed', item === button)
     const view = button.dataset.view
     screenImage.src = document.querySelector('#zoom').href = '/' + view + '.png' + captureVersion
-    screenImage.alt = 'Fold in ' + button.textContent + ' view'
+    screenImage.alt = view === 'evals' ? 'Fold comparing rewrites from GPT-6.3-Astra, Opus 5.6 and Gemini Neon side by side' : 'Fold in ' + button.textContent + ' view'
     document.querySelector('figcaption').textContent = captions[view]
   }
 }

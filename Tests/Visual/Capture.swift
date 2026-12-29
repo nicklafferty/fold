@@ -62,7 +62,7 @@ import WebKit
     _ key: String, _ title: String, _ view: V, _ w: Int, _ h: Int, look: Look = .midnight,
     engine: String = "Chat", web: Model? = nil, alert: (() -> Void)? = nil
   ) async throws {
-    if retina && !["chat-eval-named","chat-eval-all-named","chat-images","live-astro","write-highlights","chat-quote","voice-results","site-picker","library-working","git-confirm","git-history","git-edits"].contains(key) { return }
+    if retina && !["evals","chat-eval-named","chat-eval-all-named","chat-images","live-astro","write-highlights","chat-quote","voice-results","site-picker","library-working","git-confirm","git-history","git-edits"].contains(key) { return }
     let scale = retina ? (w >= 1000 || w < 400 ? 2 : 3) : 1
     guard !entries.contains(where: { $0["id"] == key }) else { throw Failure("Duplicate " + key) }
     let domain = "FolioVisual." + UUID().uuidString
@@ -465,6 +465,27 @@ import WebKit
       try await desk(blind ? "chat-eval-blind" : "chat-eval-named","Compare rewrites inline")
       chat.evaluation?.showAll = true
       try await desk(blind ? "chat-eval-all-blind" : "chat-eval-all-named","Read all versions together",.paper,1420,820)
+      chat.evaluation = nil
+    }
+    if retina {
+      let intro = p.body.components(separatedBy:"\n\n").prefix(2).joined(separator:"\n\n")
+      let target = Quote.rendered(intro,body:p.body)!
+      let versions = [
+        "On Friday I had to Google my own website to find a post I wrote two years ago.\n\nSo I checked my internal links.",
+        "I wrote the post. I knew it was on my site.\n\nTwo years later, I still needed Google to find it.",
+        "On Friday I Googled my own site to find a post from two years ago.\n\nHow was anyone else supposed to find it?"
+      ]
+      var demo = EditEval(blind:false,total:3,request:"Rewrite the opening.")
+      demo.finished = 3
+      demo.showAll = true
+      demo.entries = candidates.enumerated().map { i,c in
+        let choice = c.provider == .agy ? EngineChoice(model:"gemini-neon",title:"Gemini Neon") : c.choice
+        return Turn(provider:c.provider,choice:choice,request:demo.request,quotes:[target],sources:[],target:target,
+                    snapshot:p.body,answer:versions[i],complete:true,threadID:chat.id)
+      }
+      chat.evaluation = demo
+      precondition(demo.current.map(m.canApply) == true && demo.entries.allSatisfy { $0.hasChange })
+      try await desk("evals","Compare three named rewrites",.midnight,1260,790)
       chat.evaluation = nil
     }
     chat.evalsEnabled = false

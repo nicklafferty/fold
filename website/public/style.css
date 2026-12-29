@@ -82,8 +82,8 @@ summary::marker{color:#7053b0}
 .controls button{display:flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap;padding-inline:clamp(10px,1.35vw,20px)}
 .controls svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
 .controls [aria-pressed=true] svg{color:#7053b0}
-@media(max-width:800px){
-.controls{display:grid;grid-template-columns:repeat(4,1fr);width:min(100%,480px)}
+@media(max-width:1020px){
+.controls{display:grid;grid-template-columns:repeat(3,1fr);width:min(100%,420px)}
 .controls button{padding:9px 2px;min-height:44px;gap:5px}
 }
-@media(max-width:470px){.controls button{flex-direction:column}}
+@media(max-width:370px){.controls button{flex-direction:column}}
