@@ -1,4 +1,9 @@
 [
+  ["0.8.0", "2026-12-29", "Find the posts worth updating", [
+    "Open Site maintenance from ⌘K. Explore a freshness map, spot posts with no incoming links, check dated claims and save filters as smart folders. Drag a future post to a new date on the calendar.",
+    "Connect Google Search Console to see which pages lost clicks. Choose Ask about results to plan your next edits with AI. Preview the data before sending up to 40 results to your provider.",
+    "Press ⇧⌘F to find and replace text or links across posts. Review each change, save the drafts you want and use ⌘P to open one pull request."
+  ], "site-maintenance", ["site-maintenance", "maintenance-chat", "search-console", "bulk-edits"]],
   ["0.7.8", "2026-12-29", "Restart when you’re ready", [
     "A colored dot on the site switcher tells you an update is available. Open the switcher and choose Update Available. The panel stays below the site name while Fold downloads and verifies the update.",
     "Choose Later to keep writing. Reopen the switcher during the same session and choose Restart Now to save your draft and install. Fold waits if you have an active AI request, an unfinished comparison or an unsent chat message.",

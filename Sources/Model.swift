@@ -150,8 +150,9 @@ enum Mode: String, CaseIterable {
     }
   }
 
+  @Published var maintenance: MaintenancePage?
   var canSwitchSite: Bool {
-    !busy && !creating && !palette && !studio && !onboarding && !showSettings
+    maintenance == nil && !busy && !creating && !palette && !studio && !onboarding && !showSettings
       && localReview == nil && artworkPanel == nil && !showingHistory && !polishing && !confirm && !discard && error == nil
   }
 

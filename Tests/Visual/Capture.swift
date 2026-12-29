@@ -147,6 +147,8 @@ import WebKit
     var layer: (NSImage, NSRect)?
     if let web {
       for _ in 0..<300 {
+        // Offscreen windows do not get the regular AppKit display loop.
+        host.layoutSubtreeIfNeeded()
         if let page = web.previewWeb, !page.isLoading, page.bounds.width > 100,
           let text = try? await page.evaluateJavaScript("document.body.innerText") as? String,
           text.contains(tour ? "80% use AI" : "Friday")
@@ -156,7 +158,7 @@ import WebKit
         try await Task.sleep(for: .milliseconds(100))
       }
       guard let page = web.previewWeb, !page.isLoading else {
-        throw Failure("Preview unavailable " + key)
+        throw Failure("Preview unavailable " + key + " (web view " + (web.previewWeb == nil ? "missing" : "loading") + ", built " + String(web.prepared.queue.value != nil) + ") " + web.prepared.queue.issue)
       }
       try await Task.sleep(for: .milliseconds(300))
       if key.hasPrefix("live-") && page.url?.scheme != "folio-site" {
@@ -212,6 +214,16 @@ import WebKit
     let p = list[0]
     let samples = Set(list.prefix(7).map(\.path))
     m.posts = list
+    if CommandLine.arguments.contains("--maintenance") {
+      let audit = try SiteAudit(list,site:site,folder:m.store.root)
+      let context = AuditContext(audit,rows:[0,1],dismissed:[],report:nil)
+      try await render("maintenance-chat","Ask about results",MaintenanceChat(context:context,provider:.codex,look:.midnight),660,480)
+      for page in MaintenancePage.allCases {
+        m.maintenance = page
+        try await render("maintenance-" + page.id, page.rawValue, MaintenanceView(m:m,look:.midnight),1060,700)
+      }
+      return
+    }
     m.open(p)
     m.settings.update(site) {
       $0.voiceSamples = samples.sorted()

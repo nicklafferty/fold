@@ -35,7 +35,7 @@ if (document.querySelector('.picks')) {
     ['write-highlights', 'live-astro', 'library'],
     ['inline-diff', 'chat-images', 'history'],
     ['evals', 'voice-results'],
-    ['push'],
+    ['maintenance', 'push'],
   ];
   for (const view of groups.flat())
     controls.append(controls.querySelector('[data-view="' + view + '"]'));

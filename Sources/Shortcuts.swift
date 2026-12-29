@@ -37,7 +37,8 @@ struct ShortcutList: View {
         ("Revision history", DeskAction.history.shortcut), ("Voice studio", DeskAction.voice.shortcut),
         ("Send chat message", "⌘Return"), ("Undo edit or local review change", "⌘Z"),
         ("Redo edit", "⇧⌘Z"), ("Find in editor", "⌘F"),
-        ("Find next match", "⌘G"), ("Find previous match", "⇧⌘G")
+        ("Find next match", "⌘G"), ("Find previous match", "⇧⌘G"),
+        ("Find across site", "⇧⌘F")
       ]),
       Section("Text editing", [
         ("Move by word", "⌥← / ⌥→"), ("Start or end of line", "⌘← / ⌘→"),

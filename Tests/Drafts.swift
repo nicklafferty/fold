@@ -53,6 +53,7 @@ import Synchronization
     await checkProviderCatalog()
     checkComparisonSelection()
     try await LocalReviewTests.run()
+    try await MaintenanceTests.run()
     try checkArtwork()
     await checkReleaseNotice()
     try! checkUpdateRestart()

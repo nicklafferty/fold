@@ -33,9 +33,11 @@ enum DeskAction: String, CaseIterable {
   case embedTweet = "Embed tweet"
   case embedVideo = "Embed YouTube video"
   case embedPodcast = "Embed Spotify episode"
+  case maintenance = "Site maintenance"
   case settings = "Writing settings"
   var symbol: String {
     switch self {
+    case .maintenance: return "heart.text.square"
     case .embedTweet: return "quote.bubble"
     case .embedVideo: return "play.rectangle"
     case .embedPodcast: return "headphones"
@@ -65,6 +67,7 @@ enum DeskAction: String, CaseIterable {
   }
   var hint: String {
     switch self {
+    case .maintenance: return "health calendar search console bulk replace freshness links"
     case .polish: return "ai tells filler checker internal links publish"
     case .push: return "publish pull request"
     case .embedTweet: return "insert x post twitter shortcode"
@@ -175,6 +178,7 @@ extension Model {
   }
   func perform(_ action: DeskAction) {
     switch action {
+    case .maintenance: if !busy && save(true) { maintenance = .health }
     case .embedTweet, .embedVideo, .embedPodcast: break // Handled inside the palette.
     case .chat, .scorecard:
       if mode == .topics { navigate(.write) }

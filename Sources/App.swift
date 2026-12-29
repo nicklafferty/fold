@@ -468,6 +468,7 @@ struct Desk: View {
           m.palette = false
         }
       }
+      .sheet(item: $m.maintenance) { _ in MaintenanceView(m:m,look:look) }
       .sheet(item: $m.clickedEmbed) { item in EmbedViewer(items: [item], initial: item) }
       .sheet(isPresented: $m.studio) { VoiceStudio(m: m) }
       .sheet(isPresented: $m.onboarding) { Onboarding(m: m) }
@@ -605,6 +606,9 @@ struct Desk: View {
         ).disabled(model.busy || model.onboarding || model.showSettings)
       }
       CommandGroup(after: .toolbar) {
+        Button("Site maintenance…") { model.perform(.maintenance) }.disabled(!model.canSwitchSite || model.posts.isEmpty)
+        Button("Find across site…") { if model.save(true) { model.maintenance = .search } }
+          .keyboardShortcut("f",modifiers:[.command,.shift]).disabled(!model.canSwitchSite || model.posts.isEmpty)
         Button("Commands or Quote Selection") { model.commandK() }.keyboardShortcut("k")
           .disabled(model.selected == nil || (!model.canSwitchSite && !model.palette))
         Button("Voice Studio…") { model.openStudio() }.keyboardShortcut("v", modifiers: [.command, .shift])

@@ -275,7 +275,7 @@ extension Model {
     try saveSuggestion(plan.source, draft: d, text: plan.updated(choice, route))
   }
 
-  func saveSuggestion(_ source: Post, draft before: Draft, text: String) throws {
+  func saveSuggestion(_ source: Post, draft before: Draft, text: String, author: String = "AI") throws {
     var d = before
     d.text = ModifiedDate.stamp(text, base: d.base, site: site, path: source.id)
     let name = site.folder + "/" + source.id + ".json"
@@ -283,7 +283,7 @@ extension Model {
     do {
       let rev = Revision(
         time: Date(), site: site.name, path: source.id, before: before.text, after: d.text,
-        author: "AI")
+        author: author)
       try store.save(rev, "Revisions/" + UUID().uuidString + ".json")
     } catch {
       try store.save(before, name)

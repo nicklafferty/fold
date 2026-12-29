@@ -90,6 +90,7 @@ const list = (group) =>
     .sort((a, b) => a.order - b.order || a.title.localeCompare(b.title))
 const links = {
   split: 'live-astro',
+  "site-maintenance": "maintenance",
   'working-set': 'library',
   highlights: 'write-highlights',
   'revision-history': 'history',
