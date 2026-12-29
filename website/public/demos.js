@@ -448,7 +448,9 @@ if (document.querySelector('.picks')) {
   });
   demo(panel('library'), (el) => {
     const rail = one(el, '.rail'),
-      search = entry('Search sample posts');
+      search = entry('Search all sites');
+    search.type = 'search';
+    search.autocomplete = 'off';
     const posts = [rail.children[4], rail.children[5], rail.children[7]].map(
       (n) => n.textContent,
     );
@@ -467,7 +469,7 @@ if (document.querySelector('.picks')) {
     });
     text.after(pin);
     function render() {
-      rail.replaceChildren(search);
+      while (search.nextSibling) search.nextSibling.remove();
       posts
         .map((_, i) => i)
         .sort((a, b) => Number(b === pinned) - Number(a === pinned))
@@ -490,6 +492,12 @@ if (document.querySelector('.picks')) {
       text.innerHTML = bodies[active];
       pin.textContent = active === pinned ? 'Unpin' : 'Pin post';
     }
+    search.onkeydown = event => {
+      if (event.key !== 'Escape' || event.isComposing || !search.value) return;
+      event.preventDefault();
+      search.value = '';
+      render();
+    };
     search.oninput = render;
     render();
   });

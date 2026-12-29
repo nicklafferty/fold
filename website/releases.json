@@ -1,4 +1,7 @@
 [
+  ["0.7.5", "2026-12-29", "Keep the sidebar clear at launch", [
+    "Fixed a blank gray AutoFill panel that could cover your posts when Fold opened. Search all sites now uses the native macOS search field. Press Esc to clear a search and see your library again."
+  ], "no-ui", ["find-posts"]],
   ["0.7.4", "2026-12-29", "Give your sites familiar names", [
     "Click the pencil beside a site to give it a shorter name on this Mac. Fold looks for the site’s icon in its repository so you can recognize it at a glance. Your GitHub repository, drafts and history stay where they are.",
     "Press ⌘K in the shortcut tour and the command list now slides into place without zooming. The search field and rows stay aligned as you use the arrow keys to explore commands.",

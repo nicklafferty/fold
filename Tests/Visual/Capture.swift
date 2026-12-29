@@ -88,7 +88,8 @@ import WebKit
     window.appearance = NSAppearance(named: look == .midnight ? .darkAqua : .aqua)
     window.contentView = host
     window.setFrameOrigin(NSPoint(x: -5000, y: 30))
-    window.orderFront(nil)
+    window.alphaValue = 0
+    window.orderBack(nil)
     defer {
       window.orderOut(nil)
       window.contentView = nil
@@ -194,7 +195,7 @@ import WebKit
   static var flow = ""
   static func main() async throws {
     setbuf(stdout, nil)
-    _ = NSApplication.shared
+    NSApplication.shared.setActivationPolicy(.prohibited)
     CTFontManagerRegisterFontsForURL(
       root.appendingPathComponent("Resources/InterVariable.ttf") as CFURL, .process, nil)
     try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)

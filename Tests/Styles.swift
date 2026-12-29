@@ -3,7 +3,7 @@ import SwiftUI
 
 @main struct Styles {
   @MainActor static func main() throws {
-    _ = NSApplication.shared
+    NSApplication.shared.setActivationPolicy(.prohibited)
     let cwd = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
     CTFontManagerRegisterFontsForURL(
       cwd.appendingPathComponent("Resources/InterVariable.ttf") as CFURL, .process, nil)
@@ -134,7 +134,8 @@ import SwiftUI
       window.appearance = NSAppearance(named: look == .midnight ? .darkAqua : .aqua)
       window.contentView = view
       window.setFrameOrigin(NSPoint(x: -5000, y: 0))
-      window.orderFront(nil)
+      window.alphaValue = 0
+      window.orderBack(nil)
       RunLoop.current.run(until: Date(timeIntervalSinceNow: 0.55))
       let bitmap = NSBitmapImageRep(
         bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height, bitsPerSample: 8,

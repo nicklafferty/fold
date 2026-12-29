@@ -97,6 +97,48 @@ struct LibraryDivider: View {
   }
 }
 
+// Identify this as a search control so macOS doesn't offer contact AutoFill
+// when the library is the first view to load.
+private struct LibrarySearch: NSViewRepresentable {
+  let look: Look
+  @Binding var query: String
+
+  final class Coordinator: NSObject, NSSearchFieldDelegate {
+    var query: Binding<String>
+    init(_ query: Binding<String>) { self.query = query }
+    func controlTextDidChange(_ notification: Notification) {
+      if let field = notification.object as? NSSearchField { query.wrappedValue = field.stringValue }
+    }
+    func control(_ control: NSControl, textView: NSTextView, doCommandBy command: Selector) -> Bool {
+      guard command == #selector(NSResponder.cancelOperation(_:)), !textView.hasMarkedText() else { return false }
+      query.wrappedValue = ""
+      return true
+    }
+  }
+  func makeCoordinator() -> Coordinator { Coordinator($query) }
+  func makeNSView(context: Context) -> NSSearchField {
+    let field = NSSearchField()
+    field.placeholderString = "Search all sites"
+    field.setAccessibilityLabel("Search all sites")
+    field.isBordered = false
+    field.drawsBackground = false
+    field.focusRingType = .none
+    field.font = .systemFont(ofSize: 13)
+    field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+    let cell = field.cell as? NSSearchFieldCell
+    cell?.searchButtonCell = nil
+    cell?.cancelButtonCell = nil
+    field.delegate = context.coordinator
+    return field
+  }
+  func updateNSView(_ field: NSSearchField, context: Context) {
+    context.coordinator.query = $query
+    field.isEnabled = context.environment.isEnabled
+    field.textColor = NSColor(look.text)
+    if field.stringValue != query { field.stringValue = query }
+  }
+}
+
 struct LibraryList: View, Equatable {
   let m: Model
   let look: Look
@@ -198,8 +240,7 @@ struct LibraryList: View, Equatable {
     VStack(spacing: 8) {
       HStack(spacing: 8) {
         Image(systemName: "magnifyingglass").foregroundStyle(look.subtle)
-        TextField("Search all sites", text: Binding(get:{ m.query },set:{ m.query = $0 })).textFieldStyle(.plain)
-          .onExitCommand { m.query = "" }
+        LibrarySearch(look: look, query: Binding(get:{ m.query },set:{ m.query = $0 }))
         if !m.query.isEmpty {
           Button { m.query = "" } label: { Image(systemName: "xmark.circle.fill") }
             .buttonStyle(.plain).accessibilityLabel("Clear search")

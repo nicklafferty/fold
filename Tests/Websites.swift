@@ -4,7 +4,7 @@ import WebKit
 @main struct Websites {
   @MainActor static func main() async throws {
     setbuf(stdout, nil)
-    _ = NSApplication.shared
+    NSApplication.shared.setActivationPolicy(.prohibited)
     for site in Site.all {
       let model = Model()
       let domain = "FolioScrollTest." + UUID().uuidString
@@ -35,9 +35,10 @@ import WebKit
       model.perform(.split)
       let host = NSHostingView(rootView: Desk(m: model))
       let window = NSWindow(
-        contentRect: NSRect(x: 0, y: 0, width: 1280, height: 800), styleMask: [.borderless],
+        contentRect: NSRect(x: -5000, y: 0, width: 1280, height: 800), styleMask: [.borderless],
         backing: .buffered, defer: false)
       window.contentView = host
+      window.alphaValue = 0
       window.orderBack(nil)
       func waitFor(_ phrase: String) async throws -> WKWebView {
         for _ in 0..<250 {

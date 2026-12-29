@@ -682,7 +682,7 @@ extension Drafts {
       let gone = try m.store.localPosts(site, excluding: [])
       precondition(gone.isEmpty)
     }
-    _ = NSApplication.shared
+    NSApplication.shared.setActivationPolicy(.prohibited)
     let scroll = WritingView.scrollableTextView()
     guard let view = scroll.documentView as? WritingView else {
       throw Failure("Missing writing view")
@@ -953,14 +953,14 @@ extension Drafts {
 
 extension Drafts {
   @MainActor static func checkEditUndo() async throws {
-    _ = NSApplication.shared
+    NSApplication.shared.setActivationPolicy(.prohibited)
     let m = Model()
     m.store = Store(root: PreviewWorkspace.temporary())
     defer { try? FileManager.default.removeItem(at: m.store.root) }
     let file = Post("content/blog/sample.md", "+++\ntitle = \"Test\"\n+++\nblue 🍎 blue.")
     m.posts = [file]
     m.open(file)
-    m.sidebar = false
+    m.sidebar = true
     let domain = UUID().uuidString
     let defaults = UserDefaults(suiteName: domain)!
     defer { defaults.removePersistentDomain(forName: domain) }
@@ -969,9 +969,30 @@ extension Drafts {
     let window = NSWindow(contentRect: NSMakeRect(-5000, 10, 1050, 680),
                           styleMask: [.borderless], backing: .buffered, defer: false)
     window.contentView = root
-    window.orderFront(nil)
+    window.alphaValue = 0
+    window.orderBack(nil)
     defer { window.orderOut(nil) }
     try await Task.sleep(for: .milliseconds(350))
+    // A generic text field can summon the system AutoFill panel at launch.
+    func search(in view: NSView) -> NSSearchField? {
+      if let field = view as? NSSearchField { return field }
+      for child in view.subviews {
+        if let field = search(in: child) { return field }
+      }
+      return nil
+    }
+    guard let field = search(in: root), field.placeholderString == "Search all sites" else {
+      throw Failure("Missing native library search field")
+    }
+    precondition(NSApp.activationPolicy() == .prohibited && window.alphaValue == 0)
+    field.stringValue = "blue"
+    NotificationCenter.default.post(name: NSControl.textDidChangeNotification, object: field)
+    precondition(m.query == "blue")
+    // Allow the equatable library to render the typed query before clearing it.
+    try await Task.sleep(for: .milliseconds(150))
+    m.query = ""
+    try await Task.sleep(for: .milliseconds(100))
+    precondition(field.stringValue.isEmpty)
     let q = Quote(text: "blue", range: (file.body as NSString).range(of: "blue", options: .backwards))
     let turn = Turn(provider: .codex, choice: EngineChoice(), request: "Change color", quotes: [q],
       sources: [], target: q, snapshot: file.body, answer: "green", complete: true, threadID: m.chat.id)
