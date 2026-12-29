@@ -15,7 +15,6 @@ enum WritingTab: String, CaseIterable {
   case learned = "Writing rules"
   case files = "Voice & skills"
   case context = "Context"
-  case jev = "Jev API"
   case local = "Local review"
   case preview = "Request preview"
   case appearance = "Appearance"
@@ -30,7 +29,6 @@ enum WritingTab: String, CaseIterable {
     case .learned: return "writing-rules"
     case .files: return "files-and-skills"
     case .context: return "passage-context"
-    case .jev: return "jev-setup"
     case .local: return "decider-setup"
     case .preview: return "request-preview"
     case .appearance: return "themes"
@@ -46,7 +44,7 @@ enum WritingTab: String, CaseIterable {
     case .highlights: return .highlights
     case .site, .voice, .learned: return .voice
     case .context, .files, .prompt, .preview: return .assistant
-    case .local, .jev: return .tools
+    case .local: return .tools
     }
   }
   var label: String {
@@ -60,7 +58,6 @@ enum WritingTab: String, CaseIterable {
     case .prompt: return "Instructions"
     case .preview: return "Preview"
     case .local: return "Local review"
-    case .jev: return "Internal links"
     case .appearance, .highlights, .shortcuts: return rawValue
     }
   }
@@ -82,7 +79,7 @@ enum SettingsGroup: String, CaseIterable {
     case .highlights: return [.highlights]
     case .voice: return [.site, .voice, .learned]
     case .assistant: return [.context, .files, .prompt, .preview]
-    case .tools: return [.local, .jev]
+    case .tools: return [.local]
     }
   }
   var icon: String {
@@ -100,11 +97,11 @@ enum SettingsGroup: String, CaseIterable {
     switch self {
     case .models: return "Install and sign in"
     case .shortcuts: return "Keyboard commands"
-    case .appearance: return "Theme and Dock icon"
+    case .appearance: return "Editor theme"
     case .highlights: return "Colors and checks"
     case .voice: return "How you write"
     case .assistant: return "What the model sees"
-    case .tools: return "Decider and Jev"
+    case .tools: return "Local review with Decider"
     }
   }
 }
@@ -293,7 +290,6 @@ struct WritingSettings: View {
           )
           DeciderSetup(site: m.site)
           Spacer()
-        case .jev: jev
         case .files: files
         case .context: context
         case .preview:

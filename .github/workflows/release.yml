@@ -57,7 +57,16 @@ jobs:
           echo "Using identity: $IDENTITY"
 
       - name: Build & sign
-        run: ./build.sh
+        env:
+          DESKTOP_CONFIG: ${{ secrets.FOLD_GOOGLE_DESKTOP_JSON }}
+        run: |
+          umask 077
+          export FOLD_GOOGLE_CLIENT_JSON="$RUNNER_TEMP/fold-google.json"
+          printf '%s' "$DESKTOP_CONFIG" > "$FOLD_GOOGLE_CLIENT_JSON"
+          unset DESKTOP_CONFIG
+          umask 022
+          python3 Tests/google-package.py
+          ./build.sh
 
       - name: Notarize & staple
         env:

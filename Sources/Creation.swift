@@ -103,13 +103,14 @@ extension Model {
       try FileManager.default.removeItem(
         at: store.root.appendingPathComponent(site.folder + "/" + p.path + ".json"))
       threads.removeValue(forKey: site.name + "/" + p.path)?.stop()
+      tabsBySite[site]?.removeAll { $0 == p.path }
       selected = nil
       posts.removeAll { $0.path == p.path }
       pendingReviews[site]?.removeValue(forKey: p.path)
       dirty.remove(p.path)
       unpushed[site]?.remove(p.path)
       status = ""
-      if let next = filtered.first ?? posts.first { open(next) }
+      if let next = posts.first(where: { $0.path == tabPaths.first }) ?? filtered.first ?? posts.first { open(next) }
     } catch { self.error = error.localizedDescription }
   }
   func beginPost(_ post: Post, request: String?) throws {
@@ -143,7 +144,7 @@ struct NewPost: View {
   @State private var seed = PostSeed()
   @State private var location: String?
   @State private var custom = false
-  @State private var start = 1
+  @State private var start = 0
   @State private var failure = ""
   @FocusState private var focused: Bool
   #if VISUAL_TESTS
@@ -206,22 +207,6 @@ struct NewPost: View {
       Picker("Content type", selection: $seed.kind) {
         ForEach(FormatKind.allCases, id: \.self) { Text($0.rawValue) }
       }.pickerStyle(.segmented).frame(maxWidth: .infinity, alignment: .leading)
-      Picker("Start with", selection: $start) {
-        Text("Blank page").tag(0)
-        Text("Outline").tag(1)
-        Text("AI draft").tag(2)
-      }.pickerStyle(.segmented).frame(maxWidth: .infinity, alignment: .leading)
-      if start != 0 {
-        VStack(alignment: .leading, spacing: 7) {
-          ForEach(seed.kind.sections, id: \.self) { section in
-            HStack {
-              Text("##").foregroundStyle(look.accent)
-              Text(section)
-            }
-          }
-        }.font(.system(size: 13, weight: .medium)).frame(maxWidth: .infinity, alignment: .leading)
-          .padding(14).background(look.rail, in: RoundedRectangle(cornerRadius: 9))
-      }
       if m.site.growth {
         Picker("Byline", selection: $seed.author) {
           Text("Nick Lafferty").tag("nick")

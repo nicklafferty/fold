@@ -181,21 +181,9 @@ struct AssistantPanel: View {
     guard !imageIDs.isEmpty, imageIDs == attachments.ids else { return [] }
     return attachments.photos.filter { !chat.excludedImages.contains($0.id) }
   }
-  private var editingImage: Bool {
-    guard !chat.evalsEnabled, !imageQuotes.isEmpty, chat.refining == nil else { return false }
-    if let imageOverride { return imageOverride }
-    let text = chat.quotes.first?.text.trimmingCharacters(in:.whitespacesAndNewlines) ?? ""
-    return ImageIntent.matches(chat.request, imageOnly:chat.quotes.count == 1 && text.hasPrefix("![") && text.hasSuffix(")"))
-  }
   private func sendMessage() {
     if chat.evalsEnabled { compareModels(); return }
     guard !preparing, chat.canSend else { return }
-    if editingImage {
-      guard provider == .codex, checkedPhotos.count == 1, let photo = checkedPhotos.first else { return }
-      do { imageEdit = try ImageEdit(photo,quotes:chat.quotes,model:m,start:true) }
-      catch { chat.notice = error.localizedDescription }
-      return
-    }
     chat.send(provider, m, choice, images: imageIDs.isEmpty ? [] : attachments.photos)
   }
   @ViewBuilder private var imageContext: some View {
@@ -220,12 +208,6 @@ struct AssistantPanel: View {
               }.contentShape(Rectangle()).font(.caption)
             }.actionPointer().help((excluded ? "Attach " : "Exclude ") + photo.id)
               .accessibilityValue(excluded ? "Excluded" : "Attached")
-            if !chat.evalsEnabled && !excluded && provider == .codex {
-              Button("Edit image…") {
-                do { imageEdit = try ImageEdit(photo, quotes: chat.quotes, model: m) }
-                catch { chat.notice = error.localizedDescription }
-              }.foregroundStyle(look.accent).actionPointer().disabled(chat.active != nil)
-            }
           }
         }
         if attachments.photos.isEmpty { ImageContextNote(look: look) }
@@ -264,11 +246,22 @@ struct AssistantPanel: View {
   @State private var showModels = false
   @State private var showEffort = false
   private func choices(_ providers: Bool) -> some View {
+    VStack(spacing:0) {
+      if !providers,let engine = current,!engine.efforts.isEmpty {
+        Menu("Effort · " + (choice.effort.isEmpty ? "Default" : choice.effort.capitalized)) {
+          ForEach(engine.effortOptions,id: \.self) { level in
+            Button(level.isEmpty ? "Default" : level.capitalized) {
+              choose(engine.choice(level))
+            }
+          }
+        }.foldMenu().padding(8)
+      }
     ModelMenu(look: look, provider: provider, engines: engines, choice: choice, providers: providers,
       selectProvider: { provider = $0 }, selectModel: choose, more: {
         if providers { m.settingsTab = .models; m.showSettings = true }
         else { m.catalog.refresh(provider); reload = UUID() }
       })
+    }
   }
   private var modelTitle: String {
     if !choice.model.isEmpty { return choice.title }
@@ -286,21 +279,6 @@ struct AssistantPanel: View {
         }.foregroundStyle(look.text).contentShape(Rectangle())
       }.actionPointer().help("Choose a model").popover(isPresented: $showModels, arrowEdge: .top) { choices(false) }
       Spacer(minLength: 0)
-      if let engine = current, !engine.efforts.isEmpty {
-        Button { showEffort.toggle() } label: {
-          HStack(spacing:5) {
-            Text(choice.effort.isEmpty ? "Effort" : choice.effort == "xhigh" ? "Extra high" : choice.effort.capitalized)
-            Image(systemName:"chevron.down").font(.system(size:9,weight:.semibold))
-          }.foregroundStyle(look.accent).contentShape(Rectangle())
-        }.fixedSize().actionPointer().help("Choose how much effort the model uses")
-          .popover(isPresented:$showEffort,arrowEdge:.top) {
-            EffortMenu(look:look,provider:provider,engine:engine,choice:choice,choose:choose)
-          }
-      } else if engines.isEmpty && catalogError.isEmpty {
-        ProgressView().controlSize(.mini)
-      } else {
-        Text(choice.model.isEmpty ? "Choose model for effort" : "Fixed effort").font(.caption)
-      }
     }.font(.system(size: 12)).foregroundStyle(look.subtle)
       .task(id: provider.command + reload.uuidString) {
         #if VISUAL_TESTS
@@ -392,42 +370,6 @@ struct AssistantPanel: View {
                   Text(chat.rewrite ? "Edit your selection" : "Ask about this draft").font(.system(size: 19, weight: .semibold))
                   Text(chat.rewrite ? "Describe the change. You’ll see the new wording before you approve it." : "Select text and press ⌘K to edit it here. Choose Ask to discuss it instead.")
                     .foregroundStyle(look.subtle).lineSpacing(3)
-                  ForEach(chat.suggestions(m.settings.rules(m.site).audience), id: \.self) { idea in
-                    Button {
-                      chat.request = idea
-                      if idea.hasSuffix("?") { chat.rewrite = false }
-                      if chat.quotes.isEmpty {
-                        if idea.contains("opening") {
-                          chat.addOpening(m.post)
-                        } else {
-                          chat.contextOverride = .full
-                        }
-                      }
-                      focused = true
-                    } label: {
-                      HStack {
-                        Text(idea)
-                        Spacer()
-                        Image(systemName: "arrow.up.left").font(.caption)
-                      }.padding(.vertical, 7).contentShape(Rectangle())
-                    }.foregroundStyle(look.accent)
-                  }
-                  if chat.quotes.isEmpty, let long = m.stats.marks[.long], let first = long.first,
-                    m.analyzed == m.post.body
-                  {
-                    Divider()
-                    Button {
-                      chat.select(
-                        Quote(text: (m.analyzed as NSString).substring(with: first), range: first), in: m.post.body)
-                      chat.request = "Tighten this sentence without losing any specifics."
-                      focused = true
-                    } label: {
-                      Label(
-                        "Quote first long sentence (\(long.count) found)", systemImage: "highlighter"
-                      )
-                      .font(.callout).foregroundStyle(look.accent).lineLimit(2)
-                    }.actionPointer().help("Attach one sentence without sending anything")
-                  }
                 }.padding(.top, 16)
               }
               ForEach(chat.turns) { turn in message(turn, proxy: proxy) }
@@ -464,13 +406,10 @@ struct AssistantPanel: View {
         case .scorecard: showBoard = true; showEval = true
         }
       }
-      .sheet(isPresented: $showEval) {
+      .sheet(isPresented: $showEval, onDismiss: { chat.evalsEnabled = false }) {
         EvalSetup(m:m, chat:chat, look:look,
           images: imageIDs == attachments.ids ? attachments.photos.filter { !chat.excludedImages.contains($0.id) } : [],
           catalog: m.catalog, board: showBoard)
-      }
-      .sheet(item: $imageEdit) { target in
-        ImageEditPanel(m: m, target: target, choice: choice, instruction: chat.request)
       }
       .sheet(item: $review) { t in rewriteReview(t) }
   }
@@ -562,7 +501,7 @@ struct AssistantPanel: View {
   }
   var scope: PassageContext { chat.contextOverride ?? m.settings.passageContext }
   var full: Bool { scope == .full }
-  var nearby: Bool { scope == .nearby && (chat.rewrite || chat.evalsEnabled) && !chat.quotes.isEmpty && !editingImage }
+  var nearby: Bool { scope == .nearby && (chat.rewrite || chat.evalsEnabled) && !chat.quotes.isEmpty }
   var voice: Bool {
     chat.voiceOverride == true
       && FileManager.default.fileExists(
@@ -596,12 +535,7 @@ struct AssistantPanel: View {
           ))
       }
       imageContext
-      if editingImage {
-        Text(provider != .codex ? "Select Codex for image edits or switch to Ask for text feedback." :
-          checkedPhotos.count != 1 ? "Check one image to edit it." :
-          "Edit image · Only the image and instructions go to Codex. Uses image generation. Preview before applying.")
-          .font(.caption).foregroundStyle(look.accent).fixedSize(horizontal:false,vertical:true)
-      } else if let prior = chat.refining {
+      if let prior = chat.refining {
         HStack {
           Text("Refining " + prior.provider.rawValue + "’s suggestion").font(.caption).foregroundStyle(look.accent)
           Spacer()
@@ -627,7 +561,7 @@ struct AssistantPanel: View {
         }
       }
       TextField(
-        chat.evalsEnabled ? "Describe the rewrite or use the default…" : editingImage ? "Describe the image change…" : chat.refining != nil ? "What should change this time?" : chat.rewrite ? "Describe the edit…" : "Ask a question…", text: $chat.request,
+        chat.evalsEnabled ? "Describe the rewrite or use the default…" : chat.refining != nil ? "What should change this time?" : chat.rewrite ? "Describe the edit…" : "Ask a question…", text: $chat.request,
         axis: .vertical
       ).lineLimit(3...8).textFieldStyle(.plain).focused($focused).onSubmit {
         sendMessage()
@@ -667,21 +601,15 @@ struct AssistantPanel: View {
       .help("\(provider.rawValue) · Choose a chat provider")
       .popover(isPresented: $showProviders, arrowEdge: .top) { choices(true) }
     Menu {
-      if !imageQuotes.isEmpty {
-        Button("Edit image") { chat.refiningID = nil; imageOverride = true }
-        Button("Detect automatically") { imageOverride = nil }
-      }
       Button("Ask a question") { imageOverride = false; chat.refiningID = nil; chat.rewrite = false }
       Button(chat.quotes.isEmpty ? "Rewrite entire post" : "Edit selection") { imageOverride = false; chat.rewrite = true }
         .disabled(chat.quotes.first?.range.location == NSNotFound)
     } label: {
-      Text(editingImage ? "Edit image" : chat.rewrite ? "Rewrite" : "Ask")
+      Text(chat.rewrite ? "Rewrite" : "Ask")
     }
     .menuStyle(.borderlessButton).fixedSize().help("Ask or rewrite")
     Spacer()
-    if editingImage && provider != .codex {
-      Button("Use Codex") { provider = .codex }.foregroundStyle(look.accent)
-    } else if chat.active != nil {
+    if chat.active != nil {
       Button {
         chat.stop()
       } label: {
@@ -689,7 +617,7 @@ struct AssistantPanel: View {
       }.actionPointer().help("Stop response")
     } else {
       HStack(spacing: 2) {
-        if !editingImage {
+        Group {
           Menu {
             Button(action: compareModels) { Label("Compare models…", systemImage: "rectangle.split.2x1") }
               .disabled(preparing)
@@ -708,13 +636,13 @@ struct AssistantPanel: View {
           sendMessage()
         } label: {
           Image(systemName: "arrow.up.circle.fill").font(.system(size: 25)).foregroundStyle(
-            chat.canSend && !preparing && (!editingImage || checkedPhotos.count == 1) ? look.accent : look.subtle)
-        }.actionPointer().disabled(!chat.canSend || preparing || (editingImage && checkedPhotos.count != 1)).keyboardShortcut(.return, modifiers: .command).help(
+            chat.canSend && !preparing ? look.accent : look.subtle)
+        }.actionPointer().disabled(!chat.canSend || preparing).keyboardShortcut(.return, modifiers: .command).help(
           "Send ⌘Return")
       }
-      .padding(.leading, editingImage ? 0 : 5)
-      .padding(.trailing, editingImage ? 0 : 2)
-      .background(editingImage ? Color.clear : look.selection, in: Capsule())
+      .padding(.leading, 5)
+      .padding(.trailing, 2)
+      .background(look.selection, in: Capsule())
     }
   }
   func chip(_ symbol: String, _ label: String, remove: @escaping () -> Void) -> some View {

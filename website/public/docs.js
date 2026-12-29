@@ -71,6 +71,7 @@
     picker.value = id
   }
   function go(id) {
+    id = document.getElementById(id)?.dataset.guide || id
     const el = document.getElementById(id)
     if (!el) return
     if (

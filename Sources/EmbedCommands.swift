@@ -53,6 +53,7 @@ struct EmbedCatalog: Equatable {
 
   func supports(_ action: DeskAction) -> Bool {
     switch action {
+    case .topics,.voice,.reviewLead,.reviewVoice,.reviewSkip,.reviewTitle,.reviewCard: return false
     case .embedTweet: return tweet != nil
     case .embedVideo: return youtube || clip
     case .embedPodcast: return spotify

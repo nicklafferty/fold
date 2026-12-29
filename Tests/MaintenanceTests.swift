@@ -18,8 +18,23 @@ enum MaintenanceTests {
       "content/blog/other.md",
       "+++\ntitle = \"Search marketing research\"\npubDate = \"2099-01-01T09:00:00Z\"\n+++\nSee [outside](https://example.com/).\n"
     )
+    let tabs = Model()
+    tabs.store = Store(root: root.appendingPathComponent("tabs"))
+    tabs.posts = [p,q]
+    tabs.open(p)
+    tabs.draft.text += "Unsaved words"
+    tabs.status = "Editing"
+    tabs.open(q, inNewTab: true)
+    tabs.open(p, inNewTab: true)
+    precondition(tabs.tabPaths == [p.path,q.path] && tabs.draft.text.hasSuffix("Unsaved words"))
+    tabs.closeTab(p.path)
+    precondition(tabs.selected?.path == q.path && tabs.tabPaths == [q.path])
+    tabs.open(p)
+    precondition(tabs.tabPaths == [p.path])
+    tabs.site = Site.all[1]
+    precondition(tabs.tabPaths.isEmpty)
     let a = try SiteAudit([p, q], site: site, folder: folder)
-    precondition(a.updates == 2 && a.flags[0].isSuperset(of: [.old, .claims, .broken, .similar]))
+    precondition(a.updates == 2 && a.flags[0].isSuperset(of: [.old, .claims, .broken]))
     precondition(
       a.flags[1].contains(.scheduled) && a.inbound[1] == [0] && a.missing[0] == ["/not-here/"])
     let checkout = root.appendingPathComponent("routes")
@@ -56,6 +71,25 @@ enum MaintenanceTests {
     let f = SavedFilter(name: "Needs review", flag: .old, author: "Lea")
     try MaintenancePrefs(folders: [f]).write(folder)
     precondition(a.matching(MaintenancePrefs.load(folder).folders[0]) == [0])
+    var prefs = MaintenancePrefs(property:"http://example.com/",service:"legacy")
+    prefs.activate("sc-domain:example.com","second")
+    try prefs.write(folder)
+    var restored = MaintenancePrefs.load(folder)
+    precondition(restored.connections.count == 2 && restored.service == "second")
+    restored.removeActive()
+    precondition(restored.property == "http://example.com/" && restored.service == "legacy")
+    precondition(MaintenanceState.service(folder,"a") != MaintenanceState.service(folder,"b"))
+    precondition(MaintenancePrefs.cache(folder,"a") != MaintenancePrefs.cache(folder,"b"))
+    precondition(PerformanceView.suggested(Array(prefs.connections.keys),host:"example.com") == "sc-domain:example.com")
+    let assignments = RepoConnections.load(Site.all,store:m.store)
+    precondition(assignments[site]?.connections == prefs.connections)
+    precondition(assignments[Site.all[1]]?.connections.isEmpty == true)
+    let hitsWithContext = try SiteFind(query:"café").run(a,rows:[0,1],replace:false)
+    precondition(hitsWithContext.2[0]?.match == "café" && hitsWithContext.2[0]?.count == 1)
+    precondition(SiteAudit.Impact(flags:[.old,.short,.image],incoming:3,page:nil).score == 0)
+    for removed in [DeskAction.topics,.voice,.reviewLead,.reviewVoice,.reviewSkip,.reviewTitle,.reviewCard] {
+      precondition(!EmbedCatalog().supports(removed))
+    }
     let new = try SiteBatch.move(q, to: "2099-02-20")
     precondition(new.text == q.text.replacingOccurrences(of: "2099-01-01", with: "2099-02-20"))
     do {
@@ -74,7 +108,7 @@ enum MaintenanceTests {
       a, rows: [0, 1], replace: false)
     precondition(excluded.0 == [0])
     m.posts = [p, q]
-    try m.applySiteEdits(matches.1, site: site)
+    let inverse = try m.applySiteEdits(matches.1, site: site)
     do {
       try m.applySiteEdits([new, matches.1[0]], site: site)
       preconditionFailure()
@@ -83,6 +117,9 @@ enum MaintenanceTests {
     precondition(untouched == nil && m.dirty.contains(p.id))
     let live = try SiteAudit.load(site, m.store, m.posts, dirty: m.dirty)
     precondition(live.posts[0].text.contains("[$1]") && live.updates == 1)
+    try m.applySiteEdits(inverse, site: site, restoring: true)
+    let original = try m.linkDraft(p.id)
+    precondition(original.text == p.text)
     _ = try SiteAudit([Post(q.id, "replacement")], site: site, folder: folder)
     let gone = try db.search("cafe")
     let revised = try db.search("replacement")
@@ -94,9 +131,25 @@ enum MaintenanceTests {
       property: "sc-domain:example.com", current: [term, second],
       prior: [.init(keys: ["one"], clicks: 15, impressions: 500, position: 4)],
       terms: [term, second], end: "2026-10-01")
+    var lowSample = report
+    lowSample.pages.append(.init(path:"opportunity",clicks:44,previous:44,impressions:157039))
+    precondition(TrafficCheck.low.rows(lowSample).first?.path == "opportunity")
+    precondition(TrafficCheck.lost.rows(lowSample).first?.path == "one")
     precondition(report.fresh && report.pages[0].loss == 14 && report.pages[0].lowCTR)
     precondition(
       report.pages[1].queries.isEmpty && report.pages.allSatisfy { $0.shared.count == 1 })
+    let desktop = #"{"installed":{"client_id":"test.apps.googleusercontent.com","client_secret":"example"}}"#
+    precondition(GoogleLogin.Client.desktop(Data(desktop.utf8)) != nil)
+    precondition(GoogleLogin.Client.desktop(Data(desktop.replacingOccurrences(of: "installed", with: "web").utf8)) == nil)
+    let signIn = GoogleLogin.authorizationURL(clientID: "test", redirect: "http://127.0.0.1:54321/",
+      state: "fresh", challenge: "challenge")
+    let fields = Dictionary(uniqueKeysWithValues: URLComponents(url: signIn, resolvingAgainstBaseURL: false)!
+      .queryItems!.map { ($0.name, $0.value ?? "") })
+    precondition(signIn.scheme == "https" && signIn.host == "accounts.google.com")
+    precondition(fields["scope"] == "https://www.googleapis.com/auth/webmasters.readonly")
+    precondition(fields["redirect_uri"] == "http://127.0.0.1:54321/" && fields["state"] == "fresh")
+    precondition(fields["code_challenge_method"] == "S256" && fields["code_challenge"] == "challenge")
+    precondition(fields["client_secret"] == nil && fields["code_verifier"] == nil)
     precondition(GoogleLogin.code("GET /?state=test&code=ok HTTP/1.1", state: "other") == nil)
     precondition(GoogleLogin.code("GET /?state=test&code=ok HTTP/1.1", state: "test") == "ok")
     let creds = SearchPerformance.Credentials(
@@ -181,6 +234,17 @@ enum MaintenanceTests {
     let editScope = AuditContext(traffic, pages: traffic.pages, audit: a, index: index)
     precondition(
       editScope.candidates.map(\.id) == [p.id] && !editScope.prompt("Which?", []).contains("café"))
+    let other = SearchReport(property:"https://example.com/",fetched:Date(),end:traffic.end,pages:[],limited:false)
+    state.prefs.activate(other.property,"other")
+    state.prefs.activate(traffic.property,"traffic")
+    try JSONEncoder().encode(other).write(to:MaintenancePrefs.cache(a.folder,other.property))
+    try JSONEncoder().encode(traffic).write(to:MaintenancePrefs.cache(a.folder,traffic.property))
+    state.switchProperty(other.property)
+    await state.syncTask?.value
+    precondition(state.report?.property == other.property && state.report?.pages.isEmpty == true)
+    state.switchProperty(traffic.property)
+    await state.syncTask?.value
+    precondition(state.report?.property == traffic.property && state.report?.pages.count == 2)
     state.report = traffic
     await state.searchTask?.value
     precondition(state.priorityRows.first == 0 && state.reasons[0]?.contains("110 fewer") == true)

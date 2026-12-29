@@ -75,7 +75,7 @@ final class AuditDB {
     let encoder = JSONEncoder()
     for p in posts {
       try Task.checkCancellation()
-      let hash = "claims3:" + Data(SHA256.hash(data: Data(p.text.utf8))).base64EncodedString()
+      let hash = "claims4:" + Data(SHA256.hash(data: Data(p.text.utf8))).base64EncodedString()
       let old = last.removeValue(forKey: p.id)
       if let old, old[2] == hash,
         let item = try? decoder.decode(PageFacts.self, from: Data(old[3].utf8))
@@ -112,7 +112,7 @@ struct PageFacts: Codable {
   // A number alone says nothing about whether a statement is still current.
   static let claim = try! NSRegularExpression(
     pattern:
-      #"(?i)\b(?:currently|latest|as of 20\d\d|(?:this|next) year|today(?=[, ]+[0-9])|now costs|pricing starts|(?:is|are|still) (?:100% )?free|(?:sign up|register|apply) by|offer ends|available until)\b|(?:\b(?:costs?|starts? at|priced at|discounted rate of|on sale for|only|plans? (?:is|are))\s+\$\d|\$\d[\d,.]*\s*(?:/|per |a )(?:mo(?:nth)?|yr|year|week|user|seat)s?\b|\d+%\s+off\b)"#
+      #"(?i)\b(?:currently|as of 20\d\d|(?:this|next) year|today(?=[, ]+[0-9])|now costs|pricing starts|(?:is|are|still) (?:100% )?free|(?:sign up|register|apply) by|offer ends|available until)\b|(?:\b(?:costs?|starts? at|priced at|discounted rate of|on sale for|only|plans? (?:is|are))\s+\$\d|\$\d[\d,.]*\s*(?:/|per |a )(?:mo(?:nth)?|yr|year|week|user|seat)s?\b|\d+%\s+off\b)"#
   )
   static let noise = try! NSRegularExpression(
     pattern: #"\{\{[^\n]*?\}\}|https?://\S+|\]\([^)\n]*\)|<[^>\n]+>"#)
@@ -203,6 +203,7 @@ struct SavedFilter: Codable, Identifiable, Hashable {
   var flag: HealthFlag?
   var topic = "", author = "", folder = ""
   var age: Int?
+  var search: SiteFind?
 }
 struct SiteAudit {
   var posts: [Post]
@@ -323,11 +324,7 @@ struct SiteAudit {
       if !f.examples.isEmpty { flags[i].insert(.claims) }
       if !missing[i].isEmpty { flags[i].insert(.broken) }
       if inbound[i].isEmpty { flags[i].insert(.isolated) }
-      if f.descriptionMissing { flags[i].insert(.summary) }
-      if f.imageMissing { flags[i].insert(.image) }
-      if f.count < 500 { flags[i].insert(.short) }
       if f.date > today { flags[i].insert(.scheduled) }
-      if !related[i].isEmpty { flags[i].insert(.similar) }
       for flag in flags[i] { counts[flag, default: 0] += 1 }
     }
   }
@@ -382,11 +379,6 @@ extension SiteAudit {
       if flags.contains(.broken) { cues.append((22, "Unresolved links")) }
       if flags.contains(.claims) { cues.append((flags.contains(.old) ? 18 : 10, "Check claims")) }
       if flags.contains(.isolated) { cues.append((8, "No links in")) }
-      if flags.contains(.summary) { cues.append((6, "No description")) }
-      if flags.contains(.similar) { cues.append((5, "Topic overlap")) }
-      if flags.contains(.old) { cues.append((4, "Over a year old")) }
-      if flags.contains(.image) { cues.append((2, "No cover")) }
-      if flags.contains(.short) { cues.append((1, "Short post")) }
       if !cues.isEmpty && incoming > 0 { cues.append((min(incoming, 15), "\(incoming) links in")) }
       score = flags.contains(.scheduled) ? 0 : cues.reduce(0) { $0 + $1.0 }
       reason = cues.sorted { $0.0 > $1.0 }.prefix(2).map { $0.1 }.joined(separator: " · ")

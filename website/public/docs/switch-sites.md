@@ -19,6 +19,8 @@ The site picker above the sidebar shows your connected libraries with their icon
 6. A colored dot on the switcher means a Fold update is available. Choose Update Available to download it. Choose Later to keep working or Restart Now to save your draft and install.
 7. Choose Site maintenance above Add new website to check the active library. To jump straight to search traffic, press ⌘K with no selection and type “Search Console”.
 
+To see which Search Console property is active for each repo, open Site maintenance → Search Console → Repo connections.
+
 ## Why it’s helpful
 
 You can find writing across sites while keeping each pull request in the correct project.

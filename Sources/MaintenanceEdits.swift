@@ -6,27 +6,48 @@ struct SiteEdit: Identifiable {
   var target: Post? = nil
   var id: String { source.id }
 }
-enum FindMode: String, CaseIterable {
+enum FindMode: String, CaseIterable, Codable {
   case literal = "Text"
   case regex = "Regex"
   case words = "Indexed words"
 }
-enum FindScope: String, CaseIterable {
+enum FindScope: String, CaseIterable, Codable {
   case body = "Body"
   case header = "Front matter"
   case all = "All source"
   case urls = "Link URLs"
 }
 
-struct SiteFind: Equatable {
+struct SiteFind: Hashable, Codable {
   var query = "", replacement = "", excluding = ""
   var mode = FindMode.literal
   var scope = FindScope.body
   var exact = false
-  func run(_ audit: SiteAudit, rows: [Int], replace: Bool) throws -> ([Int], [SiteEdit]) {
+  struct Hit {
+    let before, match, after: String
+    let count: Int
+    let range: NSRange
+    init(_ text: String, range: NSRange, count: Int) {
+      let ns = text as NSString
+      let start = max(0, range.location - 64)
+      let end = NSMaxRange(range)
+      before =
+        (start > 0 ? "…" : "")
+        + ns.substring(with: NSRange(location: start, length: range.location - start))
+      match = ns.substring(with: NSRange(location: range.location, length: min(180, range.length)))
+      after =
+        ns.substring(with: NSRange(location: end, length: min(90, ns.length - end)))
+        + (end + 90 < ns.length ? "…" : "")
+      self.count = count
+      self.range = range
+    }
+  }
+  func run(_ audit: SiteAudit, rows: [Int], replace: Bool) throws -> ([Int], [SiteEdit], [Int: Hit])
+  {
+    var snippets = [Int: Hit]()
     guard !query.isEmpty else {
       return (
-        excluding.isEmpty ? rows : rows.filter { !audit.posts[$0].id.contains(excluding) }, []
+        excluding.isEmpty ? rows : rows.filter { !audit.posts[$0].id.contains(excluding) }, [], [:]
       )
     }
     if mode == .words {
@@ -36,7 +57,7 @@ struct SiteFind: Equatable {
         rows.filter {
           hits.contains(audit.posts[$0].path)
             && (excluding.isEmpty || !audit.posts[$0].path.contains(excluding))
-        }, []
+        }, [], [:]
       )
     }
     let pattern = mode == .literal ? NSRegularExpression.escapedPattern(for: query) : query
@@ -54,7 +75,18 @@ struct SiteFind: Equatable {
       let ranges =
         scope == .urls
         ? PageFacts.link.matches(in: text, range: full).map { $0.range(at: 1) } : [full]
-      guard ranges.contains(where: { re.firstMatch(in: text, range: $0) != nil }) else { continue }
+      var first: NSRange?
+      var count = 0
+      for range in ranges {
+        re.enumerateMatches(in: text, range: range) { hit, _, _ in
+          if let hit {
+            first = first ?? hit.range
+            count += 1
+          }
+        }
+      }
+      guard let first else { continue }
+      if !replace { snippets[i] = Hit(text, range: first, count: count) }
       matches.append(i)
       if replace {
         let result = NSMutableString(string: text)
@@ -67,7 +99,7 @@ struct SiteFind: Equatable {
         if changed != p.text { edits.append(SiteEdit(source: p, text: changed)) }
       }
     }
-    return (matches, edits)
+    return (matches, edits, snippets)
   }
 }
 
@@ -109,6 +141,7 @@ enum SiteBatch {
       let plan = LinkPlan(site: audit.site, source: p, target: to)
       if let choice = plan.candidates().first, let text = try? plan.updated(choice, route) {
         result.append(SiteEdit(source: p, text: text, target: to))
+        if result.count == 3 { break }
       }
     }
     return result
@@ -147,7 +180,9 @@ enum SiteBatch {
         "Edit only the Markdown body for \(p.title) (\(p.id)). Apply only relevant recommendations. Preserve facts and links. If nothing applies, return the unchanged body. Instructions: \(instruction)\n\n<article>\n\(p.body)\n</article>"
       let answer = try await send(provider, input)
       try Task.checkCancellation()
-      guard !answer.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty else { throw Failure("Empty response for " + p.title) }
+      guard !answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+        throw Failure("Empty response for " + p.title)
+      }
       let text = p.meta + answer + (p.body.hasSuffix("\n") ? "\n" : "")
       if text != p.text { result.append(SiteEdit(source: p, text: text)) }
     }
@@ -156,7 +191,10 @@ enum SiteBatch {
 }
 
 extension Model {
-  func applySiteEdits(_ edits: [SiteEdit], site expected: Site) throws {
+  @discardableResult
+  func applySiteEdits(_ edits: [SiteEdit], site expected: Site, restoring: Bool = false) throws
+    -> [SiteEdit]
+  {
     guard site == expected, !busy, !edits.isEmpty, Set(edits.map(\.id)).count == edits.count else {
       throw Failure("Reopen Maintenance for this site.")
     }
@@ -174,14 +212,18 @@ extension Model {
         originals[p.id] = d
       }
     }
+    var inverse = [SiteEdit]()
     for (offset, edit) in edits.enumerated() {
       do {
-        try saveSuggestion(
-          edit.source, draft: originals[edit.id]!, text: edit.text, author: "Maintenance")
+        let saved = try saveSuggestion(
+          edit.source, draft: originals[edit.id]!, text: edit.text,
+          author: restoring ? "Undo Maintenance" : "Maintenance", restoring: restoring)
+        inverse.append(SiteEdit(source: Post(edit.id, saved.text), text: edit.source.text))
       } catch {
         throw Failure("Saved \(offset) of \(edits.count) drafts. \(error.localizedDescription)")
       }
     }
     articleIndex[site] = nil
+    return inverse
   }
 }

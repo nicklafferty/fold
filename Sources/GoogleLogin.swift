@@ -6,6 +6,19 @@ enum GoogleLogin {
   struct Client: Decodable {
     struct Installed: Decodable { let client_id, client_secret: String }
     let installed: Installed
+
+    static func desktop(_ data: Data) -> Installed? {
+      guard let client = try? JSONDecoder().decode(Self.self, from: data).installed,
+        client.client_id.hasSuffix(".apps.googleusercontent.com"), !client.client_secret.isEmpty
+      else { return nil }
+      return client
+    }
+
+    static var bundled: Installed? {
+      guard let url = Bundle.main.url(forResource: "FoldGoogle", withExtension: "json"),
+        let data = try? Data(contentsOf: url) else { return nil }
+      return desktop(data)
+    }
   }
   struct Token: Decodable { let refresh_token, scope: String }
   static func code(_ line: String, state: String) -> String? {
@@ -24,7 +37,21 @@ enum GoogleLogin {
     return items.contains { $0.name == "state" && $0.value == state }
       && items.contains { $0.name == "error" }
   }
-  static func connect(_ client: Client.Installed) async throws -> SearchPerformance.Credentials {
+  static func authorizationURL(clientID: String, redirect: String, state: String, challenge: String) -> URL {
+    var auth = URLComponents(string: "https://accounts.google.com/o/oauth2/v2/auth")!
+    auth.queryItems = [
+      "client_id": clientID, "redirect_uri": redirect, "response_type": "code",
+      "scope": SearchPerformance.scope, "access_type": "offline",
+      "prompt": "select_account consent",
+      "state": state,
+      "code_challenge": challenge, "code_challenge_method": "S256",
+    ].map { URLQueryItem(name: $0.key, value: $0.value) }
+    return auth.url!
+  }
+
+  static func connect(_ client: Client.Installed,
+    present: @MainActor @Sendable (URL?) -> Void
+  ) async throws -> SearchPerformance.Credentials {
     let state = UUID().uuidString
     let verifier = UUID().uuidString + UUID().uuidString
     let challenge = Data(SHA256.hash(data: Data(verifier.utf8))).base64EncodedString()
@@ -68,17 +95,12 @@ enum GoogleLogin {
     }
     var iterator = events.makeAsyncIterator()
     guard let redirect = try await iterator.next() else { throw CancellationError() }
-    var auth = URLComponents(string: "https://accounts.google.com/o/oauth2/v2/auth")!
-    auth.queryItems = [
-      "client_id": client.client_id, "redirect_uri": redirect, "response_type": "code",
-      "scope": SearchPerformance.scope, "access_type": "offline",
-      "prompt": "select_account consent",
-      "state": state,
-      "code_challenge": challenge, "code_challenge_method": "S256",
-    ].map { URLQueryItem(name: $0.key, value: $0.value) }
-    guard let address = auth.url, await MainActor.run(body: { NSWorkspace.shared.open(address) })
-    else { throw Failure("Cannot open browser.") }
+    let address = authorizationURL(clientID: client.client_id, redirect: redirect,
+      state: state, challenge: challenge)
+    try Task.checkCancellation()
+    await present(address)
     guard let token = try await iterator.next() else { throw CancellationError() }
+    await present(nil)
     guard !token.isEmpty else {
       throw Failure("Sign-in canceled. Allow read-only access to continue.")
     }

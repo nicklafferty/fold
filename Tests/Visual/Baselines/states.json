@@ -711,21 +711,6 @@
   },
   {
     "flow" : "Configure writing",
-    "id" : "settings-jev",
-    "title" : "Jev API"
-  },
-  {
-    "flow" : "Configure writing",
-    "id" : "settings-jev-error",
-    "title" : "Handle a rejected API key"
-  },
-  {
-    "flow" : "Configure writing",
-    "id" : "settings-jev-ready",
-    "title" : "Confirm a successful connection"
-  },
-  {
-    "flow" : "Configure writing",
     "id" : "settings-local",
     "title" : "Local review"
   },

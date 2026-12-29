@@ -12,9 +12,9 @@ Writing Settings holds your editor preferences, model connections and instructio
 ## How it works
 
 1. Press ⌘, or open the gear in chat. Check which website you have open before changing its writing instructions.
-2. Choose Appearance for themes and Dock icons, Highlights for writing checks and colors, or Shortcuts to search by action or key.
+2. Choose Appearance for your theme, Highlights for writing checks and colors, or Shortcuts to search by action or key.
 3. Choose Your voice for the site’s audience, style and rules. Under AI chat, inspect What to send, Files & skills, Instructions and Preview.
-4. Use Models for chat connections. Use Optional tools for Local review and Internal links.
+4. Use Models for chat connections. Use Optional tools for Local review.
 5. Choose View guide in the upper right for help with the current tab. To set up Google Search Console, press ⌘K in the editor and type “Search Console”.
 
 ## Why it’s helpful

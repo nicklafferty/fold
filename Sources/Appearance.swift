@@ -39,39 +39,10 @@ struct ThemeChoices: View {
 
 struct AppearancePage: View {
   @Binding var look: Look
-  @AppStorage("fold.dockIcon") private var dockIcon = FoldIcon.midnight
-  private static let previews = FoldIcon.allCases.map {
-    NSImage(cgImage: $0.image(192), size: NSSize(width: 96, height: 96))
-  }
   var body: some View {
     Text("Editor theme").font(.headline)
     ThemeChoices(current: look) { look = $0 }
-    Divider().padding(.vertical, 6)
-    Text("Dock icon").font(.headline)
-    HStack(spacing: 12) {
-      ForEach(FoldIcon.allCases.indices, id: \.self) { index in
-        let icon = FoldIcon.allCases[index]
-        let selected = icon == dockIcon
-        Button {
-          dockIcon = icon
-        } label: {
-          VStack(spacing: 4) {
-            Image(nsImage: Self.previews[index])
-            HStack(spacing: 5) {
-              if selected { Image(systemName: "checkmark.circle.fill") }
-              Text(icon.rawValue)
-            }.foregroundStyle(selected ? look.accent : look.text)
-          }.padding(.vertical, 12).frame(maxWidth: .infinity)
-            .background(look.rail, in: RoundedRectangle(cornerRadius: 10))
-            .overlay(
-              RoundedRectangle(cornerRadius: 10).strokeBorder(
-                selected ? look.accent : .clear, lineWidth: 2)
-            ).contentShape(Rectangle())
-        }.buttonStyle(.plain).accessibilityLabel(icon.rawValue + " Dock icon")
-          .accessibilityAddTraits(selected ? .isSelected : [])
-      }
-    }
-    Text("Your icon appears in the Dock while Fold is running.").foregroundStyle(look.subtle)
-    Spacer(minLength: 0)
+    Text("The Dock icon follows your theme.").foregroundStyle(look.subtle)
+    Spacer()
   }
 }

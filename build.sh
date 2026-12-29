@@ -1,7 +1,7 @@
 #!/bin/bash
 set -eu
 cd "$(dirname "$0")"
-VERSION=${VERSION:-0.8.1}
+VERSION=${VERSION:-0.8.2}
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
 if [[ -f website/previews.mjs ]]; then node website/previews.mjs --write; fi
 if [[ -f website/docs.mjs ]]; then node website/docs.mjs; fi
@@ -9,6 +9,7 @@ export MACOSX_DEPLOYMENT_TARGET=26.0
 app=Fold.app/Contents
 mkdir -p "$app/MacOS" "$app/Resources"
 cp Resources/* "$app/Resources/"
+python3 scripts/package-google-client.py "$app/Resources"
 cat > "$app/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>

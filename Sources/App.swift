@@ -392,7 +392,6 @@ struct Desk: View {
           }
         }
       }
-      DeciderIndicator(accent: look.accent)
       ViewThatFits(in: .horizontal) {
         Text("\(m.stats.words) words   ·   \(max(1,(m.stats.words+219)/220)) min").fixedSize()
         Text("\(m.stats.words) words").fixedSize()
@@ -412,6 +411,10 @@ struct Desk: View {
         toolbar.disabled(m.selected == nil).zIndex(1)
         Divider()
         if m.selected != nil {
+          if m.tabPaths.count > 1 {
+            EditorTabs(m: m, look: look).disabled(m.busy)
+            Divider()
+          }
           if m.firstPostTip {
             HStack(spacing: 12) {
               Button("⌘K") { m.commandK() }.buttonStyle(.foldPrimary)
@@ -485,7 +488,6 @@ struct Desk: View {
       ) { NewPost(m: m, look: look) }
       .sheet(item: $m.maintenance) { _ in MaintenanceView(m:m,look:look) }
       .sheet(item: $m.clickedEmbed) { item in EmbedViewer(items: [item], initial: item) }
-      .sheet(isPresented: $m.studio) { VoiceStudio(m: m) }
       .sheet(isPresented: $m.onboarding) { Onboarding(m: m) }
       .sheet(isPresented: $m.showSettings) { WritingSettings(m: m, tab: m.settingsTab) }
       .sheet(item: $m.localReview) { kind in LocalReviewSheet(m: m, kind: kind) }
@@ -555,7 +557,7 @@ struct Desk: View {
       model.error = error.localizedDescription
     }
   }
-  @AppStorage("fold.dockIcon") private var dockIcon = FoldIcon.midnight
+  @AppStorage("folioLook") private var iconTheme = Look.midnight
   init() {
     if let url = Bundle.main.url(forResource: "InterVariable", withExtension: "ttf") {
       CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
@@ -582,7 +584,8 @@ struct Desk: View {
             do { try await Task.sleep(for: .seconds(releases.delay())) } catch { return }
           }
         }
-        .onChange(of: dockIcon, initial: true) { _, icon in
+        .onChange(of: iconTheme, initial: true) { _, theme in
+          let icon = FoldIcon(rawValue: theme.rawValue) ?? .midnight
           NSApp.applicationIconImage = icon == .midnight ? nil :
             NSImage(cgImage: icon.image(1024), size: NSSize(width: 512, height: 512))
         }
@@ -626,8 +629,6 @@ struct Desk: View {
           .keyboardShortcut("f",modifiers:[.command,.shift]).disabled(!model.canSwitchSite || model.posts.isEmpty)
         Button("Commands or Quote Selection") { model.commandK() }.keyboardShortcut("k")
           .disabled(model.selected == nil || (!model.canSwitchSite && !model.palette))
-        Button("Voice Studio…") { model.openStudio() }.keyboardShortcut("v", modifiers: [.command, .shift])
-          .disabled(model.selected == nil || !model.canSwitchSite)
         Divider()
         Button("Write") { model.navigate(.write) }.keyboardShortcut("[")
           .disabled(model.selected == nil || !model.canSwitchSite)

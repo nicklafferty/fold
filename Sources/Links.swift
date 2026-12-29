@@ -275,9 +275,10 @@ extension Model {
     try saveSuggestion(plan.source, draft: d, text: plan.updated(choice, route))
   }
 
-  func saveSuggestion(_ source: Post, draft before: Draft, text: String, author: String = "AI") throws {
+  @discardableResult
+  func saveSuggestion(_ source: Post, draft before: Draft, text: String, author: String = "AI", restoring: Bool = false) throws -> Draft {
     var d = before
-    d.text = ModifiedDate.stamp(text, base: d.base, site: site, path: source.id)
+    d.text = restoring ? text : ModifiedDate.stamp(text, base: d.base, site: site, path: source.id)
     let name = site.folder + "/" + source.id + ".json"
     try store.save(d, name)
     do {
@@ -306,6 +307,7 @@ extension Model {
       analyze()
       status = "Saved locally"
     }
+    return d
   }
 }
 
@@ -432,7 +434,7 @@ struct LinkReview: View {
   let look: Look
   let applied: (Post) -> Void
   @Environment(\.dismiss) var dismiss
-  @AppStorage("folio.link.engine") var engine = "Chat"
+  let engine = "Chat"
   @AppStorage("provider") var provider = Provider.codex
   @AppStorage("folio.link.local") var localModel =
     "perplexity-ai/pplx-computer-qwen-3-8-27b-mlx-20260824"
@@ -463,12 +465,7 @@ struct LinkReview: View {
       HStack {
         Text("Suggest a link").font(.title2.bold())
         Spacer()
-        Picker("Model", selection: $engine) {
-          Text(provider.rawValue).tag("Chat")
-          Text("Jev · latest").tag("Jev")
-          Text("Decider for Mac").tag("Decider")
-          Text("Local server").tag("Local")
-        }.labelsHidden().frame(width: 175).disabled(request != nil)
+
       }
       Text(plan.source.title).font(.headline).lineLimit(2)
       Label(plan.target.title, systemImage: "arrow.turn.down.right").lineLimit(2).foregroundStyle(
@@ -492,12 +489,7 @@ struct LinkReview: View {
         Text("Apply saves one local revision. Review and push from the source article.")
           .foregroundStyle(look.subtle)
       } else {
-        if engine == "Jev" {
-          Button("Jev settings…") { showJev = true }.disabled(request != nil)
-            .sheet(isPresented: $showJev, onDismiss: { problem = "" }) {
-              WritingSettings(m: m, tab: .jev)
-            }
-        } else if engine == "Decider" {
+        if engine == "Decider" {
           Button("Local review settings…") { showJev = true }.disabled(request != nil)
             .sheet(isPresented:$showJev) { WritingSettings(m:m,tab:.local) }
         } else if engine == "Local" {

@@ -14,7 +14,7 @@ Fold supports OpenAI models through Codex, Claude models through Claude Code and
 1. Open Settings → Models. Connect the providers you want to use.
 2. Open chat, click the provider logo and choose a provider. Click the model name to see the current list. Choose Refresh models if you recently changed your plan or tools.
 3. Use Automatic to follow the provider’s default. Choose a specific model when you want to repeat a comparison.
-4. For optional review and link suggestions, you can also set up Perplexity Decider locally or Jev through TypeSafe. These appear under Optional tools, outside the chat model list.
+4. For optional review and link suggestions, you can also set up Perplexity Decider locally. These appear under Optional tools, outside the chat model list.
 
 ## Why it’s helpful
 

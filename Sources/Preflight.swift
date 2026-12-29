@@ -397,7 +397,7 @@ struct PolishSheet: View {
                 "Fold also flags repeated passages, vague claims and unnecessary setup. You decide what to keep."
               )
               Text(
-                "Local rules and Decider stay on your Mac. Jev sends short excerpts to TypeSafe.")
+                "Local rules and Decider stay on your Mac.")
               Text("Learning on this site").font(.headline)
               Text(
                 "Apply records checked edits as accepted and unchecked edits as skipped. After three more skips than accepts, Fold hides the same wording change or link to that destination. Cancel saves no votes."
@@ -457,13 +457,7 @@ struct PolishSheet: View {
       }.frame(maxWidth: .infinity).frame(height: 340)
       Divider()
       HStack {
-        Menu {
-          Button("Local rules") { restart(.rules) }
-          Button("Decider on this Mac") { restart(.decider) }.disabled(port == nil)
-          Button("Jev via TypeSafe…") { confirmJev = true }
-        } label: {
-          Text(engine.rawValue)
-        }.foldMenu().accessibilityLabel("Review engine")
+        Text(engine.rawValue).foregroundStyle(look.subtle)
         Spacer()
         let actionable = (results ?? []).filter { $0.advice == nil }
         Button(actionable.isEmpty ? "Close" : "Cancel") { dismiss() }.keyboardShortcut(

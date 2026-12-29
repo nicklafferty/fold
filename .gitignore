@@ -20,3 +20,7 @@ website/public/docs.html
 website/public/llms.txt
 website/public/llms-full.txt
 website/public/fold-manual.md
+
+# Google OAuth downloads
+client_secret*.json
+FoldGoogle.json

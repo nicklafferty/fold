@@ -69,15 +69,7 @@ struct GuideSummary: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 7) {
       HStack {
-        Button { showGuidance.toggle() } label: {
-          HStack(spacing:5) {
-            Image(systemName:"slider.horizontal.3")
-            Text((chat.forcedTask == nil ? "Auto · " : "") + chat.task.rawValue)
-            Image(systemName:"chevron.down").font(.system(size:9,weight:.semibold))
-          }.foregroundStyle(look.accent).contentShape(Rectangle())
-        }.fixedSize().actionPointer()
-          .help("Choose which guidance and context Fold sends. Auto follows your request.\n" + chat.task.purpose)
-          .popover(isPresented:$showGuidance,arrowEdge:.top) { GuidancePicker(look:look,chat:chat) }
+        Text(chat.task.rawValue).font(.caption).foregroundStyle(look.subtle).help(chat.task.purpose)
         Spacer()
         Button {
           update()

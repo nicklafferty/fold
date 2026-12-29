@@ -387,7 +387,7 @@ struct LibraryList: View, Equatable {
     let button = Button {
       if here, let p = m.posts.first(where: { $0.path == row.path }) {
         if !site.isArticle(row.path) { m.blogs = false }
-        m.open(p)
+        m.open(p, inNewTab: NSEvent.modifierFlags.contains(.command))
         m.query = ""
       } else if !here { m.load(site, path: row.path) }
     } label: {
@@ -410,7 +410,11 @@ struct LibraryList: View, Equatable {
       .help([row.displayDate, row.title, row.path].filter { !$0.isEmpty }.joined(separator: "\n"))
       .draggable(here ? token + row.path : row.path) { Text(row.title).padding(8) }
     if here {
-      button.modifier(PinMenu(look:look, pinned:pinned) {
+      button.modifier(PinMenu(look:look, pinned:pinned, openTab: {
+        guard site == m.site, !m.busy, let p = m.posts.first(where: { $0.path == row.path }) else { return }
+        m.open(p, inNewTab: true)
+        m.query = ""
+      }) {
         m.updateShelf(m.shelf.toggling(row.path))
         if !pinned { collapsed.remove("Pinned") }
       })
@@ -572,16 +576,63 @@ struct PinAction: View {
 private struct PinMenu: ViewModifier {
   let look: Look
   let pinned: Bool
+  let openTab: () -> Void
   let toggle: () -> Void
   @State private var presented = false
   func body(content: Content) -> some View {
     content.overlay { PinTrigger { presented = true } }
       .accessibilityAction(named: Text(pinned ? "Unpin post" : "Pin post"), toggle)
+      .accessibilityAction(named: Text("Open in New Tab"), openTab)
       .popover(isPresented: $presented, arrowEdge: .trailing) {
-        PinAction(look:look, pinned:pinned) {
-          presented = false
-          toggle()
-        }.onExitCommand { presented = false }
+        VStack(alignment: .leading, spacing: 0) {
+          Button {
+            presented = false
+            openTab()
+          } label: {
+            Label("Open in New Tab", systemImage: "plus.square.on.square")
+              .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+          }.buttonStyle(.plain).actionPointer().padding(.horizontal, 17).padding(.top, 14)
+          PinAction(look:look, pinned:pinned) {
+            presented = false
+            toggle()
+          }
+        }.frame(width: 185).background(look.canvas).foregroundStyle(look.text).onExitCommand { presented = false }
       }
+  }
+}
+
+struct EditorTabs: View {
+  @ObservedObject var m: Model
+  let look: Look
+  var body: some View {
+    ScrollViewReader { proxy in
+      ScrollView(.horizontal, showsIndicators: false) {
+        HStack(spacing: 6) {
+          ForEach(m.tabPaths, id: \.self) { path in
+            if let post = m.posts.first(where: { $0.path == path }) {
+              let active = path == m.selected?.path
+              HStack(spacing: 0) {
+                Button {
+                  if !active { m.open(post) }
+                } label: {
+                  Text(post.title.isEmpty ? path : post.title)
+                    .lineLimit(1).truncationMode(.tail).frame(maxWidth: 184, alignment: .leading)
+                    .padding(.leading, 11).frame(height: 30).contentShape(Rectangle())
+                }.accessibilityAddTraits(active ? .isSelected : []).help(path)
+                Button { m.closeTab(path) } label: {
+                  Image(systemName: "xmark").font(.caption).frame(width: 30, height: 30).contentShape(Rectangle())
+                }.accessibilityLabel("Close tab for " + post.title).help("Close tab")
+              }.buttonStyle(.plain).actionPointer()
+                .foregroundStyle(active ? look.accent : look.text)
+                .background(active ? look.selection : look.canvas, in: RoundedRectangle(cornerRadius: 7))
+                .id(path)
+            }
+          }
+        }.padding(.horizontal, 14).padding(.vertical, 6)
+      }.background(look.rail)
+        .onChange(of: m.selected?.path, initial: true) { _, path in
+          if let path { proxy.scrollTo(path) }
+        }
+    }
   }
 }

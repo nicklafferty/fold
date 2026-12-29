@@ -97,3 +97,11 @@ Prefer a selectable HTML example for new UI releases. Use the fifth field of the
 Inspect the images for private content before publishing. Run the generator before committing. The release check validates the filenames, labels and PNG headers. Keep previous screenshots in their version folders.
 
 All changelog captures use Midnight, including both sides of every comparison. Re-render historical views from their original tags using the Midnight appearance when the baseline uses another theme. The release generator checks each PNG for Midnight canvas or rail colors and rejects light screenshots. Verify that each thumbnail opens in the modal, the arrow keys switch between versions and Escape restores focus to the thumbnail.
+
+### Google Search Console
+
+For signed builds, put the dedicated Fold Desktop app download from Google Cloud project fold-519221 at ~/Library/Application Support/Fold/Google/desktop.json or point FOLD_GOOGLE_CLIENT_JSON at it. Keep the input outside Git. Local ad hoc builds without it support manual import.
+
+Google Desktop credentials are public client configuration. Anyone can extract the ID and Desktop client secret from the app. Never use web credentials, a personal project or user tokens. The packager validates the project and copies only the two Desktop fields. Verify Fold.app/Contents/Resources/FoldGoogle.json exists before distribution. Confirm Google audience, verification and read-only Search Console access before advertising public availability.
+
+For optional CI signing, store the dedicated Desktop JSON in the FOLD_GOOGLE_DESKTOP_JSON repository secret. Run `python3 Tests/google-package.py` to check field filtering and stale resource removal.

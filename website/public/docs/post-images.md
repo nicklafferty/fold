@@ -11,7 +11,7 @@ Post images prepares a wide cover for the article or an Open Graph image for sha
 
 ## How it works
 
-1. With the article open, click More views → Post images. You can also press ⌘K with no selection and choose Generate hero image or Generate social image.
+1. With the article open, click More views → Post images. You can also press ⌘K with no selection and choose Import cover image or Import social image.
 2. Choose Hero for a 1600 × 900 JPEG or Social / OG for a 1200 × 630 JPEG.
 3. Click Import and choose a PNG, JPEG or WebP file. Inspect the centered crop. Use Export to save the JPEG or Discard to start over.
 

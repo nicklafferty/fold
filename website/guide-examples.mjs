@@ -26,7 +26,7 @@ const draft = writing(
 const more = '<span class="update-more" aria-label="More views, update available">•••</span>'
 set('install-fold', 'Update available', {
   Toolbar: line('Write　Split　' + more) + quote('Look for the dot on More views.'),
-  'More views': line('Source') + line('Preview') + line('Topics') + line('Changes') +
+  'More views': line('Source') + line('Preview') + line('Changes') +
     line('↓ Fold 0.7.6', 'Release notes ↗') + line('Post images'),
 })
 export const manualUpdate = scenes['install-fold']
@@ -196,7 +196,7 @@ const providers = ['Codex', 'Claude', 'Antigravity']
 const tools = models.map((m, i) => line(providers[i], m)).join('')
 set('supported-models', 'AI tools', {
   Chat: tools,
-  Review: line('Perplexity Decider', 'On this Mac') + line('Jev', 'TypeSafe'),
+  Review: line('Perplexity Decider', 'On this Mac'),
 })
 set(
   'choose-model',
@@ -307,32 +307,9 @@ set('model-scorecard', 'Model scorecard', {
   Blind: scores([5, 3, 2]),
   Named: scores([2, 4, 4]),
 })
-set('voice-studio', 'Voice studio', {
-  Progress:
-    line('Sample writing', '860 / 1,000 words') +
-    '<div class="sample-meter"><div style="width:86%"></div></div>' +
-    line('Posts with edits', '2'),
-  'Past edits':
-    writing('<del>a total of 37</del> → <ins>37</ins>') +
-    line('Repeated edit', '3 times'),
-})
-const filler = 'It’s worth noting that this was an interesting result.'
-set('what-would-i-cut', 'What would I cut?', {
-  Draft: writing(
-    edit + '<br><mark>' + filler + '</mark><br>I asked what they built first.',
-  ),
-  'Preview cut': writing(edit + '<br>I asked what they built first.'),
-})
-set('voice-drift', 'Where do I sound different?', {
-  Passage: writing('We <mark>utilized</mark> a survey to learn more.'),
-  'Show a past edit':
-    writing('<del>utilized</del> → <ins>used</ins>') +
-    line('Past edit', 'Survey design'),
-})
 set('review-engine', 'Review &amp; Polish', {
   'Local rules': line('Checks', 'On this Mac') + line('Model', 'None'),
   Decider: line('Checks', 'On this Mac') + line('Model', 'Perplexity Decider'),
-  Jev: line('Checks', 'TypeSafe') + line('Model', 'Jev'),
 })
 set('review-links', 'Internal links', {
   'To older posts':
@@ -344,7 +321,7 @@ set('review-links', 'Internal links', {
     writing('Read <u>how marketers use AI</u> for the results.') +
     line('↳ ' + post),
 })
-set('link-paths', 'Topic map', {
+set('link-paths', 'Suggest links', {
   'Suggested sources':
     line('Post to link to', post) + line('Survey design', 'Suggest'),
   Suggest:
@@ -395,7 +372,7 @@ set('preview-embeds', 'Embeds (2)', {
 export default scenes
 
 set('site-maintenance', 'Site maintenance', {
-  Health: line('Over a year old', '18 posts') + line('No links in', '7 posts') + line('Unresolved links', '3 posts') + '<button data-step="1">Review search traffic →</button>',
+  'What to fix': line('How marketers use AI', '410 fewer clicks') + line('No links in', '7 posts') + line('Unresolved links', '3 posts') + '<button data-step="1">Review search traffic →</button>',
   'Lost clicks': line('Google clicks', 'Previous 90 days → Last 90 days') + line('How marketers use AI', '820 → 410') + line('Building internal links', '190 → 165') + '<button data-step="2">Ask about results →</button>',
   Chat: quote('Which post should I update first?') + writing('Start with How marketers use AI. It lost 410 clicks, half its previous traffic. Check which queries dropped before rewriting the headline.'),
 })
@@ -404,15 +381,18 @@ set('maintenance-chat', 'Ask about results', {
   Select: line('✓ How marketers use AI', '1 post') + writing('Mention the 40 marketers in the opening sentence.') + '<button data-step="2">Preview edits (1)</button>',
   Review: writing('Before · We ran a survey.') + writing('After · We surveyed 40 marketers.') + line('Apply to drafts', 'Choose the edits to keep'),
 })
-set('bulk-edits', 'Find & edit', {
+set('bulk-edits', 'Find & replace', {
   Find: line('Find in link URLs', '/blog/ai-survey/') + line('Replace with', '/research/ai-survey/'),
   Preview: line('How marketers use AI', '✓ Include') + line('Our survey methods', '✓ Include') + writing('Two links will point to /research/ai-survey/.'),
   Apply: writing('2 local drafts updated. Press ⌘P to review them together.'),
 })
 set('search-console', 'Search Console', {
-  Connect: writing('Read-only access to Google Search Console') + '<button data-step="1">Sign in with Google</button>',
-  Property: line('Property', 'sc-domain:example.com') + '<button data-step="2">Load report</button>',
-  'Lost clicks': line('How marketers use AI', '820 → 410 clicks'),
-  'Low CTR': line('Building internal links', '12 clicks from 1,200 impressions'),
-  'Shared searches': line('AI survey', '/blog/results/ and /research/ai-survey/'),
+  'Repo connections': line('team/blog', 'sc-domain:example.com · Active') + line('team/blog', 'https://example.com/blog/') + line('team/docs', 'No property connected') + '<button data-step="1">Add property</button>',
+  Property: line('team/blog', 'https://example.com/news/') + '<button data-step="2">Load report</button>',
+  'Lost clicks': line('How marketers use AI', '820 → 410 clicks') + line('Change', '410 fewer clicks') + line('Impressions', '28,650') + line('CTR', '1.4%'),
+  'Low CTR': line('Building internal links', '12 clicks from 1,200 impressions') + writing('Review the page title and description.'),
+})
+set('editor-tabs', 'Open drafts', {
+  'AI survey': writing('37 of the 40 marketers I surveyed build tools with AI.') + '<button data-step="1">Open methods in a new tab</button>',
+  Methods: writing('I asked 40 marketers what they built last month.') + '<button data-step="0">Back to AI survey</button>',
 })

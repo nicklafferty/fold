@@ -7,14 +7,14 @@ source: Assistant.swift
 
 ## What it is
 
-The send options menu switches chat into comparison mode.
+Compare rewrites from chat for one passage.
 
 ## How it works
 
-1. Quote a passage with ⌘K and choose Compare models from the arrow beside Send. If offered, Use last selection brings back a previous quote that still matches the draft.
-2. When the Evals badge is visible, Compare or ⌘Return opens the setup window before sending. Close returns to chat without starting the requests.
-3. Click × on the Evals badge to return to regular chat. A successful pick switches it off automatically.
+1. Select a passage and press ⌘K. Choose Compare models from the send options, or press ⌘E directly in the editor.
+2. Choose the models and send the same request to each one.
+3. Pick a rewrite or close setup to return to regular chat.
 
 ## Why it’s helpful
 
-You can check the instructions and models before using several requests.
+Your next message goes back to the regular chat workflow.

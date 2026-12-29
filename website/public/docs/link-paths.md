@@ -7,14 +7,14 @@ source: Topics.swift
 
 ## What it is
 
-Link paths pairs a destination article with up to three posts that could link to it.
+Fold can suggest places to link to a post that has no incoming links.
 
 ## How it works
 
-1. Choose a building in the topic map. Check Post to link to, then look under Suggested sources. Fold considers shared title words, the topic and links in the reverse direction. It skips posts already linking to the destination.
-2. Click a source title to edit it yourself or choose Suggest to preview a link. Open post takes you to the destination.
-3. Use All topics to narrow the list and the arrows or Up next to move between posts. Starting on a gap keeps you with other gaps. Choose Skyline to return.
+1. Open Site maintenance → What to fix → No links in.
+2. Choose Suggest links on a published post with a known URL.
+3. Check the highlighted changes and apply the ones you want to local drafts.
 
 ## Why it’s helpful
 
-You can work through the posts that need links without searching the entire library by hand.
+Readers can discover a related article from a sentence that already mentions its topic.

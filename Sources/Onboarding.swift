@@ -232,7 +232,6 @@ struct Onboarding: View {
     VStack(spacing: 18) {
       tool("Review on your Mac", "Decider checks your writing locally. The model download is 5.8 GB.", "Decider…") { localSetup = true }
       Divider()
-      tool("Find internal links", "Jev uses a TypeSafe API key to evaluate links. Usage may cost money.", "Jev…") { jevSetup = true }
       Divider()
       tool("Write in your voice", "Build a voice profile from posts you choose.", profileReady ? "Edit profile…" : "Set up…") {
         prepare(posts)
@@ -244,7 +243,6 @@ struct Onboarding: View {
           HStack { Spacer(); Button("Done") { localSetup = false }.keyboardShortcut(.cancelAction) }
         }.padding(26).frame(width: 480).background(look.canvas)
       }
-      .sheet(isPresented: $jevSetup) { WritingSettings(m: m, tab: .jev, keyOnly: true) }
   }
   func tool(_ title: String, _ detail: String, _ label: String, _ action: @escaping () -> Void) -> some View {
     HStack(spacing: 22) {
@@ -329,10 +327,7 @@ struct Onboarding: View {
           if let goals {
             Milestones(look: look, progress: goals, hasProfile: true)
             Divider()
-            Label("What happens in a test?", systemImage: "rectangle.split.2x1").font(.headline)
-            hint(
-              "Voice studio writes two drafts from the same facts. A judge compares both with your original twice, swapping the order. Start against plain instructions. Next time, try to beat your last version."
-            )
+            hint("Fold uses your saved profile when you ask for an edit in your voice.")
           }
         }
         Spacer(minLength: 0)
@@ -365,7 +360,7 @@ struct Onboarding: View {
             Button(
               [
                 "Find content", "Open editor", "Build profile",
-                "See milestones", m.profileOnly || m.sites.isEmpty ? "Save profile" : "Open voice studio",
+                "See milestones", "Save profile",
               ][step]
             ) { advance() }
             .buttonStyle(.foldPrimary).keyboardShortcut(.defaultAction)

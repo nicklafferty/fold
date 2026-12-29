@@ -46,6 +46,7 @@ assert.deepEqual(
   Object.keys(sections).sort(),
 )
 const articles = []
+const redirects = {}
 for (const file of readdirSync('public/docs').sort()) {
   if (!file.endsWith('.md')) continue
   assert.match(file, /^[a-z0-9-]+\.md$/)
@@ -57,6 +58,7 @@ for (const file of readdirSync('public/docs').sort()) {
   assert(match, 'Missing front matter in ' + file)
   const field = (name) =>
     match[1].match(new RegExp('^' + name + ': *(.*)$', 'm'))?.[1].trim()
+  if (field('redirect')) { redirects[id] = field('redirect'); continue }
   const title = field('title')?.replace(/^"(.*)"$/, '$1'),
     group = field('section'),
     order = Number(field('order'))
@@ -85,6 +87,7 @@ for (const file of readdirSync('public/docs').sort()) {
     )
   articles.push({ id, title, group, order, body, what, steps, why })
 }
+for (const id of Object.values(redirects)) assert(articles.some(a => a.id === id), 'Missing redirect target ' + id)
 const settings = read('../Sources/Settings.swift').split('var guide: String {')[1].split('var group: SettingsGroup')[0]
 for (const [, id] of settings.matchAll(/case \.\w+: return "([a-z-]+)"/g))
   assert(articles.some(a => a.id === id), 'Missing Settings guide ' + id)
@@ -100,8 +103,6 @@ const links = {
   'revision-history': 'history',
   'inline-diff': 'inline-diff',
   'eval-comparison': 'evals',
-  'image-edit': 'chat-images',
-  'compare-voice-profiles': 'voice-results',
   'batch-push': 'push',
 }
 const views = new Map(
@@ -244,6 +245,7 @@ ${['theme', 'demos', 'practice', 'docs'].map((f) => '<script defer src="/' + f +
 <div class="layout">
 <aside><a href="#quick">Quick start</a><strong>Browse by topic</strong>${nav.join('')}<strong>For agents</strong><a href="/llms.txt">Guide index ↗</a><a href="/llms-full.txt">Full manual ↗</a></aside>
 <main>
+${Object.entries(redirects).map(([old, next]) => '<span hidden id="' + old + '" data-guide="' + next + '"></span>').join('')}
 <div id="quick"><h1>How can we <em>help?</em></h1>
 <div class="search" hidden><svg aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input id="search" aria-label="Search all guides" placeholder="Search ${articles.length} guides" type="search" autocomplete="off"><kbd>/</kbd></div>
 <div class="mobile"><select aria-label="Jump to a section"><option value="quick">Quick start</option>${Object.entries(

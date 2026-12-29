@@ -5,7 +5,7 @@ enum Mode: String, CaseIterable {
   case write = "Write"
   case split = "Split"
   static let primary: [Mode] = [.write, .split]
-  static let secondary = allCases.filter { !primary.contains($0) }
+  static let secondary = allCases.filter { !primary.contains($0) && $0 != .topics }
   var icon: String {
     switch self {
     case .source: return "chevron.left.forwardslash.chevron.right"
@@ -349,6 +349,8 @@ enum Mode: String, CaseIterable {
         if refresh { siteIcons[target] = nil; missingSiteIcons.remove(target) }
         embedCatalog = snapshot.embeds
         posts = list
+        let available = Set(list.map(\.path))
+        tabsBySite[target] = tabPaths.filter(available.contains)
         pendingReviews[target] = changes.reviews
         dirty = changes.dirty
         unpushed[target] = changes.unpushed
@@ -361,7 +363,7 @@ enum Mode: String, CaseIterable {
           if afterSetup {
             afterSetup = false
             history = try store.history()
-            studio = true
+            studio = false
           }
         }
       } catch {
@@ -370,7 +372,22 @@ enum Mode: String, CaseIterable {
       }
     }
   }
-  func open(_ p: Post) {
+  @Published var tabsBySite = [Site: [String]]()
+  var tabPaths: [String] { tabsBySite[site] ?? [] }
+
+  func closeTab(_ path: String) {
+    guard !busy, tabPaths.count > 1, let i = tabPaths.firstIndex(of: path) else { return }
+    if selected?.path == path {
+      let neighbor = tabPaths[i + 1 < tabPaths.count ? i + 1 : i - 1]
+      guard let next = posts.first(where: { $0.path == neighbor }) else { return }
+      open(next)
+      guard selected?.path == neighbor else { return }
+    }
+    tabsBySite[site]?.removeAll { $0 == path }
+  }
+
+  func open(_ p: Post) { open(p, inNewTab: false) }
+  func open(_ p: Post, inNewTab: Bool) {
     guard save(true) else { return }
     do {
       var d = try store.draft(site, p.path) ?? Draft(base: p.text, text: p.text)
@@ -394,6 +411,13 @@ enum Mode: String, CaseIterable {
       reviewMarks = []
       revisit = nil
       session = UUID()
+      var paths = tabPaths
+      if !paths.contains(p.path) {
+        if !inNewTab, let current = selected?.path, let i = paths.firstIndex(of: current) {
+          paths[i] = p.path
+        } else { paths.append(p.path) }
+      }
+      if paths != tabPaths { tabsBySite[site] = paths }
       selected = p
       updateShelf(shelf.opening(p.path))
       draft = d

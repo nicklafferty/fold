@@ -34,7 +34,7 @@ struct ShortcutList: View {
       Section("Sites", siteRows),
       Section("Writing and review", [
         ("New post", DeskAction.newPost.shortcut), ("Save revision", "⌘S"),
-        ("Revision history", DeskAction.history.shortcut), ("Voice studio", DeskAction.voice.shortcut),
+        ("Revision history", DeskAction.history.shortcut),
         ("Send chat message", "⌘Return"), ("Undo edit or local review change", "⌘Z"),
         ("Redo edit", "⇧⌘Z"), ("Find in editor", "⌘F"),
         ("Find next match", "⌘G"), ("Find previous match", "⇧⌘G"),

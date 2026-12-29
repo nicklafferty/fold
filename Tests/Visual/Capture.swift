@@ -215,13 +215,32 @@ import WebKit
     let samples = Set(list.prefix(7).map(\.path))
     m.posts = list
     if CommandLine.arguments.contains("--maintenance") {
-      let audit = try SiteAudit(list,site:site,folder:m.store.root)
+      let audit = try SiteAudit(list,site:site,folder:AuditDB.folder(m.store,site))
       let context = AuditContext(audit,rows:[0,1],dismissed:[],report:nil)
       try await render("maintenance-chat","Ask about results",MaintenanceChat(context:context,provider:.codex,look:.midnight),660,480)
       for page in MaintenancePage.allCases {
         m.maintenance = page
         try await render("maintenance-" + page.id, page.rawValue, MaintenanceView(m:m,look:.midnight),1060,700)
       }
+      m.sites = Site.all
+      m.open(list[0])
+      m.open(list[1], inNewTab: true)
+      try await render("maintenance-tabs","Open drafts",EditorTabs(m:m,look:.midnight),800,44)
+      let demo = MaintenanceState()
+      demo.audit = audit
+      let property = "sc-domain:nicklafferty.com"
+      demo.prefs.activate("https://nicklafferty.com/","fixture")
+      demo.prefs.activate(property,"fixture2")
+      try demo.prefs.write(AuditDB.folder(m.store, site))
+      try await render("maintenance-repos","Repo connections",RepoConnections(model:m,look:.midnight),560,450)
+      var traffic = [SearchReport.Page]()
+      for (offset,item) in list.prefix(7).enumerated() {
+        let url = PostTitle.address(item,site:site)?.absoluteString ?? "https://nicklafferty.com/blog/sample-\(offset)/"
+        traffic.append(.init(path:url,clicks:89+offset,previous:406-offset*35,impressions:5805+offset*852,queries:["writing online · #6"]))
+      }
+      demo.report = SearchReport(property:property,fetched:Date(),end:"2026-12-26",pages:traffic,limited:true)
+      await demo.searchTask?.value
+      try await render("maintenance-traffic","Search Console",PerformanceView(model:m,state:demo,look:.paper,open:{_ in}).padding(22).frame(width:1060,height:700,alignment:.topLeading).background(Look.paper.canvas).foregroundStyle(Look.paper.text).tint(Look.paper.accent).buttonStyle(.foldSecondary).preferredColorScheme(.light),1060,700,look:.paper)
       return
     }
     m.open(p)
@@ -778,14 +797,7 @@ import WebKit
       try await render(
         "settings-" + String(describing: tab), tab.rawValue, WritingSettings.fixture(m, tab, ""),
         812, 572)
-      if tab == .jev {
-        try await render(
-          "settings-jev-error", "Handle a rejected API key",
-          WritingSettings.fixture(m, .jev, "failure"), 812, 572)
-        try await render(
-          "settings-jev-ready", "Confirm a successful connection",
-          WritingSettings.fixture(m, .jev, "success"), 812, 572)
-      }
+
     }
     m.highlightStyle.colors = HighlightPalette.beach.colors
     try await render("settings-beach", "Beach Umbrella", WritingSettings.fixture(m,.highlights,""),812,572)

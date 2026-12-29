@@ -540,10 +540,6 @@ struct LocalReviewSheet: View {
         if !setup && active == nil && preview == nil && applied == nil {
           Menu {
             Button("Run again") { run() }
-            Button("Review history") {
-              log = ReviewLog.load(m.store, m.site)
-              showStats = true
-            }
             if !m.reviewMarks.isEmpty { Button("Clear marks") { m.reviewMarks.removeAll() } }
             Button("Local review settings…") { showSettings = true }
           } label: {
@@ -551,9 +547,6 @@ struct LocalReviewSheet: View {
           }
           .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
           .accessibilityLabel("Review options")
-          .popover(isPresented: $showStats) {
-            ReviewHistory(log: log, site: m.site, store: m.store)
-          }
           .sheet(isPresented: $showSettings) { WritingSettings(m: m, tab: .local) }
         }
       }

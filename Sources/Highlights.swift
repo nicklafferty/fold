@@ -129,12 +129,6 @@ struct HighlightSettings: View {
             Text(mark.name)
             if mark == .long { Text("25+ words").font(.callout).foregroundStyle(look.subtle) }
             Spacer()
-            ColorPicker(
-              mark.name + " color",
-              selection: Binding(
-                get: { Color(nsColor: style.color(mark)) },
-                set: { style.set(NSColor($0), for: mark) }), supportsOpacity: false
-            ).labelsHidden().help("Change color")
             Toggle(
               mark.name,
               isOn: Binding(

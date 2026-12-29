@@ -8,17 +8,15 @@ enum ModifiedDate {
     return format.string(from: now)
   }
 
-  // Only the two known blog schemas. Never serialize the entire front matter.
+  // Detect a single supported blog schema and preserve the rest of the source.
   static func stamp(_ text: String, base: String, site: Site, path: String,
                     day: String = today()) -> String {
-    guard site.personal || site.growth, path.hasPrefix(site.root + "blog/"),
+    guard path.hasPrefix(site.root + "blog/"),
           !path.hasSuffix("/_index.md"), text != base else { return text }
-    let key = site.personal ? "lastmod" : "updatedDate"
-    let published = site.personal ? "date" : "publishDate"
     func stamped(_ input: String) -> String {
       let post = Post(path, input)
       let toml = post.meta.hasPrefix("+++")
-      guard !post.meta.isEmpty, !site.growth || !toml else { return input }
+      guard !post.meta.isEmpty else { return input }
       let newline = post.meta.hasPrefix("+++\r\n") || post.meta.hasPrefix("---\r\n") ? "\r\n" : "\n"
       var lines = post.meta.components(separatedBy: newline)
       let separator: Character = toml ? "=" : ":"
@@ -32,6 +30,11 @@ enum ModifiedDate {
         }
         return nil
       }
+      let hugo = field("lastmod") != nil || (toml && field("date") != nil)
+      let astro = !toml && (field("updatedDate") != nil || field("publishDate") != nil)
+      guard hugo != astro else { return input }
+      let key = hugo ? "lastmod" : "updatedDate"
+      let published = hugo ? "date" : "publishDate"
       let date = max(day, post.date)
       if let i = field(key), let split = lines[i].firstIndex(of: separator) {
         let line = lines[i]

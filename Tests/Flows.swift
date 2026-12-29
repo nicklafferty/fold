@@ -514,7 +514,7 @@ import SwiftUI
     try check("Primary tabs • Write and Split only", Mode.primary == [.write, .split])
     try check(
       "More views • all other modes available",
-      Mode.secondary == [.source, .preview, .topics, .changes])
+      Mode.secondary == [.source, .preview, .changes])
     for item in Mode.secondary {
       model.navigate(item)
       try check("More views • open " + item.rawValue, model.mode == item)

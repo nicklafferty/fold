@@ -33,8 +33,8 @@ if (document.querySelector('.picks')) {
   };
   const groups = [
     ['write-highlights', 'live-astro', 'library'],
-    ['inline-diff', 'chat-images', 'history'],
-    ['evals', 'voice-results'],
+    ['inline-diff', 'history'],
+    ['evals'],
     ['maintenance', 'push'],
   ];
   for (const view of groups.flat())
@@ -400,22 +400,6 @@ if (document.querySelector('.picks')) {
       ),
     );
   });
-  demo(panel('chat-images'), (el, finish) => {
-    const [old, next] = all(el, '.chart');
-    let i = 0;
-    bar(
-      el,
-      'Sample chart',
-      btn('Cancel', () => finish('Original kept', old)),
-      btn('Try again', () => {
-        next.firstChild.textContent = [
-          'Reports by quarter',
-          'Quarterly reports',
-        ][i++ % 2];
-      }),
-      btn('Apply to draft', () => finish('Chart updated', next), 'primary'),
-    );
-  });
   demo(panel('live-astro'), (el, finish, restart) => {
     const source = one(el, '.prose'),
       preview = one(el, '.webpage'),
@@ -500,31 +484,6 @@ if (document.querySelector('.picks')) {
     };
     search.oninput = render;
     render();
-  });
-  demo(panel('voice-results'), (el, finish) => {
-    one(el, '.bar span').replaceWith(
-      btn('Blind comparison', () => {
-        const pad = one(el, '.pad');
-        pad.replaceChildren('Which sounds like you?');
-        [
-          'I reread 17 podcast interviews.',
-          'I went back through 17 podcast interviews.',
-        ].forEach((line, i) =>
-          pad.append(
-            btn(
-              line,
-              () =>
-                finish(
-                  i ? 'Previous profile' : 'Current profile',
-                  line,
-                  'See scores',
-                ),
-              'row',
-            ),
-          ),
-        );
-      }),
-    );
   });
   demo(panel('history'), (el, finish) => {
     const rail = one(el, '.rail'),
