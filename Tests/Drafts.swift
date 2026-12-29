@@ -8,6 +8,9 @@ import Synchronization
     let sample = "Holly emailed Kelly and Emily. Quickly, Molly read Holly’s reply carefully."
     let adverbs = (Analysis(sample).marks[.adverb] ?? []).map { (sample as NSString).substring(with: $0) }
     precondition(adverbs == ["Quickly", "carefully"])
+    let links = "✨ [Quickly](/blog/ai-agent-update-speaking-page-automatically/) (/blog/automatically/) [read](posts/slowly) ../really/ www.example.com/simply https://example.com/happily carefully."
+    let prose = Analysis(links).marks[.adverb]!.map { (links as NSString).substring(with: $0) }
+    precondition(prose == ["Quickly", "carefully"])
     let domain = "fold-highlight-test-" + UUID().uuidString
     let defaults = UserDefaults(suiteName:domain)!
     defer { defaults.removePersistentDomain(forName:domain) }
@@ -52,6 +55,7 @@ import Synchronization
     try await LocalReviewTests.run()
     try checkArtwork()
     await checkReleaseNotice()
+    try! checkUpdateRestart()
     checkStreamingReply()
     try await checkEditUndo()
     try await checkProfileCache()
@@ -954,6 +958,32 @@ extension Drafts {
 }
 
 extension Drafts {
+  static func checkUpdateRestart() throws {
+    let fm = FileManager.default
+    let root = fm.temporaryDirectory.appendingPathComponent("Fold test " + UUID().uuidString)
+    defer { try? fm.removeItem(at: root) }
+    let app = root.appendingPathComponent("Fold.app")
+    for fail in [false, true] {
+      let stage = root.appendingPathComponent(UUID().uuidString)
+      for (bundle, version) in [(app, "1.0.0"), (stage.appendingPathComponent("Fold.app"), "1.0.1")] {
+        let contents = bundle.appendingPathComponent("Contents")
+        try fm.createDirectory(at: contents, withIntermediateDirectories: true)
+        try PropertyListSerialization.data(fromPropertyList: ["CFBundleShortVersionString":version],
+          format: .xml, options: 0).write(to: contents.appendingPathComponent("Info.plist"))
+      }
+      // Simulate Launch Services accepting or refusing the new bundle.
+      let stub = fail ? #"open() { test -d "$stage/Failed.app"; }"# : "open() { return 0; }"
+      let task = try FoldInstaller.process(stub + "\n" + FoldInstaller.restart,
+        [stage.path, app.path, "2147483647", "1.0.0"])
+      task.waitUntilExit()
+      precondition(task.terminationStatus == 0)
+      let data = try Data(contentsOf: app.appendingPathComponent("Contents/Info.plist"))
+      let info = try PropertyListSerialization.propertyList(from: data, format: nil) as! [String:String]
+      precondition(info["CFBundleShortVersionString"] == (fail ? "1.0.0" : "1.0.1"))
+    }
+    print("Update replacement and rollback passed")
+  }
+
   @MainActor static func checkReleaseNotice() async {
     let domain = UUID().uuidString
     let defaults = UserDefaults(suiteName: domain)!

@@ -20,7 +20,7 @@ struct Analysis {
   var marks: [Mark: [NSRange]] = [:]
   static let rules = Mark.allCases.map { try! NSRegularExpression(pattern: $0.rule) }
   static let ignore = try! NSRegularExpression(
-    pattern: "(?ms)^```.*?^```[^\\n]*|^#+ [^\\n]*|`[^`\\n]*`|https?://[^\\s)]+")
+    pattern: "(?ms)^```.*?^```[^\\n]*|^#+ [^\\n]*|`[^`\\n]*`|(?i:https?://|www\\.)[^\\s)]+|\\]\\(\\s*<?[^\\s)>]+|(?<![\\w:])(?:\\.{1,2})?/[^\\s)]+")
   init(_ s: String) {
     let ns = s as NSString
     let range = NSRange(location: 0, length: ns.length)

@@ -29,6 +29,12 @@ set('install-fold', 'Update available', {
   'More views': line('Source') + line('Preview') + line('Topics') + line('Changes') +
     line('↓ Fold 0.7.6', 'Release notes ↗') + line('Post images'),
 })
+export const manualUpdate = scenes['install-fold']
+set('install-fold', 'One-click updates', {
+  Toolbar: line('Write　Split　<span class="update-more">•••</span><button type="button" class="install-dot" aria-label="Try updating Fold"></button>') +
+    quote('Try the colored dot beside More views.'),
+  Restarted: line('✓ Fold 0.7.7', 'Draft saved') + intro,
+})
 set('local-writing', 'On My Mac', {
   'Get Started': draft,
   'New post': line('New post', '⌘N') + quote(post) + writing('# ' + post),

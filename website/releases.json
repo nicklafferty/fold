@@ -1,4 +1,9 @@
 [
+  ["0.7.7", "2026-12-29", "Update Fold in one click", [
+    "Starting with 0.7.7, click the colored dot beside More views to install the next release. Fold verifies the download, saves your draft and reopens. To read the release notes first, open More views and choose the version.",
+    "Coming from 0.7.6 or earlier? Download this release manually once to enable one-click updates.",
+    "Adverb highlights now skip relative links. In /blog/update-automatically/, the word “automatically” no longer counts. Fold still checks the link text your readers see."
+  ], "one-click", ["install-fold", "highlight-rules"]],
   ["0.7.6", "2026-12-29", "Scroll smoothly while AI replies", [
     "Keep reading your draft while a long answer arrives in chat. In two simulated runs with a 30 KB reply, the median time between scroll updates fell from 78–80 ms to about 19 ms.",
     "A small dot on More views tells you when a newer version of Fold is available. Choose the version to read the release notes and download it. Fold checks once a day and leaves installation up to you."
