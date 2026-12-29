@@ -62,7 +62,7 @@ import WebKit
     _ key: String, _ title: String, _ view: V, _ w: Int, _ h: Int, look: Look = .midnight,
     engine: String = "Chat", web: Model? = nil, alert: (() -> Void)? = nil
   ) async throws {
-    if retina && !["evals","chat-eval-named","chat-eval-all-named","chat-images","live-astro","write-highlights","chat-quote","voice-results","site-picker","library-working","git-confirm","git-history","git-edits"].contains(key) { return }
+    if retina && !["focus-write","focus-diff","evals","chat-eval-named","chat-eval-all-named","chat-images","live-astro","write-highlights","chat-quote","voice-results","site-picker","library-working","git-confirm","git-history","git-edits"].contains(key) { return }
     let scale = retina ? (w >= 1000 || w < 400 ? 2 : 3) : 1
     guard !entries.contains(where: { $0["id"] == key }) else { throw Failure("Duplicate " + key) }
     let domain = "FolioVisual." + UUID().uuidString
@@ -259,6 +259,19 @@ import WebKit
         request: "Make this shorter. Keep the focus on what marketers do.",
         quotes: [selection], sources: [], target: selection, snapshot: article.body,
         answer: "They run agents while they work on other tasks.", complete: true)]
+      if retina {
+        try await render("focus-diff","Review a shorter sentence",galleryDiff(m.chat.turns[0]),680,206)
+        let sample = Model()
+        let excerpt = "The first draft was written very quickly. I sorted every page by traffic and then I manually worked through the list one article at a time until I had reviewed every single recommendation."
+        sample.stats = Analysis(excerpt)
+        let writing = VStack(spacing:8) {
+          Manuscript(text:.constant(excerpt),source:false,model:sample,chat:sample.chat,look:.midnight,
+                     highlight:true,style:sample.highlightStyle,stats:sample.stats,analyzed:excerpt)
+          Divider()
+          Desk(m:sample).markKey(true).font(.system(size:13)).foregroundStyle(Look.midnight.subtle)
+        }.padding(.horizontal,22).padding(.top,14).padding(.bottom,22)
+        try await render("focus-write","See the highlighted phrases",writing,680,184)
+      }
       m.refine(m.chat.turns[0])
       try await desk("chat-quote", "Refine a suggestion")
       m.chat.cancelRefinement()
@@ -485,7 +498,7 @@ import WebKit
       }
       chat.evaluation = demo
       precondition(demo.current.map(m.canApply) == true && demo.entries.allSatisfy { $0.hasChange })
-      try await desk("evals","Compare three named rewrites",.midnight,1260,790)
+      try await render("evals","Compare three named rewrites",galleryVersions(m,demo),1080,290)
       chat.evaluation = nil
     }
     chat.evalsEnabled = false

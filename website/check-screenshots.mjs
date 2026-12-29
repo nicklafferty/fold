@@ -1,9 +1,9 @@
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 const expected = {
-  evals:[1260,790,2],
-  'chat-images':[840,540,3], 'inline-diff':[1260,790,2], 'live-astro':[1260,790,2],
-  'write-highlights':[1260,790,2], library:[1260,790,2], 'voice-results':[850,606,3],
+  evals:[1080,290,2], 'fold-editor':[1260,790,2],
+  'chat-images':[840,540,3], 'inline-diff':[680,206,3], 'live-astro':[1260,790,2],
+  'write-highlights':[680,184,3], library:[1260,790,2], 'voice-results':[850,606,3],
   history:[878,548,3], push:[560,530,3], polish:[570,552,3], 'site-picker':[258,146,2]
 }
 const read = name => readFileSync(new URL('./public/'+name,import.meta.url))

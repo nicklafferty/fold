@@ -156,3 +156,14 @@ private struct InlineEdit: View {
     if reveal { view.scrollToVisible(panel.frame.insetBy(dx: 0, dy: -25)) }
   }
 }
+
+#if VISUAL_TESTS
+@MainActor func galleryDiff(_ turn: Turn) -> some View {
+  let block = RevisionDiff.Block(0..<2, [
+    .init(old: 1, new: nil, text: turn.target!.text),
+    .init(old: nil, new: 1, text: turn.replacement)
+  ])
+  return InlineEdit(change:block,look:.midnight,accept:{},reject:{},refine:{})
+    .foregroundStyle(Look.midnight.text).padding(.horizontal,28)
+}
+#endif

@@ -73,7 +73,7 @@ private struct EvalReader: View {
     Text(verbatim:text).font(Font(look.font)).lineSpacing(7).textSelection(.enabled)
       .fixedSize(horizontal:false,vertical:true).frame(maxWidth:.infinity,alignment:.leading)
   }
-  private var comparison: some View {
+  fileprivate var comparison: some View {
     LazyVGrid(columns:[GridItem(.adaptive(minimum:300),spacing:28,alignment:.top)],alignment:.leading,spacing:28) {
       ForEach(round.entries.indices,id:\.self) { i in
         VStack(alignment:.leading,spacing:13) {
@@ -143,3 +143,10 @@ private struct EvalReader: View {
       }
   }
 }
+
+#if VISUAL_TESTS
+@MainActor func galleryVersions(_ model: Model, _ round: EditEval) -> some View {
+  EvalReader(model:model,chat:model.chat,round:round,look:.midnight,before:"",after:"")
+    .comparison.foregroundStyle(Look.midnight.text).padding(.horizontal,28)
+}
+#endif

@@ -83,3 +83,5 @@ Inspect the images for private content before publishing. Run the generator befo
 ## Retina gallery
 
 Use the released Swift sources with the approved Growth Circuit article in `.build/article.md`. Set `FOLD_IMAGE_TOUR` to a private folder with sanitized `before.png` and `after.jpg` chart fixtures. Run `bash website/screenshots.sh`. This renders 2× full windows and 3× small panels, including a separate WebKit capture for Split. The site chooser uses 2× at its native display size. Inspect the output before publishing. The deploy script rejects missing or undersized images. Regression baselines remain at 1×.
+
+For the homepage, capture the smallest native view that demonstrates the feature. Inline diff uses the suggestion and its three actions, Evals uses the comparison grid with model names, and Write uses the editor with its color key. Keep full windows for features that depend on the surrounding layout, such as Split. The social preview uses the full editor in `fold-editor.png`. Check the close-ups at phone and desktop widths, including text wrapping, all four highlight colors and the names of all three models.

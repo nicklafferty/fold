@@ -11,6 +11,11 @@ const captions = {
   'push': 'Save time by sending updates to several posts in one GitHub pull request.',
   'history': 'Track your changes line by line across every document and restore an earlier version when you need it.',
 }
+const descriptions = {
+  'inline-diff': screenImage.alt,
+  'write-highlights': 'A paragraph with color-coded highlights and counts for long sentences, passive voice, adverbs and filler.',
+  evals: 'Fold comparing rewrites from GPT-6.3-Astra, Opus 5.6 and Gemini Neon side by side'
+}
 const captureVersion = new URL(screenImage.src).search
 controls.hidden = false
 for (const button of controls.children) {
@@ -18,7 +23,7 @@ for (const button of controls.children) {
     for (const item of controls.children) item.setAttribute('aria-pressed', item === button)
     const view = button.dataset.view
     screenImage.src = document.querySelector('#zoom').href = '/' + view + '.png' + captureVersion
-    screenImage.alt = view === 'evals' ? 'Fold comparing rewrites from GPT-6.3-Astra, Opus 5.6 and Gemini Neon side by side' : 'Fold in ' + button.textContent + ' view'
+    screenImage.alt = descriptions[view] || 'Fold in ' + button.textContent + ' view'
     document.querySelector('figcaption').textContent = captions[view]
   }
 }
