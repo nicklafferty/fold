@@ -1,4 +1,9 @@
 [
+  ["0.6.4", "2026-12-29", "Compare rewrites straight from chat", [
+    "Highlight one or more paragraphs together and choose Compare models from the arrow beside Send. Review the selection and use the suggested rewrite instruction or type your own.",
+    "Chat shows whether Evals is on and whether model names are hidden. Click × to go back to a single model.",
+    "Fold checks your providers in the background at launch and remembers their models until you quit. Use Refresh in Settings → Models if you switch accounts."
+  ]],
   ["0.6.3", "2026-12-29", "Refine a rewrite or edit a chart", [
     "If the first rewrite misses the point, choose Refine. Give the model another direction or ask it to start from scratch in your voice. Your draft stays unchanged until you accept.",
     "Select a Markdown image and press ⌘K to change a chart headline with Codex. Compare the two images before applying. Fold asks Codex for the original pixel dimensions, checks the result and saves a new JPEG at that size. Only the selected link changes. Image replacement currently supports blog posts on nicklafferty.com and Growth Circuit.",

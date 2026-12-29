@@ -287,7 +287,12 @@
   {
     "flow" : "Ask AI",
     "id" : "chat-eval-start",
-    "title" : "Choose models for a comparison"
+    "title" : "Compare three paragraphs with default instructions"
+  },
+  {
+    "flow" : "Ask AI",
+    "id" : "chat-eval-enabled",
+    "title" : "See that comparisons are enabled"
   },
   {
     "flow" : "Ask AI",

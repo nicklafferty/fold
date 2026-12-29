@@ -86,6 +86,7 @@ enum ModelSetup {
 struct ModelSetupPage: View {
   let look: Look
   @Binding var selected: Provider
+  let catalog: ProviderCatalog
   @State private var states: [Provider: ModelSetup.State] = [:]
   @State private var install: Provider?
   @State private var active: Provider?
@@ -95,14 +96,22 @@ struct ModelSetupPage: View {
     Task {
       let result = await Task.detached { ModelSetup.check(p, action: action) }.value
       states[p] = result
+      catalog.refresh(p, state: result)
       if active == p { active = nil }
     }
   }
-  private func refresh() {
+  private func refresh(force: Bool = false) {
     #if VISUAL_TESTS
       states = [.codex:.ready, .claude:.signedOut, .agy:.missing]
     #else
-      for p in Provider.allCases { start(p,.checking) }
+      for p in Provider.allCases {
+        if force { start(p,.checking) }
+        else if let entry = catalog.entries[p] { states[p] = entry.state }
+        else {
+          states[p] = .checking
+          Task { states[p] = await catalog.load(p).state }
+        }
+      }
     #endif
   }
   @ViewBuilder func action(_ p: Provider, _ state: ModelSetup.State) -> some View {
@@ -141,7 +150,7 @@ struct ModelSetupPage: View {
       HStack {
         Text("You can change models in chat.").foregroundStyle(look.subtle)
         Spacer()
-        Button("Refresh") { refresh() }.disabled(active != nil || states.values.contains(.checking))
+        Button("Refresh") { refresh(force: true) }.disabled(active != nil || states.values.contains(.checking))
       }
       Spacer(minLength: 0)
     }.onAppear { refresh() }

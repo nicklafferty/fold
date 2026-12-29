@@ -148,7 +148,8 @@ struct WritingRequest {
   }
 }
 extension Conversation {
-  var task: WritingTask { forcedTask ?? WritingTask.detect(request, rewrite: rewrite) }
+  private var effectiveRequest: String { evalsEnabled ? comparisonInstruction : request }
+  var task: WritingTask { forcedTask ?? WritingTask.detect(effectiveRequest, rewrite: rewrite || evalsEnabled) }
   func wantsVoice(_ settings: PromptSettings) -> Bool {
     voiceOverride
       ?? (settings.voice && (settings.adaptive == false || task == .voice || task == .edit))
@@ -156,6 +157,8 @@ extension Conversation {
   func build(_ provider: Provider, _ m: Model, _ settings: PromptSettings) throws -> WritingRequest
   {
     let post = m.post
+    let request = effectiveRequest
+    let rewrite = self.rewrite || evalsEnabled
     let guides = try settings.plan(m.site, task: task, request: request)
     let instructions = settings.instructions(m.site, task, guides)
     let smart = settings.adaptive != false
@@ -168,7 +171,7 @@ extension Conversation {
     if !settings.rules(m.site).brief.isEmpty { reasons.append("Site instructions") }
     if !settings.notes.isEmpty { reasons.append("Shared notes") }
     var skipped = guides.skipped
-    let available = turns.filter { $0.complete && $0.provider == provider && $0.id != refiningID }.suffix(settings.history)
+    let available = turns.filter { $0.complete && $0.provider == provider && $0.id != refiningID }.suffix(evalsEnabled ? 0 : settings.history)
     for t in available.reversed() {
       let turn =
         "User: " + t.request + "\n" + t.quotes.map { $0.text }.joined(separator: "\n")

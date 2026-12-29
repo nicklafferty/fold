@@ -23,6 +23,7 @@ enum Mode: String, CaseIterable {
   case changes = "Changes"
 }
 @MainActor final class Model: ObservableObject {
+  let catalog = ProviderCatalog()
   @Published var site = Site.all[0]
   @Published var sites: [Site] = []
   @Published var onboarding = false
@@ -73,6 +74,7 @@ enum Mode: String, CaseIterable {
   func start() {
     guard !started else { return }
     started = true
+    catalog.warm()
     warmEnabled = true
     sites = RepositoryList().read()
     site = sites.first ?? .empty

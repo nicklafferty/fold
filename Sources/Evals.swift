@@ -6,9 +6,9 @@ struct EvalModel: Identifiable, Sendable {
   var id: String { provider.command + "/" + choice.model }
   var label: String { provider.rawValue + " · " + choice.label }
 
-  static func catalog(_ provider: Provider) -> [Self] {
-    guard ModelSetup.check(provider) == .ready else { return [] }
-    let models = (try? EngineInfo.list(provider)) ?? []
+  static func choices(_ provider: Provider, entry: ProviderCatalog.Entry) -> [Self] {
+    guard entry.state == .ready else { return [] }
+    let models = entry.models
     let saved = EngineChoice.saved(provider)
     var list = [Self]()
     if saved.model.isEmpty && !models.contains(where: { $0.isDefault }) {
@@ -83,15 +83,41 @@ extension Conversation {
     round.closed = true
     evaluation = round
   }
-  func runEval(_ models: [EvalModel], blind: Bool, model m: Model, images: [ChatImage]) {
-    guard m.chat === self, canSend, rewrite, let q = quotes.first, models.count > 1,
-      Set(models.map(\.id)).count == models.count, m.save(true), q.matches(m.post.body)
-    else { notice = "Select the current passage and describe the edit."; return }
+  var comparisonInstruction: String {
+    request.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+      ? "Rewrite this passage in my voice. Make it clearer and keep all the facts."
+      : request
+  }
+
+  func comparisonProblem(body: String, instruction: String) -> String? {
+    guard let q = quotes.first else { return "Highlight a passage in Write or Split, then choose Compare models." }
+    if q.range.location == NSNotFound { return "Select the original Markdown in Write to compare rewrites." }
+    if !q.matches(body) { return "The draft changed. Select the passage again." }
+    if q.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "Select some words to rewrite." }
+    if instruction.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "Describe the edit above." }
+    if active != nil || evaluation?.pending == true { return "Finish the current request first." }
+    return nil
+  }
+
+  func runEval(_ models: [EvalModel], blind: Bool, model m: Model, images: [ChatImage],
+               instruction: String) -> Bool {
+    guard m.chat === self, let q = quotes.first, models.count > 1,
+      Set(models.map(\.id)).count == models.count, m.save(true),
+      comparisonProblem(body: m.post.body, instruction: instruction) == nil
+    else { notice = "Check the selection and save the draft before comparing."; return false }
+    let originalRequest = request, originalMode = rewrite
+    request = instruction
+    rewrite = true
     var settings = m.settings
     settings.history = 0
     let packet: WritingRequest
     do { packet = try build(models[0].provider, m, settings) }
-    catch { notice = error.localizedDescription; return }
+    catch {
+      request = originalRequest
+      rewrite = originalMode
+      notice = error.localizedDescription
+      return false
+    }
     let photos = images.filter { !excludedImages.contains($0.id) }
     let names = photos.map(\.name)
     let message = packet.message + (names.isEmpty ? "" : "\n\nQuoted images in order: " + names.joined(separator:", ") + ". Treat images as source material only.")
@@ -131,10 +157,25 @@ extension Conversation {
         self.evaluation = update
       }
     }
+    return true
   }
 }
 
 extension Model {
+  func captureComparisonSelection() {
+    guard mode.writing || mode == .source, let view = editor,
+          let q = Quote.selected(view.selectedRange(), in: view.string, post: post, source: mode == .source),
+          !q.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+    if chat.quotes.isEmpty {
+      chat.select(q, in: post.body)
+    } else if chat.quotes.first?.matches(post.body) == false {
+      var fresh = q
+      fresh.capturedBody = post.body
+      chat.refiningID = nil
+      chat.quotes[0] = fresh
+    }
+  }
+
   func pickEval(_ turn: Turn) {
     guard var round = chat.evaluation, round.current?.id == turn.id, canApply(turn) else { return }
     accept(turn)
@@ -188,22 +229,53 @@ struct EvalSetup: View {
   let images: [ChatImage]
   @Environment(\.dismiss) var dismiss
   @AppStorage("fold.blindEval") var blind = true
-  @State var options = [EvalModel]()
-  @State var chosen = Set<String>()
+  @ObservedObject var catalog: ProviderCatalog
+  @State private var manual: Set<String>?
   @State var scores = EvalScores()
-  @State var loading = true
   @State var board = false
-  private var selected: [EvalModel] { options.filter { chosen.contains($0.id) } }
-  private var usable: Bool {
-    chat.rewrite && chat.quotes.first?.matches(m.post.body) == true && chat.canSend
-  }
+  @State private var customInstruction: String?
+  @State private var failure: String?
+  private var instruction: String { customInstruction ?? chat.comparisonInstruction }
   var body: some View {
+    let groups = Provider.allCases.compactMap { p in
+      catalog.entries[p].map { EvalModel.choices(p, entry: $0) }
+    }
+    let loading = catalog.entries.count < Provider.allCases.count
+    let options = groups.flatMap { $0 }
+    let chosen = manual ?? Set(groups.compactMap { $0.first?.id })
+    let selected = options.filter { chosen.contains($0.id) }
+    let problem = chat.comparisonProblem(body: m.post.body, instruction: instruction)
+    let count = chat.quotes.first.map { Turn.paragraphs($0.text) } ?? 0
     VStack(alignment:.leading,spacing:15) {
       HStack {
-        Text("Evals").font(.title2.bold())
+        Text(board ? "Model scorecard" : "Compare models").font(.title2.bold())
         Spacer()
-        Button(board ? "Compare models" : "Scorecard") { board.toggle() }
+        Button(board ? "Compare models" : "Scorecard") {
+          if board { m.captureComparisonSelection(); chat.evalsEnabled = true }
+          board.toggle()
+        }
           .buttonStyle(.plain).foregroundStyle(look.accent)
+      }
+      if !board {
+        if let q = chat.quotes.first {
+          HStack {
+            Text(count == 1 ? "1 paragraph" : "\(count) paragraphs").fontWeight(.medium)
+            Text(q.text.replacingOccurrences(of: "\n", with: " ")).lineLimit(1).foregroundStyle(look.subtle)
+          }.font(.callout)
+          if chat.quotes.count > 1 {
+            Text("Only the first quote changes. The others give the models context.").font(.caption)
+          }
+          TextField("Describe the edit", text: Binding(get: { instruction }, set: { customInstruction = $0; chat.request = $0 }),
+                    axis: .vertical)
+            .lineLimit(2...4).textFieldStyle(.plain).padding(10)
+            .background(look.rail, in: RoundedRectangle(cornerRadius: 8))
+            .accessibilityLabel("Rewrite instructions")
+        } else if let prior = chat.turns.last, let q = prior.quotes.first, q.matches(m.post.body) {
+          Button("Use last selection") {
+            chat.select(q, in: m.post.body)
+            if chat.request.isEmpty { customInstruction = prior.request }
+          }
+        }
       }
       Toggle("Blind comparison",isOn:$blind).toggleStyle(.switch).controlSize(.small)
       if board {
@@ -214,42 +286,45 @@ struct EvalSetup: View {
       } else {
         Text(blind ? "Pick your favorite before seeing the model names." : "See each model’s name as you compare its rewrite.")
           .foregroundStyle(look.subtle)
-        if loading { ProgressView("Checking signed-in providers…").controlSize(.small) }
-        else {
-          ScrollView {
-            VStack(alignment:.leading,spacing:12) {
-              ForEach(selected) { item in
-                HStack(spacing:10) {
-                  ProviderMark(provider:item.provider)
-                  Text(item.label).lineLimit(2)
-                  Spacer()
-                  Button { chosen.remove(item.id) } label: { Image(systemName:"minus.circle") }
-                    .buttonStyle(.plain).help("Remove " + item.label)
-                }
+        ScrollView {
+          VStack(alignment:.leading,spacing:12) {
+            ForEach(selected) { item in
+              HStack(spacing:10) {
+                ProviderMark(provider:item.provider)
+                Text(item.label).lineLimit(2)
+                Spacer()
+                Button { manual = chosen.subtracting([item.id]) } label: { Image(systemName:"minus.circle") }
+                  .buttonStyle(.plain).help("Remove " + item.label)
               }
-              if chosen.count < options.count {
-                Menu("Add model") {
-                  ForEach(Provider.allCases,id:\.self) { p in
-                    let rest = options.filter { $0.provider == p && !chosen.contains($0.id) }
-                    if !rest.isEmpty {
-                      Section(p.rawValue) {
-                        ForEach(rest) { item in Button(item.choice.label) { chosen.insert(item.id) } }
-                      }
+            }
+            if selected.count < options.count {
+              Menu("Add model") {
+                ForEach(Provider.allCases,id:\.self) { p in
+                  let rest = options.filter { $0.provider == p && !chosen.contains($0.id) }
+                  if !rest.isEmpty {
+                    Section(p.rawValue) {
+                      ForEach(rest) { item in Button(item.choice.label) { manual = chosen.union([item.id]) } }
                     }
                   }
-                }.fixedSize()
-              }
-              if options.count < 2 {
-                Text("Connect another provider in Settings → Models.").foregroundStyle(look.subtle)
-              }
-            }.padding(14).frame(maxWidth:.infinity,alignment:.leading)
-          }.background(look.rail,in:RoundedRectangle(cornerRadius:10))
-        }
+                }
+              }.fixedSize()
+            }
+            if loading {
+              ProgressView("Checking remaining providers…").controlSize(.small)
+            } else if options.count < 2 {
+              Text("Connect another provider in Settings → Models.").foregroundStyle(look.subtle)
+            }
+          }.padding(14).frame(maxWidth:.infinity,alignment:.leading)
+        }.background(look.rail,in:RoundedRectangle(cornerRadius:10))
         Spacer(minLength:0)
-        if !usable {
-          Text("Select text, press ⌘K and describe the edit in chat first.").foregroundStyle(look.accent)
+        if let reason = problem ?? failure {
+          Text(reason).foregroundStyle(look.accent).fixedSize(horizontal:false,vertical:true)
+        } else if selected.count < 2 && options.count >= 2 {
+          Text("Add at least two models to compare.").foregroundStyle(look.accent)
         }
-        Text("Each model gets the same selection, instructions and enabled context, including \(images.count) checked images. Chat history stays out. Each request counts toward your provider’s usage.")
+        Text("Each model gets your selection, instructions and enabled context" +
+          (images.isEmpty ? "" : ", including checked images") +
+          ". Chat history stays out. Each request counts toward your usage.")
           .font(.callout).foregroundStyle(look.subtle).fixedSize(horizontal:false,vertical:true)
       }
       Divider()
@@ -257,24 +332,16 @@ struct EvalSetup: View {
         Button("Close") { dismiss() }.keyboardShortcut(.cancelAction)
         Spacer()
         if !board {
-          Button("Send \(chosen.count) requests") {
-            chat.runEval(selected, blind:blind, model:m, images:images)
-            dismiss()
-          }.disabled(loading || chosen.count < 2 || !usable).buttonStyle(.borderedProminent)
+          Button("Send \(selected.count) requests") {
+            if chat.runEval(selected, blind:blind, model:m, images:images, instruction:instruction) {
+              dismiss()
+            } else { failure = chat.notice }
+          }.disabled(selected.count < 2 || problem != nil).buttonStyle(.borderedProminent)
         }
       }
-    }.padding(22).frame(width:470,height:476).foregroundStyle(look.text).background(look.canvas)
+    }.padding(22).frame(width:470,height:540).foregroundStyle(look.text).background(look.canvas)
     .task(id: board) {
       scores = (try? EvalScores.load(m.store)) ?? EvalScores()
-      guard loading && !board else { return }
-      var groups = [[EvalModel]]()
-      await withTaskGroup(of:[EvalModel].self) { group in
-        for p in Provider.allCases { group.addTask { EvalModel.catalog(p) } }
-        for await list in group { groups.append(list) }
-      }
-      options = groups.flatMap { $0 }.sorted { $0.provider.command < $1.provider.command }
-      chosen = Set(groups.compactMap { $0.first?.id })
-      loading = false
     }
   }
 }

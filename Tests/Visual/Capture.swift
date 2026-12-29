@@ -425,8 +425,22 @@ import WebKit
     let candidates = [EvalModel(provider:.codex,choice:EngineChoice(model:"gpt",title:"GPT-6.3-Astra")),
                       EvalModel(provider:.claude,choice:EngineChoice(model:"opus",title:"Opus 5.6")),
                       EvalModel(provider:.agy,choice:EngineChoice(title:"Automatic"))]
-    try await render("chat-eval-start","Choose models for a comparison", EvalSetup(m:m, chat:chat, look:.midnight,
-      images:[],options:candidates,chosen:Set(candidates.map(\.id)),loading:false),470,476)
+    let catalog = ProviderCatalog(entries: Dictionary(uniqueKeysWithValues: candidates.map { item in
+      (item.provider, ProviderCatalog.Entry(state:.ready,models:[
+        EngineInfo(id:item.choice.model.isEmpty ? "demo" : item.choice.model,title:item.choice.title,efforts:[],isDefault:!item.choice.model.isEmpty)
+      ]))
+    }))
+    chat.evalsEnabled = true
+    let evalPassage = p.body.components(separatedBy:"\n\n").prefix(3).joined(separator:"\n\n")
+    chat.quotes = [Quote.rendered(evalPassage,body:p.body)!]
+    chat.rewrite = false
+    chat.request = ""
+    try await render("chat-eval-start","Compare three paragraphs with default instructions",
+      EvalSetup(m:m, chat:chat, look:.paper,images:[],catalog:catalog),470,540,look:.paper)
+    try await desk("chat-eval-enabled","See that comparisons are enabled",.paper)
+    chat.quotes = [q]
+    chat.rewrite = true
+    chat.request = "Can you tighten this sentence?"
     for blind in [true,false] {
       var round = EditEval(blind:blind,total:3,request:chat.request)
       round.finished = 3
@@ -438,6 +452,7 @@ import WebKit
       try await desk(blind ? "chat-eval-blind" : "chat-eval-named","Compare rewrites inline")
       chat.evaluation = nil
     }
+    chat.evalsEnabled = false
     chat.add(Quote.rendered("![Traffic chart](/images/chart.png)", body: p.body)!)
     try await desk("chat-image", "Include an image reference")
     let refs = list.dropFirst().prefix(6).map { Reference(site: site, post: $0) }

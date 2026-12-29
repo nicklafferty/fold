@@ -71,7 +71,37 @@ private struct SentMessage: View {
 }
 
 struct AssistantPanel: View {
+  @AppStorage("fold.blindEval") private var blind = true
   @State private var showEval = false
+  private func compareModels() {
+    guard !preparing, chat.active == nil, chat.evaluation?.pending != true else { return }
+    m.captureComparisonSelection()
+    chat.evalsEnabled = true
+    showBoard = false
+    showEval = true
+  }
+  private var evalControls: some View {
+    HStack(spacing: 6) {
+      HStack(spacing: 6) {
+        Button(action: compareModels) {
+          Label((chat.evaluation?.pending == true ? chat.evaluation?.blind ?? blind : blind)
+            ? "Evals on · Blind" : "Evals on · Named", systemImage: "rectangle.split.2x1")
+        }.actionPointer().help("Choose models and comparison mode")
+        Button { chat.evalsEnabled = false } label: {
+          Image(systemName: "xmark").font(.system(size: 10, weight: .semibold))
+            .frame(width: 18, height: 22).contentShape(Rectangle())
+        }.actionPointer().accessibilityLabel("Turn off Evals").help("Turn off Evals")
+      }.font(.system(size: 12, weight: .semibold)).foregroundStyle(look.accent)
+        .padding(.leading, 9).padding(.trailing, 5).frame(height: 28)
+        .background(look.accent.opacity(0.13), in: Capsule())
+      Spacer(minLength: 0)
+      Button(action: compareModels) {
+        Text("Compare…").fontWeight(.semibold).padding(.horizontal, 10).frame(height: 28)
+          .foregroundStyle(look.canvas).background(look.accent, in: Capsule())
+      }.actionPointer().disabled(preparing).keyboardShortcut(.return, modifiers: .command)
+        .help("Review models before sending  ⌘Return")
+    }
+  }
   @State private var showBoard = false
   @State private var checkMeaning = false
   @State private var imageEdit: ImageEdit?
@@ -85,12 +115,13 @@ struct AssistantPanel: View {
     return attachments.photos.filter { !chat.excludedImages.contains($0.id) }
   }
   private var editingImage: Bool {
-    guard !imageQuotes.isEmpty, chat.refining == nil else { return false }
+    guard !chat.evalsEnabled, !imageQuotes.isEmpty, chat.refining == nil else { return false }
     if let imageOverride { return imageOverride }
     let text = chat.quotes.first?.text.trimmingCharacters(in:.whitespacesAndNewlines) ?? ""
     return ImageIntent.matches(chat.request, imageOnly:chat.quotes.count == 1 && text.hasPrefix("![") && text.hasSuffix(")"))
   }
   private func sendMessage() {
+    if chat.evalsEnabled { compareModels(); return }
     guard !preparing, chat.canSend else { return }
     if editingImage {
       guard provider == .codex, checkedPhotos.count == 1, let photo = checkedPhotos.first else { return }
@@ -122,7 +153,7 @@ struct AssistantPanel: View {
               }.contentShape(Rectangle()).font(.caption)
             }.actionPointer().help((excluded ? "Attach " : "Exclude ") + photo.id)
               .accessibilityValue(excluded ? "Excluded" : "Attached")
-            if !excluded && provider == .codex {
+            if !chat.evalsEnabled && !excluded && provider == .codex {
               Button("Edit image…") {
                 do { imageEdit = try ImageEdit(photo, quotes: chat.quotes, model: m) }
                 catch { chat.notice = error.localizedDescription }
@@ -168,7 +199,7 @@ struct AssistantPanel: View {
     ModelMenu(look: look, provider: provider, engines: engines, choice: choice, providers: providers,
       selectProvider: { provider = $0 }, selectModel: choose, more: {
         if providers { m.settingsTab = .models; m.showSettings = true }
-        else { reload = UUID() }
+        else { m.catalog.refresh(provider); reload = UUID() }
       })
   }
   private var modelTitle: String {
@@ -214,12 +245,12 @@ struct AssistantPanel: View {
           choice = EngineChoice.saved(engine)
           engines = []
           catalogError = ""
-          do {
-            let list = try await Task.detached { try EngineInfo.list(engine) }.value
-            guard !Task.isCancelled else { return }
-            engines = list
-            if current == nil && !choice.model.isEmpty { choose(EngineChoice()) }
-          } catch { if !Task.isCancelled { catalogError = error.localizedDescription } }
+          let entry = await m.catalog.load(engine)
+          guard !Task.isCancelled else { return }
+          engines = entry.models
+          if engines.isEmpty {
+            catalogError = entry.problem ?? "Check " + engine.rawValue + " in Settings → Models."
+          } else if current == nil && !choice.model.isEmpty { choose(EngineChoice()) }
         #endif
       }
   }
@@ -240,6 +271,7 @@ struct AssistantPanel: View {
         Button {
           chat.skipEval()
           chat.evaluation = nil
+          chat.evalsEnabled = false
           chat.refiningID = nil
           chat.turns = []
           chat.expandedMessages = []
@@ -265,7 +297,11 @@ struct AssistantPanel: View {
       ScrollViewReader { proxy in
         ScrollView {
           LazyVStack(alignment: .leading, spacing: 19) {
-            if chat.turns.isEmpty && chat.evaluation == nil {
+            if chat.turns.isEmpty && chat.evaluation == nil && chat.evalsEnabled {
+              Text("Compare rewrites").font(.system(size: 19, weight: .semibold))
+              Text("Select a passage and choose Compare. You can review the instructions and models before sending.")
+                .foregroundStyle(look.subtle).lineSpacing(3)
+            } else if chat.turns.isEmpty && chat.evaluation == nil {
               VStack(alignment: .leading, spacing: 12) {
                 Text(chat.rewrite ? "Edit your selection" : "Ask about this draft").font(.system(size: 19, weight: .semibold))
                 Text(chat.rewrite ? "Describe the change. You’ll see the new wording before you approve it." : "Select text and press ⌘K to edit it here. Choose Ask to discuss it instead.")
@@ -379,7 +415,7 @@ struct AssistantPanel: View {
       .sheet(isPresented: $showEval) {
         EvalSetup(m:m, chat:chat, look:look,
           images: imageIDs == attachments.ids ? attachments.photos.filter { !chat.excludedImages.contains($0.id) } : [],
-          board: showBoard)
+          catalog: m.catalog, board: showBoard)
       }
       .sheet(item: $imageEdit) { target in
         ImageEditPanel(m: m, target: target, choice: choice, instruction: chat.request)
@@ -484,27 +520,24 @@ struct AssistantPanel: View {
           }.actionPointer().disabled(preparing || chat.active != nil || !m.canApply(prior))
             .help("Send a new request for the entire selection using your enabled voice context")
         }
-      } else if chat.rewrite {
+      } else if chat.evalsEnabled || chat.rewrite {
         HStack {
-          Text(chat.quotes.isEmpty ? "Rewrite entire post" :
+          Text(chat.quotes.isEmpty ? (chat.evalsEnabled ? "Highlight a passage to compare rewrites" : "Rewrite entire post") :
             (chat.quotes.count == 1 ? "Only your selection will change" : "Only the first quote will change"))
             .foregroundStyle(look.accent).font(.caption)
           Spacer()
-          if !chat.quotes.isEmpty {
-            Button("Evals…") { showBoard = false; showEval = true }
-              .font(.system(size:12,weight:.semibold)).foregroundStyle(look.accent)
-              .disabled(preparing || chat.evaluation?.pending == true || chat.active != nil)
-          }
         }
       }
       TextField(
-        editingImage ? "Describe the image change…" : chat.refining != nil ? "What should change this time?" : chat.rewrite ? "Describe the edit…" : "Ask a question…", text: $chat.request,
+        chat.evalsEnabled ? "Describe the rewrite or use the default…" : editingImage ? "Describe the image change…" : chat.refining != nil ? "What should change this time?" : chat.rewrite ? "Describe the edit…" : "Ask a question…", text: $chat.request,
         axis: .vertical
       ).lineLimit(3...8).textFieldStyle(.plain).focused($focused).onSubmit {
         sendMessage()
       }
-      if !catalogError.isEmpty { Text(catalogError).font(.caption).lineLimit(2) }
-      enginePicker
+      if !chat.evalsEnabled {
+        if !catalogError.isEmpty { Text(catalogError).font(.caption).lineLimit(2) }
+        enginePicker
+      }
       Divider()
       HStack(spacing: 10) {
         Button {
@@ -512,46 +545,10 @@ struct AssistantPanel: View {
         } label: {
           Image(systemName: "plus.circle").font(.system(size: 17))
         }.actionPointer().help("Add context").popover(isPresented: $context) { ContextPicker(m: m, chat: chat) }
-        Button { showProviders.toggle() } label: {
-          HStack(spacing: 6) {
-            ProviderMark(provider: provider, size: 15)
-            Text(provider.rawValue).font(.system(size: 12, weight: .medium))
-            Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold))
-          }.padding(.horizontal, 8).frame(height: 26)
-            .background(look.selection, in: RoundedRectangle(cornerRadius: 7))
-        }.actionPointer().help("Choose a chat provider").popover(isPresented: $showProviders, arrowEdge: .top) { choices(true) }
-        Menu {
-          Button("Evals…") { showBoard = false; showEval = true }.disabled(preparing)
-          Button("Scorecard…") { showBoard = true; showEval = true }
-          Divider()
-          if !imageQuotes.isEmpty {
-            Button("Edit image") { chat.refiningID = nil; imageOverride = true }
-            Button("Detect automatically") { imageOverride = nil }
-          }
-          Button("Ask a question") { imageOverride = false; chat.refiningID = nil; chat.rewrite = false }
-          Button(chat.quotes.isEmpty ? "Rewrite entire post" : "Edit selection") { imageOverride = false; chat.rewrite = true }
-            .disabled(chat.quotes.first?.range.location == NSNotFound)
-        } label: {
-          Text(editingImage ? "Edit image" : chat.rewrite ? "Rewrite" : "Ask")
-        }
-        .menuStyle(.borderlessButton).fixedSize().help("Ask or rewrite")
-        Spacer()
-        if editingImage && provider != .codex {
-          Button("Use Codex") { provider = .codex }.foregroundStyle(look.accent)
-        } else if chat.active != nil {
-          Button {
-            chat.stop()
-          } label: {
-            Image(systemName: "stop.circle.fill").font(.title2)
-          }.actionPointer().help("Stop response")
+        if chat.evalsEnabled {
+          evalControls
         } else {
-          Button {
-            sendMessage()
-          } label: {
-            Image(systemName: "arrow.up.circle.fill").font(.system(size: 25)).foregroundStyle(
-              chat.canSend && !preparing && (!editingImage || checkedPhotos.count == 1) ? look.accent : look.subtle)
-          }.actionPointer().disabled(!chat.canSend || preparing || (editingImage && checkedPhotos.count != 1)).keyboardShortcut(.return, modifiers: .command).help(
-            "Send ⌘Return")
+          singleSendControls
         }
       }
     }.padding(13).background(look.canvas, in: RoundedRectangle(cornerRadius: 14)).overlay(
@@ -559,7 +556,67 @@ struct AssistantPanel: View {
         focused ? look.accent.opacity(0.6) : look.text.opacity(0.16))
     )
     .padding(12)
+  }
 
+  @ViewBuilder private var singleSendControls: some View {
+    Button { showProviders.toggle() } label: {
+      HStack(spacing: 6) {
+        ProviderMark(provider: provider, size: 15)
+        Text(provider.rawValue).font(.system(size: 12, weight: .medium))
+        Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold))
+      }.padding(.horizontal, 8).frame(height: 26)
+        .background(look.selection, in: RoundedRectangle(cornerRadius: 7))
+    }.actionPointer().help("Choose a chat provider").popover(isPresented: $showProviders, arrowEdge: .top) { choices(true) }
+    Menu {
+      if !imageQuotes.isEmpty {
+        Button("Edit image") { chat.refiningID = nil; imageOverride = true }
+        Button("Detect automatically") { imageOverride = nil }
+      }
+      Button("Ask a question") { imageOverride = false; chat.refiningID = nil; chat.rewrite = false }
+      Button(chat.quotes.isEmpty ? "Rewrite entire post" : "Edit selection") { imageOverride = false; chat.rewrite = true }
+        .disabled(chat.quotes.first?.range.location == NSNotFound)
+    } label: {
+      Text(editingImage ? "Edit image" : chat.rewrite ? "Rewrite" : "Ask")
+    }
+    .menuStyle(.borderlessButton).fixedSize().help("Ask or rewrite")
+    Spacer()
+    if editingImage && provider != .codex {
+      Button("Use Codex") { provider = .codex }.foregroundStyle(look.accent)
+    } else if chat.active != nil {
+      Button {
+        chat.stop()
+      } label: {
+        Image(systemName: "stop.circle.fill").font(.title2)
+      }.actionPointer().help("Stop response")
+    } else {
+      HStack(spacing: 2) {
+        if !editingImage {
+          Menu {
+            Button(action: compareModels) { Label("Compare models…", systemImage: "rectangle.split.2x1") }
+              .disabled(preparing)
+            Button {
+              showBoard = true
+              showEval = true
+            } label: { Label("Model scorecard…", systemImage: "chart.bar") }
+          } label: {
+            Image(systemName: "chevron.down").font(.system(size: 11, weight: .semibold))
+              .frame(width: 22, height: 26).contentShape(Rectangle())
+          }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+            .actionPointer().accessibilityLabel("Send options")
+            .help("Compare models or view your scorecard")
+        }
+        Button {
+          sendMessage()
+        } label: {
+          Image(systemName: "arrow.up.circle.fill").font(.system(size: 25)).foregroundStyle(
+            chat.canSend && !preparing && (!editingImage || checkedPhotos.count == 1) ? look.accent : look.subtle)
+        }.actionPointer().disabled(!chat.canSend || preparing || (editingImage && checkedPhotos.count != 1)).keyboardShortcut(.return, modifiers: .command).help(
+          "Send ⌘Return")
+      }
+      .padding(.leading, editingImage ? 0 : 5)
+      .padding(.trailing, editingImage ? 0 : 2)
+      .background(editingImage ? Color.clear : look.selection, in: Capsule())
+    }
   }
   func chip(_ symbol: String, _ label: String, remove: @escaping () -> Void) -> some View {
     HStack {

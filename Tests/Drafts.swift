@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import Foundation
+import Synchronization
 
 @main struct Drafts {
   @MainActor static func checkHighlights() {
@@ -46,6 +47,8 @@ import Foundation
       precondition(!group.pages.isEmpty && group.pages.allSatisfy { $0.group == group })
     }
     checkHighlights()
+    await checkProviderCatalog()
+    checkComparisonSelection()
     try await LocalReviewTests.run()
     try checkArtwork()
     try await checkEditUndo()
@@ -766,5 +769,67 @@ extension Drafts {
       precondition(view.string == expected && m.post.body == expected)
     }
     print("Accepted AI rewrite, typing, native undo and redo passed")
+  }
+}
+
+extension Drafts {
+  @MainActor static func checkProviderCatalog() async {
+    let counts = Mutex([Provider:Int]())
+    let cache = ProviderCatalog { provider, known in
+      counts.withLock { $0[provider, default: 0] += 1 }
+      return ProviderCatalog.Entry(state: known ?? .ready,
+        models: [EngineInfo(id: "example", title: "Example", efforts: [], isDefault: true)])
+    }
+    cache.warm()
+    cache.warm()
+    for _ in 0..<10 {
+      for provider in Provider.allCases {
+        let entry = await cache.load(provider)
+        precondition(EvalModel.choices(provider, entry: entry).count == 1)
+      }
+    }
+    precondition(cache.entries.count == Provider.allCases.count)
+    precondition(counts.withLock { $0.values.allSatisfy { $0 == 1 } })
+    cache.refresh(.codex, state: .signedOut)
+    let signedOut = await cache.load(.codex)
+    precondition(EvalModel.choices(.codex, entry: signedOut).isEmpty)
+    cache.refresh(.codex, state: .ready)
+    let signedIn = await cache.load(.codex)
+    precondition(EvalModel.choices(.codex, entry: signedIn).count == 1)
+    precondition(counts.withLock { $0[.codex] == 3 && $0[.claude] == 1 && $0[.agy] == 1 })
+    print("Session catalog, shared requests and provider-specific refresh passed")
+  }
+}
+
+extension Drafts {
+  @MainActor static func checkComparisonSelection() {
+    let model = Model()
+    model.store = Store(root: PreviewWorkspace.temporary())
+    defer { try? FileManager.default.removeItem(at:model.store.root) }
+    let passage = "First 🍎.\n\nSecond.\n\nThird."
+    let file = Post("content/blog/selection.md","Start.\n\n" + passage + "\n\nEnd.")
+    model.open(file)
+    let editor = NSTextView()
+    model.editor = editor
+    editor.string = file.body
+    let chat = model.chat
+    precondition(chat.comparisonProblem(body:file.body, instruction:chat.comparisonInstruction) != nil)
+    editor.setSelectedRange((file.body as NSString).range(of:passage))
+    model.captureComparisonSelection()
+    chat.rewrite = false
+    precondition(chat.quotes.count == 1 && chat.quotes[0].text == passage)
+    precondition(chat.request.isEmpty && !chat.comparisonInstruction.isEmpty)
+    chat.evalsEnabled = true
+    precondition(chat.task == WritingTask.detect(chat.comparisonInstruction, rewrite: true))
+    let preview = try! chat.build(.codex, model, model.settings)
+    precondition(preview.message.contains(chat.comparisonInstruction) && preview.message.contains(passage))
+    chat.evalsEnabled = false
+    precondition(!chat.rewrite && chat.request.isEmpty)
+    precondition(chat.comparisonProblem(body:file.body, instruction:chat.comparisonInstruction) == nil)
+    precondition(chat.comparisonProblem(body:file.body, instruction:" ") != nil)
+    precondition(chat.comparisonProblem(body:file.body + "!", instruction:chat.comparisonInstruction) != nil)
+    chat.request = "Be specific"
+    precondition(chat.comparisonInstruction == chat.request)
+    print("Direct three-paragraph comparison, default prompt and stale selection checks passed")
   }
 }

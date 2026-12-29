@@ -13,7 +13,7 @@ struct GuideSummary: View {
   @State var error = ""
   var key: String {
     [
-      provider.rawValue, chat.request, chat.task.rawValue, String(chat.rewrite),
+      provider.rawValue, chat.request, chat.task.rawValue, String(chat.rewrite), String(chat.evalsEnabled),
       String(chat.turns.count), String(chat.active == nil),
       String(chat.fullOverride ?? m.settings.full), String(chat.wantsVoice(m.settings)),
       chat.refs.map { $0.id }.joined(), chat.quotes.map { $0.id.uuidString }.joined(), m.status,
@@ -108,7 +108,7 @@ struct GuideSummary: View {
           {
             Button("Add the opening as a quote") { chat.addOpening(m.post) }.foregroundStyle(
               look.accent)
-          } else if !chat.rewrite
+          } else if !chat.evalsEnabled && !chat.rewrite
             && (chat.task != .general
               || chat.request.range(
                 of: #"(?i)\b(article|draft|post|this)\b"#, options: .regularExpression) != nil)
