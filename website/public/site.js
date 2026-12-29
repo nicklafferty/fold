@@ -8,7 +8,6 @@ const captions = {
   'library': 'Find a draft across all your sites and pin it so you can pick up where you left off.',
   'push': 'Save time by sending updates to several posts in one GitHub pull request.',
   'history': 'Track your changes line by line across every document and restore an earlier version when you need it.',
-  'history-diff': 'Catch accidental deletions by seeing each removed line alongside the text you kept and added.'
 }
 controls.hidden = false
 for (const button of controls.children) {
