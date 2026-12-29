@@ -71,6 +71,8 @@ struct Turn: Identifiable {
 @MainActor final class Conversation: ObservableObject {
   @Published var evaluation: EditEval?
   @Published var evalsEnabled = false
+  enum EvalSheet { case comparison, scorecard }
+  @Published var requestedEvalSheet: EvalSheet?
   @Published var request = ""
   @Published var refiningID: UUID?
   var refining: Turn? {

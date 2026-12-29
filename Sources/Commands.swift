@@ -3,6 +3,7 @@ import WebKit
 
 enum DeskAction: String, CaseIterable {
   case chat = "Ask AI about this post"
+  case scorecard = "Model scorecard"
   case split = "Open Split"
   case write = "Open Write"
   case newPost = "New post"
@@ -33,6 +34,7 @@ enum DeskAction: String, CaseIterable {
     switch self {
     case .polish: return "wand.and.stars"
     case .push: return "arrow.up"
+    case .scorecard: return "chart.bar"
     case .chat: return "bubble.left"
     case .split: return "rectangle.split.2x1"
     case .write: return "pencil"
@@ -69,6 +71,7 @@ enum DeskAction: String, CaseIterable {
     case .reviewCard: return "decider local review thumbnail crop social og"
     case .hero: return "cover artwork picture"
     case .social: return "og og:image open graph share card artwork"
+    case .scorecard: return "evals scoreboard rankings wins picks blind comparisons"
     case .chat: return "chat assistant question"
     case .split: return "live preview website side by side"
     case .write: return "editor focus close split"
@@ -79,6 +82,7 @@ enum DeskAction: String, CaseIterable {
   }
   var shortcut: String {
     switch self {
+    case .push: return "⌘P"
     case .write: return "⌘["
     case .split: return "⌘]"
     case .newPost: return "⌘N"
@@ -136,8 +140,9 @@ extension Model {
   }
   func perform(_ action: DeskAction) {
     switch action {
-    case .chat:
+    case .chat, .scorecard:
       if mode == .topics { navigate(.write) }
+      if action == .scorecard { chat.requestedEvalSheet = .scorecard }
       assistant = true
       chat.focus = UUID()
     case .polish:

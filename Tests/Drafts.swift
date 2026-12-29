@@ -839,7 +839,14 @@ extension Drafts {
     let passage = "First 🍎.\n\nSecond.\n\nThird."
     let file = Post("content/blog/selection.md","Start.\n\n" + passage + "\n\nEnd.")
     model.open(file)
-    let editor = NSTextView()
+    let editor = WritingView()
+    let window = NSWindow(contentRect:NSRect(x:0,y:0,width:500,height:300),styleMask:.titled,backing:.buffered,defer:false)
+    window.contentView = editor
+    let coordinator = Manuscript(text:.constant(file.body),source:false,model:model,chat:model.chat,
+      look:.midnight,highlight:false,style:model.highlightStyle,stats:model.stats,analyzed:model.analyzed).makeCoordinator()
+    defer { withExtendedLifetime(coordinator) {} }
+    editor.delegate = coordinator
+    window.makeFirstResponder(editor)
     model.editor = editor
     editor.string = file.body
     let chat = model.chat
@@ -860,6 +867,21 @@ extension Drafts {
     precondition(chat.comparisonProblem(body:file.body + "!", instruction:chat.comparisonInstruction) != nil)
     chat.request = "Be specific"
     precondition(chat.comparisonInstruction == chat.request)
+    editor.setSelectedRange(NSRange(location:(file.body as NSString).range(of:"🍎").location, length:0))
+    let shortcut = NSEvent.keyEvent(with:.keyDown,location:.zero,modifierFlags:.command,timestamp:0,
+      windowNumber:window.windowNumber,context:nil,characters:"e",charactersIgnoringModifiers:"e",
+      isARepeat:false,keyCode:14)!
+    precondition(window.performKeyEquivalent(with:shortcut))
+    precondition(chat.requestedEvalSheet == .comparison && model.assistant && chat.request == "Be specific")
+    precondition(chat.quotes.first?.text == "First 🍎." && chat.quotes.first?.range == editor.selectedRange())
+    chat.requestedEvalSheet = nil
+    editor.setSelectedRange((file.body as NSString).range(of:passage))
+    model.comparePassage()
+    precondition(chat.requestedEvalSheet == .comparison && chat.quotes.count == 1 && chat.quotes.first?.text == passage)
+    chat.requestedEvalSheet = nil
+    editor.setSelectedRange(NSRange(location:7,length:0))
+    model.comparePassage()
+    precondition(chat.requestedEvalSheet == nil && model.error != nil && chat.quotes.first?.text == passage)
     print("Direct three-paragraph comparison, default prompt and stale selection checks passed")
   }
 }

@@ -413,6 +413,15 @@ struct AssistantPanel: View {
       .onChange(of: m.showSettings) { if !m.showSettings { reload = UUID() } }
       .onAppear { focused = true }
       .onChange(of: chat.focus) { focused = true }
+      .onChange(of: preparing && chat.requestedEvalSheet == .comparison ? nil : chat.requestedEvalSheet,
+                initial: true) { _, sheet in
+        guard let sheet else { return }
+        chat.requestedEvalSheet = nil
+        switch sheet {
+        case .comparison: compareModels()
+        case .scorecard: showBoard = true; showEval = true
+        }
+      }
       .sheet(isPresented: $showEval) {
         EvalSetup(m:m, chat:chat, look:look,
           images: imageIDs == attachments.ids ? attachments.photos.filter { !chat.excludedImages.contains($0.id) } : [],
@@ -605,7 +614,7 @@ struct AssistantPanel: View {
               .frame(width: 22, height: 26).contentShape(Rectangle())
           }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
             .actionPointer().accessibilityLabel("Send options")
-            .help("Compare models or view your scorecard")
+            .help("Compare models (⌘E) or view your scorecard")
         }
         Button {
           sendMessage()

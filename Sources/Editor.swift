@@ -104,6 +104,17 @@ final class WritingView: NSTextView {
     return NSRect(
       x: rect.minX.rounded(), y: rect.minY.rounded(), width: 2, height: rect.height.rounded())
   }
+  override func performKeyEquivalent(with event: NSEvent) -> Bool {
+    // Override Use Selection for Find only when the manuscript has focus.
+    if window?.firstResponder === self,
+       event.modifierFlags.intersection([.command, .shift, .control, .option]) == .command,
+       event.charactersIgnoringModifiers?.lowercased() == "e",
+       let model = (delegate as? Manuscript.Delegate)?.owner.model, model.editor === self {
+      if !event.isARepeat { model.comparePassage() }
+      return true
+    }
+    return super.performKeyEquivalent(with: event)
+  }
   override func keyDown(with event: NSEvent) {
     let animate =
       (123...126).contains(event.keyCode) && !event.modifierFlags.contains(.shift)

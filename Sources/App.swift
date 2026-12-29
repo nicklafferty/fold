@@ -193,14 +193,24 @@ struct Desk: View {
       Button("Review") { m.perform(.polish) }
         .font(.system(size: 12, weight: .semibold))
         .foregroundStyle(look.accent).toolbarHint("Review & Polish").disabled(m.selected == nil)
+      let count = m.changeCount(m.site)
       Button {
-        if m.save(true) { m.confirm = true }
+        m.perform(.push)
       } label: {
-        Label("Push", systemImage: "arrow.up").font(
-          .system(size: 12, weight: .medium)
-        ).padding(.horizontal, 12).padding(.vertical, 7).foregroundStyle(.white).background(
+        HStack(spacing: 6) {
+          Label("Push", systemImage: "arrow.up")
+          if count > 0 {
+            Text(String(count)).font(.system(size: 11, weight: .bold)).monospacedDigit()
+              .padding(.horizontal, 4).frame(minWidth: 17, minHeight: 17)
+              .background(.white.opacity(0.22), in: Capsule())
+          }
+        }.font(.system(size: 12, weight: .medium)).fixedSize()
+          .padding(.leading, 12).padding(.trailing, count > 0 ? 7 : 12).frame(height: 29)
+          .foregroundStyle(.white).background(
           look == .midnight ? .indigo : ink, in: RoundedRectangle(cornerRadius: 6))
-      }.toolbarHint("Push to GitHub", .push, align: .trailing).disabled(!m.changed && m.dirty.isEmpty)
+      }.accessibilityLabel("Push to GitHub")
+        .accessibilityValue(count == 1 ? "1 unpushed post" : "\(count) unpushed posts")
+        .toolbarHint("Push to GitHub", .push, align: .trailing).disabled(!m.changed && m.dirty.isEmpty)
     }.padding(.horizontal, 22).frame(height: 51)
   }
   @ViewBuilder var content: some View {
@@ -468,6 +478,11 @@ struct Desk: View {
           model.showSettings = true
         }.keyboardShortcut(
           ",", modifiers: .command)
+      }
+      CommandGroup(replacing: .printItem) {
+        Button("Push to GitHub…") { model.perform(.push) }
+          .keyboardShortcut("p")
+          .disabled(!model.canSwitchSite || (!model.changed && model.dirty.isEmpty))
       }
       CommandGroup(replacing: .saveItem) {
         Button("Refresh from GitHub") { model.load(model.site, refresh: true) }

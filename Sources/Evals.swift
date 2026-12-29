@@ -164,6 +164,32 @@ extension Conversation {
 }
 
 extension Model {
+  func comparePassage() {
+    guard selected != nil, canSwitchSite, mode.writing || mode == .source,
+          let view = editor, chat.active == nil, chat.evaluation?.pending != true else { return }
+    var range = view.selectedRange()
+    if range.length == 0 {
+      let text = view.string as NSString
+      guard range.location <= text.length else { return }
+      var start = 0, end = 0
+      text.getParagraphStart(&start, end: nil, contentsEnd: &end, for: range)
+      range = NSRange(location: start, length: end - start)
+    }
+    guard var quote = Quote.selected(range, in: view.string, post: post, source: mode == .source),
+          !quote.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+      error = "Place the cursor in a paragraph or select text inside the article body."
+      return
+    }
+    quote.capturedBody = post.body
+    chat.refiningID = nil
+    let context = chat.quotes.dropFirst().filter { $0.range != quote.range }
+    chat.quotes = [quote] + context
+    chat.rewrite = true
+    view.setSelectedRange(range)
+    chat.requestedEvalSheet = .comparison
+    perform(.chat)
+  }
+
   func captureComparisonSelection() {
     guard mode.writing || mode == .source, let view = editor,
           let q = Quote.selected(view.selectedRange(), in: view.string, post: post, source: mode == .source),

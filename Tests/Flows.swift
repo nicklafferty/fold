@@ -390,6 +390,15 @@ import SwiftUI
       search.query = query
       try check("Command palette • " + query, search.current == mode && !mode.shortcut.isEmpty)
     }
+    for term in ["model scorecard", "evals", "scoreboard"] {
+      search.query = term
+      try check("Scorecard search • " + term, search.current == .scorecard)
+    }
+    model.perform(.scorecard)
+    try check("Open scores without starting an eval", model.assistant && model.chat.requestedEvalSheet == .scorecard
+      && !model.chat.evalsEnabled && model.chat.active == nil && model.chat.quotes.isEmpty)
+    model.chat.requestedEvalSheet = nil
+    model.assistant = false
     search.query = "og:image"
     try check("OG image command", search.current == .social)
     search.query = "cover"

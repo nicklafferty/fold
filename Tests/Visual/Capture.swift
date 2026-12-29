@@ -311,8 +311,10 @@ import WebKit
     flow = "Find a post"
     try await desk("library-all", "Browse the blog")
     m.dirty = [list[1].path]
+    m.unpushed[m.site] = m.dirty
     m.updateShelf(m.shelf.toggling(list[2].path))
     try await desk("library-working", "Keep drafts and pinned posts nearby")
+    m.unpushed[m.site] = []
     try await desk("library-topics", "Browse by topic")
     try await desk("library-dates", "Browse by month")
     m.dirty = []

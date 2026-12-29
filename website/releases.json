@@ -1,4 +1,12 @@
 [
+  ["0.6.8", "2026-12-29", "Compare a paragraph with ⌘E", [
+    "Place your cursor in a paragraph and press ⌘E to open Compare models. Select a sentence or several paragraphs first to compare just that text. You choose when to send it.",
+    "Press ⌘K with no text selected and choose Model scorecard to see which models you pick most often.",
+    "The number on Push shows how many posts on the current site have edits you haven’t pushed. Press ⌘P to review the posts and choose which ones to include in a pull request."
+  ], [
+    ["before", "The command palette lists Open Split directly below Ask AI about this post."],
+    ["after", "Model scorecard is now the second command in the palette."]
+  ]],
   ["0.6.7", "2026-12-29", "Keep chat open while you compare rewrites", [
     "Your prompt stays beside the article so you can check each rewrite against what you asked for.",
     "A checkmark and a solid highlight show which version you’re reading. Choose Original to look back at your draft or All versions to compare rewrites side by side.",

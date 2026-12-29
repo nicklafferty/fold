@@ -26,6 +26,8 @@ struct ShortcutList: View {
         ("Write", DeskAction.write.shortcut), ("Split with website preview", DeskAction.split.shortcut),
         ("Show or hide the sidebar", DeskAction.library.shortcut),
         ("Open commands or quote a selection in chat", "⌘K"),
+        ("Compare models on the selection or current paragraph", "⌘E"),
+        ("Open Push to review changes", DeskAction.push.shortcut),
         ("Settings", DeskAction.settings.shortcut)
       ]),
       Section("Sites", siteRows),
