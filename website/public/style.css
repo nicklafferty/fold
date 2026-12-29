@@ -12,6 +12,8 @@ h1,h2{font:normal clamp(52px,8vw,118px)/1.03 "Times New Roman",serif;letter-spac
 em{color:#7053b0}
 p{color:#565462;margin:10px 0 0}
 .hero p{font-size:clamp(16px,1.5vw,21px);letter-spacing:-.025em;margin:22px auto 28px;max-width:640px;text-wrap:balance}
+.hero p span{display:inline-block}
+.hero kbd{font:inherit;letter-spacing:inherit;background:none;padding:0}
 .cta{display:inline-flex;background:#211f2c;color:white;font-weight:550;padding:13px 23px;border-radius:12px;gap:16px;box-shadow:0 3px 6px #211f2c20}
 .cta:hover{background:#543989}
 small,figcaption,footer{color:#6d6877;font-size:13px}
