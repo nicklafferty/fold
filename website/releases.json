@@ -1,4 +1,13 @@
 [
+  ["0.6.6", "2026-12-29", "Go straight back to chat after a comparison", [
+    "Pick a rewrite and Fold switches back to one model for your next message. Your winning pick stays on the scorecard.",
+    "Click the provider logo to switch providers. Model, effort and writing guidance now use the same picker, with a checkmark beside your choice.",
+    "Review & Polish underlines suggested links in the sentence so you can read the anchor text before adding the link.",
+    "Open Writing guidance to see what each option does, or leave it on Auto so Fold chooses based on your request."
+  ], [
+    ["before", "After a pick, the composer still showed Evals on and Compare."],
+    ["after", "After a pick, the composer shows the provider logo, Ask and the normal Send button."]
+  ]],
   ["0.6.5", "2026-12-29", "Read rewrites in context", [
     "Scroll through the whole article while you compare rewrites. Use the arrow keys to switch between suggestions, or choose Original to see what you wrote.",
     "Turn on All versions to read suggestions side by side. Both views show the model names unless you choose a blind comparison.",

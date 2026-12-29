@@ -1,6 +1,33 @@
 import SwiftUI
 
+private extension WritingTask {
+  var purpose: String {
+    switch self {
+    case .general: return "Answer a question about the text"
+    case .proof: return "Fix spelling, grammar and punctuation"
+    case .edit: return "Cut filler and clarify sentences"
+    case .voice: return "Match your writing style"
+    case .review: return "Flag gaps, weak claims and repetition"
+    case .seo: return "Work on SEO, titles and internal links"
+    case .social: return "Adapt a passage for social media"
+    }
+  }
+}
+
+struct GuidancePicker: View {
+  let look: Look
+  @ObservedObject var chat: Conversation
+  var body: some View {
+    let tasks = WritingTask.allCases
+    let rows = [ChatPicker.Row("Auto","Choose based on your request")] + tasks.map { ChatPicker.Row($0.rawValue,$0.purpose) }
+    ChatPicker(look:look,title:"Writing guidance",rows:rows,
+      selected:chat.forcedTask.flatMap { tasks.firstIndex(of:$0) }.map { $0+1 } ?? 0,
+      width:312,height:400) { i in chat.forcedTask = i == 0 ? nil : tasks[i-1] }
+  }
+}
+
 struct GuideSummary: View {
+  @State private var showGuidance = false
   @ObservedObject var m: Model
   @ObservedObject var chat: Conversation
   let provider: Provider
@@ -42,17 +69,15 @@ struct GuideSummary: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 7) {
       HStack {
-        Menu {
-          Button("Detect automatically") { chat.forcedTask = nil }
-          Divider()
-          ForEach(WritingTask.allCases, id: \.self) { task in
-            Button(task.rawValue) { chat.forcedTask = task }
-          }
-        } label: {
-          Label(
-            (chat.forcedTask == nil ? "Auto · " : "") + chat.task.rawValue,
-            systemImage: "slider.horizontal.3")
-        }.menuStyle(.borderlessButton).fixedSize().help("Choose the kind of help you need")
+        Button { showGuidance.toggle() } label: {
+          HStack(spacing:5) {
+            Image(systemName:"slider.horizontal.3")
+            Text((chat.forcedTask == nil ? "Auto · " : "") + chat.task.rawValue)
+            Image(systemName:"chevron.down").font(.system(size:9,weight:.semibold))
+          }.foregroundStyle(look.accent).contentShape(Rectangle())
+        }.fixedSize().actionPointer()
+          .help("Choose which guidance and context Fold sends. Auto follows your request.\n" + chat.task.purpose)
+          .popover(isPresented:$showGuidance,arrowEdge:.top) { GuidancePicker(look:look,chat:chat) }
         Spacer()
         Button {
           update()

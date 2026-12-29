@@ -281,6 +281,16 @@
   },
   {
     "flow" : "Ask AI",
+    "id" : "chat-effort",
+    "title" : "Choose model effort"
+  },
+  {
+    "flow" : "Ask AI",
+    "id" : "chat-guidance",
+    "title" : "Understand writing guidance"
+  },
+  {
+    "flow" : "Ask AI",
     "id" : "chat-quote",
     "title" : "Quote a passage without sending"
   },

@@ -195,6 +195,7 @@ struct AssistantPanel: View {
   }
   @State private var showProviders = false
   @State private var showModels = false
+  @State private var showEffort = false
   private func choices(_ providers: Bool) -> some View {
     ModelMenu(look: look, provider: provider, engines: engines, choice: choice, providers: providers,
       selectProvider: { provider = $0 }, selectModel: choose, more: {
@@ -219,15 +220,15 @@ struct AssistantPanel: View {
       }.actionPointer().help("Choose a model").popover(isPresented: $showModels, arrowEdge: .top) { choices(false) }
       Spacer(minLength: 0)
       if let engine = current, !engine.efforts.isEmpty {
-        Menu {
-          if engine.variants.isEmpty { Button("Default effort") { choose(engine.choice()) } }
-          ForEach(engine.efforts, id: \.self) { e in
-            Button(e.capitalized) { choose(engine.choice(e)) }
+        Button { showEffort.toggle() } label: {
+          HStack(spacing:5) {
+            Text(choice.effort.isEmpty ? "Effort" : choice.effort == "xhigh" ? "Extra high" : choice.effort.capitalized)
+            Image(systemName:"chevron.down").font(.system(size:9,weight:.semibold))
+          }.foregroundStyle(look.accent).contentShape(Rectangle())
+        }.fixedSize().actionPointer().help("Choose how much effort the model uses")
+          .popover(isPresented:$showEffort,arrowEdge:.top) {
+            EffortMenu(look:look,provider:provider,engine:engine,choice:choice,choose:choose)
           }
-        } label: {
-          Text(choice.effort.isEmpty ? "Effort" : choice.effort.capitalized)
-        }
-        .menuStyle(.borderlessButton).fixedSize()
       } else if engines.isEmpty && catalogError.isEmpty {
         ProgressView().controlSize(.mini)
       } else {
@@ -562,11 +563,12 @@ struct AssistantPanel: View {
     Button { showProviders.toggle() } label: {
       HStack(spacing: 6) {
         ProviderMark(provider: provider, size: 15)
-        Text(provider.rawValue).font(.system(size: 12, weight: .medium))
         Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold))
       }.padding(.horizontal, 8).frame(height: 26)
         .background(look.selection, in: RoundedRectangle(cornerRadius: 7))
-    }.actionPointer().help("Choose a chat provider").popover(isPresented: $showProviders, arrowEdge: .top) { choices(true) }
+    }.actionPointer().accessibilityLabel("Choose a chat provider").accessibilityValue(provider.rawValue)
+      .help("\(provider.rawValue) · Choose a chat provider")
+      .popover(isPresented: $showProviders, arrowEdge: .top) { choices(true) }
     Menu {
       if !imageQuotes.isEmpty {
         Button("Edit image") { chat.refiningID = nil; imageOverride = true }

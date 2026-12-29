@@ -20,6 +20,19 @@ struct PublishEdit: Identifiable {
     let local = NSRange(location: range.location - line.offset, length: range.length)
     return (line.text as NSString).replacingCharacters(in: local, with: replacement)
   }
+
+  // The checkbox owns the click. Style the original anchor without creating
+  // a navigable URL or changing the Markdown used to apply the edit.
+  func displayPreview(_ look: Look) -> AttributedString {
+    guard target != nil else { return AttributedString(preview) }
+    let local = NSRange(location: range.location - line.offset, length: range.length)
+    guard let span = Range(local, in: line.text) else { return AttributedString(line.text) }
+    var anchor = AttributedString(String(line.text[span]))
+    anchor.foregroundColor = look.accent
+    anchor.underlineStyle = .single
+    return AttributedString(String(line.text[..<span.lowerBound])) + anchor
+      + AttributedString(String(line.text[span.upperBound...]))
+  }
 }
 
 // Batch-local. Keep only words that occur in the selected titles. Discard
@@ -312,7 +325,7 @@ struct PublishReview: View {
                     if edit.kind == .prose {
                       Text(edit.line.text).strikethrough().foregroundStyle(look.subtle)
                     }
-                    Text(verbatim: edit.preview).fixedSize(horizontal: false, vertical: true)
+                    Text(edit.displayPreview(look)).fixedSize(horizontal: false, vertical: true)
                     if let target = edit.target {
                       Label(target.title, systemImage: "arrow.turn.down.right").foregroundStyle(
                         look.subtle)

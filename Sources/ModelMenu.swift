@@ -34,9 +34,6 @@ struct ModelMenu: View {
   let selectProvider: (Provider) -> Void
   let selectModel: (EngineChoice) -> Void
   let more: () -> Void
-  @State private var cursor: Int?
-  @FocusState private var focused: Bool
-  @Environment(\.dismiss) private var dismiss
   private var items: [Provider] { Provider.allCases }
   private var count: Int { providers ? items.count : engines.count + 1 }
   private var selected: Int {
@@ -46,37 +43,96 @@ struct ModelMenu: View {
     }
     return 0
   }
-  private func pick(_ i: Int) {
-    dismiss()
-    if providers { selectProvider(items[i]) }
-    else { selectModel(i == 0 ? EngineChoice() : engines[i-1].choice()) }
+  var body: some View {
+    let defaultName = engines.first(where: { $0.isDefault })?.title
+    let rows = (0..<count).map { i -> ChatPicker.Row in
+      if providers {
+        let item = items[i]
+        let saved = EngineChoice.saved(item)
+        let fallback = item == provider ? defaultName : nil
+        return .init(item.rawValue, saved.model.isEmpty ? fallback ?? "Automatic" : saved.title, icon:item)
+      }
+      if i == 0 { return .init("Automatic", defaultName.map { "Default · " + $0 } ?? "Chosen by " + provider.rawValue) }
+      return .init(engines[i-1].title, isDefault:engines[i-1].isDefault)
+    }
+    ChatPicker(look:look, title:providers ? "Chat provider" : provider.rawValue + " models",
+      icon:providers ? nil : provider, rows:rows, selected:selected, width:providers ? 224 : 260,
+      height:providers ? 154 : min(340, 50 + CGFloat(engines.count) * 32), more:more) { i in
+      if providers { selectProvider(items[i]) }
+      else { selectModel(i == 0 ? EngineChoice() : engines[i-1].choice()) }
+    }
   }
-  private func row(_ i: Int) -> some View {
-    let item = providers ? items[i] : provider
-    let saved = providers ? EngineChoice.saved(item) : choice
-    let name = providers ? item.rawValue : (i == 0 ? "Automatic" : engines[i-1].title)
-    let subtitle = item == provider ? engines.first(where: { $0.isDefault })?.title : nil
+}
+
+struct EffortMenu: View {
+  let look: Look
+  let provider: Provider
+  let engine: EngineInfo
+  let choice: EngineChoice
+  let choose: (EngineChoice) -> Void
+  var body: some View {
+    let levels = engine.effortOptions
+    let rows = levels.map { level in
+      level.isEmpty ? ChatPicker.Row("Automatic", "Use the model’s default effort")
+        : ChatPicker.Row(level == "xhigh" ? "Extra high" : level.capitalized)
+    }
+    ChatPicker(look:look,title:provider.rawValue + " effort",icon:provider,rows:rows,
+      selected:levels.firstIndex(of:choice.effort) ?? 0,width:260,
+      height:min(340,CGFloat(levels.count)*32 + (engine.variants.isEmpty ? 18 : 0))) { i in
+      choose(engine.choice(levels[i]))
+    }
+  }
+}
+
+struct ChatPicker: View {
+  struct Row {
+    let title: String
+    let detail: String?
+    let icon: Provider?
+    let isDefault: Bool
+    init(_ title:String, _ detail:String? = nil, icon:Provider? = nil, isDefault:Bool = false) {
+      self.title = title
+      self.detail = detail
+      self.icon = icon
+      self.isDefault = isDefault
+    }
+  }
+  let look: Look
+  let title: String
+  var icon: Provider? = nil
+  let rows: [Row]
+  let selected: Int
+  let width, height: CGFloat
+  var more: (() -> Void)? = nil
+  let select: (Int) -> Void
+  @State private var cursor: Int?
+  @FocusState private var focused: Bool
+  @Environment(\.dismiss) private var dismiss
+  private var count: Int { rows.count }
+  private func pick(_ i:Int) {
+    guard rows.indices.contains(i) else { return }
+    dismiss()
+    select(i)
+  }
+  private func row(_ i:Int) -> some View {
+    let item = rows[i]
     return Button { pick(i) } label: {
       HStack(spacing: 11) {
-        if providers { ProviderMark(provider: item, size: 21) }
+        if let icon = item.icon { ProviderMark(provider: icon, size: 21) }
         VStack(alignment: .leading, spacing: 2) {
-          Text(name).font(.system(size: 13, weight: i == selected ? .semibold : .regular))
-          if providers {
-            Text(saved.model.isEmpty ? subtitle ?? "Automatic" : saved.title)
-              .font(.caption).foregroundStyle(look.subtle)
-          } else if i == 0 {
-            Text(subtitle.map { "Default · " + $0 } ?? "Chosen by " + provider.rawValue)
-              .font(.caption).foregroundStyle(look.subtle)
+          Text(item.title).font(.system(size: 13, weight: i == selected ? .semibold : .regular))
+          if let detail = item.detail {
+            Text(detail).font(.caption).foregroundStyle(look.subtle).fixedSize(horizontal:false,vertical:true)
           }
         }
         Spacer(minLength: 4)
-        if !providers && i > 0 && engines[i-1].isDefault {
+        if item.isDefault {
           Text("Default").font(.caption).foregroundStyle(look.subtle)
         }
         if selected == i {
           Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(look.accent)
         }
-      }.padding(.horizontal, 10).padding(.vertical, providers ? 9 : 7)
+      }.padding(.horizontal, 10).padding(.vertical, item.icon != nil ? 9 : 7)
         .background(cursor == i ? look.selection : selected == i ? look.accent.opacity(0.09) : .clear,
                     in: RoundedRectangle(cornerRadius: 7))
         .contentShape(Rectangle())
@@ -86,8 +142,8 @@ struct ModelMenu: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 5) {
       HStack(spacing: 7) {
-        if !providers { ProviderMark(provider: provider, size: 14) }
-        Text(providers ? "Chat provider" : provider.rawValue + " models")
+        if let icon { ProviderMark(provider: icon, size: 14) }
+        Text(title)
           .font(.system(size: 12, weight: .semibold))
       }.foregroundStyle(look.subtle).padding(.horizontal, 10).padding(.vertical, 6)
       ScrollViewReader { proxy in
@@ -95,7 +151,7 @@ struct ModelMenu: View {
           VStack(spacing: 2) {
             ForEach(0..<count, id: \.self) { i in row(i).id(i) }
           }
-        }.scrollBounceBehavior(.basedOnSize).frame(height: providers ? 154 : min(340, 50 + CGFloat(engines.count) * 32))
+        }.scrollBounceBehavior(.basedOnSize).frame(height: height)
           .focusable().focusEffectDisabled().focused($focused)
           .onAppear { focused = true; proxy.scrollTo(selected) }
           .onKeyPress(.downArrow) { cursor = min(count - 1, (cursor ?? selected) + 1); proxy.scrollTo(cursor!); return .handled }
@@ -103,13 +159,15 @@ struct ModelMenu: View {
           .onKeyPress(.return) { pick(cursor ?? selected); return .handled }
           .onKeyPress(.escape) { dismiss(); return .handled }
       }
-      Divider()
-      Button { dismiss(); more() } label: {
-        Label(providers ? "Manage models…" : "Refresh models", systemImage: providers ? "gearshape" : "arrow.clockwise")
-          .font(.system(size: 12, weight: .medium)).foregroundStyle(look.accent)
-          .frame(maxWidth: .infinity, alignment: .leading).padding(9).contentShape(Rectangle())
+      if let more {
+        Divider()
+        Button { dismiss(); more() } label: {
+          Label(icon == nil ? "Manage models…" : "Refresh models", systemImage: icon == nil ? "gearshape" : "arrow.clockwise")
+            .font(.system(size: 12, weight: .medium)).foregroundStyle(look.accent)
+            .frame(maxWidth: .infinity, alignment: .leading).padding(9).contentShape(Rectangle())
+        }
       }
-    }.buttonStyle(.plain).foregroundStyle(look.text).padding(7).frame(width: providers ? 224 : 260)
+    }.buttonStyle(.plain).foregroundStyle(look.text).padding(7).frame(width: width)
       .background(look.canvas)
   }
 }

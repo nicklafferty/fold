@@ -200,9 +200,10 @@ import Synchronization
         precondition(!round.ready)
         round.finished = 2
         precondition(round.name(0).contains("Codex") != blind)
+        chat.evalsEnabled = true
         chat.evaluation = round
         model.pickEval(choices[1])
-        precondition(model.post.body == initial)
+        precondition(model.post.body == initial && chat.evalsEnabled)
         chat.skipEval()
         precondition(chat.evaluation!.name(0).contains("Codex") && model.post.body == initial)
         var scores = EvalScores()
@@ -214,7 +215,11 @@ import Synchronization
         precondition((blind ? scores.named : scores.blind).isEmpty)
         chat.evaluation = round
       }
+      chat.evalsEnabled = true
+      chat.rewrite = true
       model.pickEval(choices[0])
+      precondition(!chat.evalsEnabled && !chat.rewrite)
+      precondition(chat.evaluation?.winner == choices[0].id && chat.evaluation?.closed == true)
       precondition(model.post.body == initial.replacingOccurrences(of:"One line",with:"One"))
       precondition(!model.canApply(choices[0]))
     }
@@ -791,6 +796,14 @@ extension Drafts {
 
 extension Drafts {
   @MainActor static func checkProviderCatalog() async {
+    let standard = EngineInfo(id:"demo", title:"Demo", efforts:["low","high","xhigh"])
+    precondition(standard.effortOptions == ["","low","high","xhigh"])
+    precondition(standard.choice("xhigh").effort == "xhigh" && standard.choice().effort.isEmpty)
+    let variants = EngineInfo(id:"base", title:"Demo", efforts:["medium","high"],
+                              variants:["medium":"base-medium","high":"base-high"])
+    precondition(variants.effortOptions == ["medium","high"])
+    precondition(variants.choice("high").model == "base-high")
+    precondition(EngineInfo(id:"fixed", title:"Fixed", efforts:[]).effortOptions.isEmpty)
     let counts = Mutex([Provider:Int]())
     let cache = ProviderCatalog { provider, known in
       counts.withLock { $0[provider, default: 0] += 1 }

@@ -30,6 +30,8 @@ struct EngineInfo: Identifiable {
   var efforts: [String]
   var variants: [String: String] = [:]
   var isDefault = false
+  // Only providers with a separate effort parameter can delegate it to the model.
+  var effortOptions: [String] { (variants.isEmpty && !efforts.isEmpty ? [""] : []) + efforts }
   func choice(_ effort: String = "") -> EngineChoice {
     let key =
       effort.isEmpty && !variants.isEmpty

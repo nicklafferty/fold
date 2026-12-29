@@ -43,3 +43,5 @@ Paper uses a warm canvas, Georgia body, Baskerville headings and a rust accent. 
 ## Action buttons
 
 Use the inherited Fold secondary style for ordinary sheet actions and `.buttonStyle(.foldPrimary)` for the main action. Keep the purple `.foldMerge` for the GitHub handoff. Use `.foldMenu()` for dropdowns beside actions. These share a 30 pt minimum height, 11 pt horizontal padding and 7 pt corners. Keep toolbar icons, tabs, links and selectable rows lightweight. The visual suite covers the menu, Close, primary and disabled controls in Paper, Studio and Midnight.
+
+Chat selection popovers use `ChatPicker` in Sources/ModelMenu.swift. Provider, model, effort and writing guidance share its header, rows, selected checkmark and keyboard handling. Capture each open picker as its own state in Tests/Visual/Capture.swift. A screenshot of a closed button cannot verify its menu.

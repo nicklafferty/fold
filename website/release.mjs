@@ -1,4 +1,5 @@
 import { readFileSync, writeFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { strict as assert } from 'node:assert'
 
@@ -14,6 +15,7 @@ const escape = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll(
 const date = new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})
 // Existing releases predate the screenshot requirement. New releases must
 // include a feature capture, a before/after pair, or explicitly be non-visual.
+const captures = []
 function gallery(v, shots) {
   if (v.localeCompare('0.6.4','en',{numeric:true}) < 0 || shots === 'no-ui') return ''
   assert.ok(Array.isArray(shots) && [1,2].includes(shots.length), 'Add release screenshots or mark a nonvisual release "no-ui"')
@@ -24,8 +26,10 @@ function gallery(v, shots) {
     const path = '/releases/'+v+'/'+key+'.png'
     const data = readFileSync('public'+path)
     assert.equal(data.subarray(0,8).toString('hex'),'89504e470d0a1a0a')
+    captures.push('public'+path)
+    const url = path+'?theme=midnight'
     const label = key === 'feature' ? 'New in '+v : key === 'before' ? 'Before' : 'After'
-    return `<figure><figcaption>${label}</figcaption><a href="${path}"><img src="${path}" loading="lazy" width="${data.readUInt32BE(16)}" height="${data.readUInt32BE(20)}" alt="${escape(alt).replaceAll('"','&quot;')}"></a></figure>`
+    return `<figure><figcaption>${label}</figcaption><a href="${url}"><img src="${url}" loading="lazy" width="${data.readUInt32BE(16)}" height="${data.readUInt32BE(20)}" alt="${escape(alt).replaceAll('"','&quot;')}"></a></figure>`
   })
   return '<div class="captures">'+figures.join('')+'</div>'
 }
@@ -38,6 +42,7 @@ const rows = releases.map(([v,day,title,items,shots],i)=>{
 <a href="https://github.com/nicklafferty/fold/releases/tag/v${v}">v${v} ↗</a></aside>
 <section><h2>${escape(title)}</h2>${items.map(s=>'<p>'+escape(s)+'</p>').join('\n')}${gallery(v,shots)}</section></li>`
 })
+if (captures.length) execFileSync('swift',['check-midnight.swift',...captures],{stdio:'inherit'})
 const update = (file, content) => {
   if (mode) assert.equal(read(file) === content,true,'Regenerate '+file+' with node website/release.mjs '+version)
   else writeFileSync(file,content)
@@ -55,11 +60,22 @@ update('public/changelog.html',`<!doctype html>
 <link rel="icon" href="/fold.png">
 <link rel="stylesheet" href="/style.css?v=${version}">
 <link rel="stylesheet" href="/changelog.css?v=${version}">
+<script defer src="/changelog.js?v=${version}"></script>
 </head><body>
 <header class="loghead"><a class="logo" href="/"><img src="/fold.png" alt="" width="36" height="36">Fold</a>
 <nav><a href="/">Home</a><a class="cta" href="https://github.com/nicklafferty/fold/releases/latest/download/Fold.zip">Download for Mac ↓</a></nav></header>
 <main class="log"><h1>What’s <em>new</em></h1>
 <ol>${rows.join('\n')}</ol></main>
-<footer><a href="/">← Back to Fold</a></footer></body></html>
+<footer><a href="/">← Back to Fold</a></footer>
+<dialog id="viewer" aria-labelledby="shot-title">
+<div class="viewer-tools">
+<strong id="shot-title" aria-live="polite"></strong>
+<button type="button" aria-label="Previous screenshot" id="prev">←</button>
+<button type="button" aria-label="Next screenshot" id="next">→</button>
+<button type="button" aria-label="Close screenshot" id="close" autofocus>×</button>
+</div>
+<img alt="">
+</dialog>
+</body></html>
 `)
 if (mode === '--notes') console.log('## '+headline+'\n\n'+changes.map(s=>'- '+s).join('\n')+'\n\n[Full changelog](https://writewithfold.com/changelog)')

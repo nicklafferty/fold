@@ -443,6 +443,10 @@ import WebKit
       try await render(providers ? "chat-providers" : "chat-models", providers ? "Switch provider" : "Choose a model",
                        menu, providers ? 224 : 260, providers ? 244 : 300, look: .paper)
     }
+    let effortEngine = EngineInfo(id:"demo",title:"Sample model",efforts:["low","medium","high","xhigh","max","ultra","persistent"])
+    try await render("chat-effort","Choose model effort",EffortMenu(look:.midnight,provider:.codex,
+      engine:effortEngine,choice:effortEngine.choice("high"),choose:{ _ in }),260,330)
+    try await render("chat-guidance","Understand writing guidance",GuidancePicker(look:.midnight,chat:chat),312,456)
     let passage = "That was a pretty good sign I had a problem."
     let q = Quote(text: passage, range: (p.body as NSString).range(of: passage))
     chat.select(q, in: p.body)

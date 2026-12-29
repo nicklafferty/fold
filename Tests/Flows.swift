@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import SwiftUI
 
 // Run native interactions against isolated drafts. Each check names the state it protects.
 @MainActor enum Flows {
@@ -60,6 +61,11 @@ import Foundation
       let scan = Preflight(site: publishModel.site, selected: [fresh], older: [old],
         enabled: Set(PublishCheck.allCases), port: nil)
       let proposals = try await scan.run()
+      for edit in proposals where edit.target != nil {
+        let preview = edit.displayPreview(.midnight)
+        try check("Render anchor in \(edit.kind.rawValue)", String(preview.characters) == edit.line.text
+          && preview.runs.contains { $0.underlineStyle != nil } && edit.replacement.contains("]("))
+      }
       try check("Pre-publish • filler and both link directions", proposals.map(\.kind) == [.prose,.outgoing,.incoming])
       let copy = Post("content/blog/check.md", """
         Experts agree that prices will fall next year.
