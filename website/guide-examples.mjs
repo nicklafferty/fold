@@ -1,0 +1,365 @@
+// Each example renders as selectable HTML. Only the sample state changes on click.
+const scenes = {}
+const line = (left, right = '') =>
+  `<div class="sample-row"><span>${left}</span><span>${right}</span></div>`
+const writing = (text) => `<div class="sample-page">${text}</div>`
+const quote = (text) => `<div class="sample-quote">${text}</div>`
+const set = (id, title, states) => {
+  const entries = Object.entries(states)
+  scenes[id] =
+    `<div class="fold-ui practice"><div class="practice-head"><strong>${title}</strong><div role="group" aria-label="${title}">${entries.map(([label], i) => `<button type="button" aria-pressed="${!i}">${label}</button>`).join('')}</div></div><div aria-live="polite">${entries.map(([, view], i) => `<div class="sample-body"${i ? ' hidden' : ''}>${view}</div>`).join('')}</div></div>`
+}
+const post = 'How marketers use AI'
+const path = 'content/blog/how-marketers-use-ai.md'
+const original =
+  'Out of the 40 marketers I surveyed, a total of 37 said they use AI to build tools.'
+const edit = 'Of the 40 marketers I surveyed, 37 use AI to build tools.'
+const short = '37 of 40 marketers build tools with AI.'
+const diff = writing(
+  '<del>− ' + original + '</del><br><ins>+ ' + edit + '</ins>',
+)
+const intro = writing('<strong>' + post + '</strong><br><br>' + edit)
+const title = 'Get Started'
+const draft = writing(
+  '<strong>' + title + '</strong><br><br>I asked 40 marketers how they use AI.',
+)
+set('local-writing', 'On My Mac', {
+  'Get Started': draft,
+  'New post': line('New post', '⌘N') + quote(post) + writing('# ' + post),
+})
+set('github-url', 'Add new website', {
+  'GitHub URL':
+    quote('https://github.com/nicklafferty/fold') +
+    line('nicklafferty/fold', 'main'),
+  'Choose folders':
+    line('☑ website/public/docs/', 'Markdown') + line('☐ docs/', 'Markdown'),
+})
+set('content-folders', 'Content folders', {
+  'Blog only':
+    line('☑ content/blog/', '48') +
+    line('☐ content/pages/', '6') +
+    line('Library', '48 files'),
+  'Both folders':
+    line('☑ content/blog/', '48') +
+    line('☑ content/pages/', '6') +
+    line('Library', '54 files'),
+})
+set('browse-library', 'Library', {
+  'Topic Folders':
+    line('⌄  AI research', '2') +
+    line(post) +
+    line('Comparing AI models') +
+    line('›  Interviews', '8'),
+  Chronological:
+    line('⌄  December 2026', '2') +
+    line(post, 'Dec 12') +
+    line('An interview with Lucy', 'Dec 4') +
+    line('›  November 2026', '8'),
+})
+const result = quote(post + '<br><small>' + path + '</small>')
+set('find-posts', 'Find a post · ⌘K', {
+  Title: line('⌕  how marketers', '↵') + result,
+  'URL slug': line('⌕  how-marketers-use-ai', '↵') + result,
+  'Open post': intro,
+})
+set('commands', 'Command palette', {
+  '⌘K':
+    quote('⌕  Search commands, titles or URLs…') +
+    line('Ask AI about this post', '↵') +
+    line('Model scorecard') +
+    line('Open Split', '⌘]'),
+  Search: quote('⌕  revision') + line('Revision history', '⇧⌘H'),
+  Return: line('Revision history', 'Today') + diff,
+})
+set('new-post', 'New post', {
+  Title:
+    quote(post) +
+    line('Folder', 'content/blog/') +
+    line('Slug', 'how-marketers-use-ai'),
+  'Add summary':
+    quote(post) +
+    quote('What 40 marketers are building with AI.') +
+    line('Save as', 'Draft'),
+})
+const meta = writing('---<br>title: ' + post + '<br>draft: true<br>---')
+set('front-matter', 'Front matter', {
+  YAML: meta,
+  TOML: writing('+++<br>title = "' + post + '"<br>draft = true<br>+++'),
+})
+set('source', 'Edit Markdown source', {
+  Write: intro,
+  Source: meta + writing(edit),
+})
+set('markdown', 'Markdown', {
+  Write: writing(
+    '## Survey results<br><br>**37 marketers** build [AI tools](/tools/).',
+  ),
+  Preview: writing(
+    '<strong>Survey results</strong><br><br><b>37 marketers</b> build <u>AI tools</u>.',
+  ),
+})
+set('write', 'Editor', {
+  Write: intro,
+  Split:
+    '<div class="sample-split">' +
+    writing('## Survey results<br><br>' + edit) +
+    writing('<strong>Survey results</strong><br><br>' + edit) +
+    '</div>',
+})
+set('undo', 'Accepted rewrite', {
+  Accept: writing(edit),
+  'Undo ⌘Z': writing(original),
+  'Redo ⇧⌘Z': writing(edit),
+})
+set('restore-revision', 'Revision history', {
+  Changes: diff,
+  'Full text': writing(edit),
+  'Before edit': writing(original),
+})
+set('changes', 'Review changes', {
+  Changes: line(path) + diff,
+  'GitHub version': writing(original),
+})
+set(
+  'find-text',
+  'Find in draft',
+  Object.fromEntries(
+    [0, 1, 2].map((i) => [
+      'Match ' + (i + 1),
+      line('⌕  tools', i + 1 + ' of 3') +
+        writing(
+          'I asked about tools. Who builds these tools? Who uses the tools?'.replace(
+            /tools/g,
+            () => (i-- === 0 ? '<mark>tools</mark>' : 'tools'),
+          ),
+        ),
+    ]),
+  ),
+)
+set('preview-width', 'Split preview', {
+  Desktop: intro,
+  Phone: '<div class="sample-phone">' + intro + '</div>',
+})
+set('markdown-preview', 'Preview', {
+  Markdown: writing('## What I learned<br><br>- 40 responses<br>- 37 builders'),
+  Rendered: writing(
+    '<strong>What I learned</strong><br><br>• 40 responses<br>• 37 builders',
+  ),
+})
+set(
+  'themes',
+  'Appearance',
+  Object.fromEntries(
+    ['Midnight', 'Paper', 'Studio'].map((t) => [
+      t,
+      '<div data-theme="' +
+        t.toLowerCase() +
+        '"><div class="fold-ui">' +
+        intro +
+        '</div></div>',
+    ]),
+  ),
+)
+set('shortcuts', 'Keyboard shortcuts', {
+  Write: line('New post', '⌘N') + line('Find', '⌘F') + line('Open Split', '⌘]'),
+  AI: line('Quote selection', '⌘K') + line('Compare rewrites', '⌘E'),
+  Publish: line('Push', '⌘P') + line('Create pull request', '⌘Return'),
+})
+const models = ['GPT-6.3-Astra', 'Opus 5.6', 'Gemini Neon']
+const providers = ['Codex', 'Claude', 'Antigravity']
+const tools = models.map((m, i) => line(providers[i], m)).join('')
+set('supported-models', 'AI tools', {
+  Chat: tools,
+  Review: line('Perplexity Decider', 'On this Mac') + line('Jev', 'TypeSafe'),
+})
+set(
+  'choose-model',
+  'Chat',
+  Object.fromEntries(
+    models.map((m, i) => [
+      providers[i],
+      line('Model', m) +
+        quote('Rewrite the selected line in plain English.') +
+        line('Send with', providers[i]),
+    ]),
+  ),
+)
+set(
+  'model-effort',
+  'Codex',
+  Object.fromEntries(
+    ['Automatic', 'Medium', 'High'].map((e) => [
+      e,
+      line('Model', models[0]) +
+        line('Effort', e) +
+        quote('Find the weakest claim in this draft.'),
+    ]),
+  ),
+)
+set('ask-ai', 'Chat', {
+  'Quote · ⌘K': quote(original) + line('Ask a question', 'Selection'),
+  Ask:
+    quote('Which words can I cut?') +
+    writing('You can drop “a total of” without losing the number.'),
+})
+set('multiple-quotes', 'Chat', {
+  'First quote': quote(original),
+  'Add selection':
+    quote(original) +
+    quote('Most of them use the tools every day.') +
+    line('2 passages', '⌘K'),
+})
+set('passage-context', 'Send to AI', {
+  Selection: quote(edit),
+  Nearby:
+    line('Survey results') +
+    writing('I spoke to people in ten industries.') +
+    quote(edit) +
+    writing('Most use those tools every day.'),
+  'Full post':
+    line(post, 'Full post') +
+    writing('Introduction<br>Survey results') +
+    quote(edit) +
+    writing('Examples<br>Methodology'),
+})
+set('request-preview', 'Preview exact request', {
+  Message: quote('Shorten this sentence.'),
+  Preview:
+    line('Selection') +
+    writing(edit) +
+    line('Instructions') +
+    writing('Shorten this sentence.'),
+})
+set('refine-rewrite', 'Suggested edit', {
+  'First edit': diff,
+  Refine:
+    quote('Lead with the number. Keep it under ten words.') +
+    writing('<ins>+ ' + short + '</ins>'),
+  Accept: writing(short),
+})
+set('eval-chat', 'Send options', {
+  Chat: quote('Make this shorter.') + line('Codex', 'Send ↑'),
+  'Compare models':
+    quote('Make this shorter.') + line('Evals on · Blind', 'Compare…'),
+  Setup: tools + line('Blind comparison', 'Send 3 requests'),
+})
+set('eval-models', 'Compare models', {
+  'Add model': tools + line('Send 3 requests'),
+  'Remove Gemini':
+    line('Codex', models[0]) +
+    line('Claude', models[1]) +
+    line('Send 2 requests'),
+})
+const versions = [
+  short,
+  edit,
+  'I surveyed 40 marketers. All but three build tools with AI.',
+]
+set('eval-reader', 'Single view', {
+  Original: writing(original),
+  A: writing(versions[0]),
+  B: writing(versions[1]),
+  C: writing(versions[2]),
+})
+set('blind-comparison', 'Blind comparison', {
+  Blind: versions.map((v, i) => line('ABC'[i], v)).join(''),
+  'Pick B': versions
+    .map((v, i) => line((i === 1 ? '✓ ' : '') + models[i], v))
+    .join(''),
+})
+const scores = (counts) =>
+  counts
+    .map(
+      (c, i) =>
+        line(models[i], c + ' / 10') +
+        '<div class="sample-meter"><div style="width:' +
+        c * 10 +
+        '%"></div></div>',
+    )
+    .join('')
+set('model-scorecard', 'Model scorecard', {
+  Blind: scores([5, 3, 2]),
+  Named: scores([2, 4, 4]),
+})
+set('voice-studio', 'Voice studio', {
+  Progress:
+    line('Sample writing', '860 / 1,000 words') +
+    '<div class="sample-meter"><div style="width:86%"></div></div>' +
+    line('Posts with edits', '2'),
+  'Past edits':
+    writing('<del>a total of 37</del> → <ins>37</ins>') +
+    line('Repeated edit', '3 times'),
+})
+const filler = 'It’s worth noting that this was an interesting result.'
+set('what-would-i-cut', 'What would I cut?', {
+  Draft: writing(
+    edit + '<br><mark>' + filler + '</mark><br>I asked what they built first.',
+  ),
+  'Preview cut': writing(edit + '<br>I asked what they built first.'),
+})
+set('voice-drift', 'Where do I sound different?', {
+  Passage: writing('We <mark>utilized</mark> a survey to learn more.'),
+  'Show a past edit':
+    writing('<del>utilized</del> → <ins>used</ins>') +
+    line('Past edit', 'Survey design'),
+})
+set('review-engine', 'Review &amp; Polish', {
+  'Local rules': line('Checks', 'On this Mac') + line('Model', 'None'),
+  Decider: line('Checks', 'On this Mac') + line('Model', 'Perplexity Decider'),
+  Jev: line('Checks', 'TypeSafe') + line('Model', 'Jev'),
+})
+set('review-links', 'Internal links', {
+  'To older posts':
+    line(post, 'Line 6') +
+    writing('I followed our <u>survey design</u> guide.') +
+    line('↳ Survey design'),
+  'From older posts':
+    line('Survey design', 'Line 12') +
+    writing('Read <u>how marketers use AI</u> for the results.') +
+    line('↳ ' + post),
+})
+set('link-paths', 'Topic map', {
+  'Suggested sources':
+    line('Post to link to', post) + line('Survey design', 'Suggest'),
+  Suggest:
+    writing('For an example, see <u>how marketers use AI</u>.') +
+    line('↳ ' + post),
+})
+set('decider-memory', 'Quit Decider when idle', {
+  Normal: line('Decider', '1.4 GB') + line('Quits in', '5:00'),
+  'High pressure': line('Decider', '1.4 GB') + line('Quits in', '1:00'),
+  'After timeout': line('Decider', 'Stopped'),
+})
+set('push-count', 'Local changes', {
+  'All sites': line('First blog', '2') + line('Second blog', '1'),
+  'First blog':
+    line(post, 'Local') + line('Survey design', 'Local') + line('Push', '2'),
+})
+set('merge-refresh', 'After a merge', {
+  'Pull request': line(post, '#42') + line('View &amp; Merge on GitHub', '↗'),
+  'Refresh ⌘R': line(post, 'On main') + line('Local changes', '0'),
+})
+set('edit-fold-docs', 'Fold help center', {
+  Folder: line('nicklafferty/fold', 'main') + line('☑ website/public/docs/'),
+  Edit:
+    line('supported-models.md') +
+    writing('## What it is<br><br>Fold supports OpenAI models through Codex…'),
+  Push:
+    line('New pull request', '1 of 1 selected') +
+    quote('Update the supported models guide') +
+    line('☑ supported-models.md', '⌘Return'),
+})
+const cover = (ratio) =>
+  '<div class="sample-cover" style="aspect-ratio:' +
+  ratio +
+  '"><strong>How marketers<br>use AI</strong></div>'
+set('post-images', 'Post images', {
+  Hero: cover('16/9') + line('JPEG', '1600 × 900'),
+  'Social / OG': cover('1200/630') + line('JPEG', '1200 × 630'),
+})
+const image = quote('![Survey cover](/survey.jpg)')
+set('quote-images', 'Chat', {
+  Attached: image + cover('16/9') + line('✓ survey.jpg', '1 image'),
+  Exclude: image + line('☐ survey.jpg', '0 images'),
+})
+export default scenes

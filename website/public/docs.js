@@ -27,22 +27,51 @@
       ),
     })),
   )
+  const examples = document.querySelector('#only-examples')
+  examples.closest('.example-toggle').hidden = false
+  examples.onchange = filter
+  const topics = [...document.querySelectorAll('.topic')]
+  for (const topic of topics) {
+    const b = topic.querySelector('button')
+    b.onclick = () =>
+      b.setAttribute(
+        'aria-expanded',
+        b.getAttribute('aria-expanded') !== 'true',
+      )
+    b.setAttribute('aria-expanded', topic === topics[0])
+  }
+  for (const scene of document.querySelectorAll('.practice')) {
+    const controls = [...scene.querySelectorAll('button')]
+    const panels = scene.querySelectorAll('.sample-body')
+    controls.forEach(
+      (button, i) =>
+        (button.onclick = () => {
+          controls.forEach((b, j) => b.setAttribute('aria-pressed', i === j))
+          panels.forEach((panel, j) => (panel.hidden = i !== j))
+        }),
+    )
+  }
   function filter() {
     const terms = clean(search.value).trim().split(/\s+/).filter(Boolean)
-    document.querySelector('.intro-doc').hidden = !!terms.length
-    document.querySelector('#manual').hidden = !!terms.length
+    document.querySelector('.intro-doc').hidden =
+      !!terms.length || examples.checked
+    document.querySelector('#manual').hidden =
+      !!terms.length || examples.checked
     let count = 0
     for (const row of rows) {
-      row.el.hidden = !terms.every((t) => row.text.includes(t))
+      row.el.hidden =
+        (examples.checked && !row.el.querySelector('.example-ui')) ||
+        !terms.every((t) => row.text.includes(t))
       if (!row.el.hidden) count++
     }
     for (const group of groups)
       group.hidden = !group.querySelector('details:not([hidden])')
-    status.textContent = !terms.length
-      ? ''
-      : count
-        ? count + ' matching guide' + (count === 1 ? '' : 's')
-        : 'No matches. Try a shorter phrase, such as “model” or “push”.'
+    status.textContent =
+      !terms.length && !examples.checked
+        ? ''
+        : count
+          ? count + ' matching guide' + (count === 1 ? '' : 's')
+          : 'No matches. Try a shorter phrase, such as “model” or “push”.'
   }
   function current(id) {
     sidebar.forEach((a) =>
@@ -55,11 +84,23 @@
   function go(id) {
     const el = document.getElementById(id)
     if (!el) return
+    if (
+      id === 'quick' ||
+      id === 'manual' ||
+      el.hidden ||
+      el.closest('.group')?.hidden
+    )
+      examples.checked = false
     search.value = ''
     filter()
     if (el.matches('details')) el.open = true
     el.scrollIntoView({ block: 'start' })
     current(el.closest('.group')?.id || id)
+    sidebar
+      .find((a) => a.hasAttribute('aria-current'))
+      ?.closest('.topic')
+      ?.querySelector('button')
+      .setAttribute('aria-expanded', true)
   }
   search.parentElement.hidden = false
   search.oninput = filter

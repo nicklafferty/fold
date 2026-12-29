@@ -1,3 +1,4 @@
+import scenes from './guide-examples.mjs'
 import assert from 'node:assert/strict'
 import { readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -32,6 +33,17 @@ const sections = {
   'local-tools': 'Decider and Jev',
   publish: 'Publish to GitHub',
 }
+const categories = {
+  'Set up Fold': ['start', 'library', 'appearance'],
+  'Write and preview': ['writing', 'preview', 'images'],
+  'Work with AI': ['models', 'chat', 'evals'],
+  'Review your writing': ['voice', 'review', 'links', 'local-tools'],
+  Publish: ['publish'],
+}
+assert.deepEqual(
+  Object.values(categories).flat().sort(),
+  Object.keys(sections).sort(),
+)
 const articles = []
 for (const file of readdirSync('public/docs').sort()) {
   if (!file.endsWith('.md')) continue
@@ -123,6 +135,7 @@ demo['shortcut-tour'] = extract(
   '<div class="fold-ui lessons">',
   '<!-- /onboarding -->',
 )
+Object.assign(demo, scenes)
 for (const id of Object.keys(demo))
   assert(
     articles.some((a) => a.id === id),
@@ -172,36 +185,44 @@ let index =
   '/llms-full.txt)\n'
 const nav = [],
   html = []
-for (const [group, name] of Object.entries(sections)) {
-  const guides = list(group)
-  assert(guides.length, group)
+for (const [category, groups] of Object.entries(categories)) {
   nav.push(
-    `<a href="#${group}">${escape(name)}<span>${guides.length}</span></a>`,
+    `<div class="topic"><button type="button" aria-expanded="true">${escape(category)}</button><div>`,
   )
-  index += '\n## ' + name + '\n\n'
-  manual += '\n## ' + name + '\n'
-  const rows = guides.map(({ id, title, body, what, steps, why }) => {
-    index += '- [' + title + '](' + url + '/docs/' + id + '.md): ' + what + '\n'
-    manual +=
-      '\n### ' +
-      title +
-      '\n\n' +
-      url +
-      '/docs#' +
-      id +
-      '\n\n' +
-      body.replace(/^## /gm, '#### ') +
-      '\n'
-    return `<details id="${id}"><summary>${escape(title)}</summary>
+  for (const group of groups) {
+    const name = sections[group]
+    const guides = list(group)
+    assert(guides.length, group)
+    nav.push(
+      `<a href="#${group}">${escape(name)}<span>${guides.length}</span></a>`,
+    )
+    index += '\n## ' + name + '\n\n'
+    manual += '\n## ' + name + '\n'
+    const rows = guides.map(({ id, title, body, what, steps, why }) => {
+      index +=
+        '- [' + title + '](' + url + '/docs/' + id + '.md): ' + what + '\n'
+      manual +=
+        '\n### ' +
+        title +
+        '\n\n' +
+        url +
+        '/docs#' +
+        id +
+        '\n\n' +
+        body.replace(/^## /gm, '#### ') +
+        '\n'
+      return `<details id="${id}"><summary><span>${escape(title)}</span>${demo[id] ? '<small>Interactive</small>' : ''}</summary>
   <div class="answer"><h3>What it is</h3><p>${inline(what)}</p>
   <h3>How it works</h3><ol>${steps.map((step) => '<li>' + inline(step) + '</li>').join('')}</ol>
   ${demo[id] ? '<div class="example-ui"><h3>Try it here</h3>' + demo[id] + '</div>' : ''}
   <h3>Why it’s helpful</h3><p>${inline(why)}</p>
   <div class="tools"><a href="#${id}">Link to guide</a><a href="/docs/${id}.md" type="text/markdown">Markdown</a><button type="button" data-copy="${id}">Copy Markdown</button></div></div></details>`
-  })
-  html.push(
-    `<section class="group" id="${group}"><h2>${escape(name)}</h2>${rows.join('\n')}</section>`,
-  )
+    })
+    html.push(
+      `<section class="group" id="${group}"><div class="category">${escape(category)}</div><h2>${escape(name)}</h2>${rows.join('\n')}</section>`,
+    )
+  }
+  nav.push('</div></div>')
 }
 const themes = extract('<div class="themes"', '</header>')
 const markup = `<!doctype html>
@@ -211,23 +232,25 @@ const markup = `<!doctype html>
 <meta name="description" content="Get started with Fold for Mac. Search every feature, try examples and download plain Markdown guides.">
 <link rel="canonical" href="${url}/docs"><link rel="icon" href="/fold.png">
 <link rel="alternate" type="text/markdown" href="/fold-manual.md">
-${['style', 'preview-colors', 'previews', 'demos', 'docs'].map((f) => '<link rel="stylesheet" href="/' + f + '.css?v=' + version + '">').join('\n')}
-${['theme', 'demos', 'docs'].map((f) => '<script defer src="/' + f + '.js?v=' + version + '"></script>').join('\n')}
+${['style', 'preview-colors', 'previews', 'demos', 'docs'].map((f) => '<link rel="stylesheet" href="/' + f + '.css?examples=1&v=' + version + '">').join('\n')}
+${['theme', 'demos', 'docs'].map((f) => '<script defer src="/' + f + '.js?examples=1&v=' + version + '"></script>').join('\n')}
 </head><body class="manual">
 <header><a class="logo" href="/"><img src="/fold.png" width="36" height="36" alt="">Fold</a><a class="home" href="/docs">Docs</a>${themes}</header>
 <div class="layout">
-<aside><a href="#quick">Quick start</a><strong>Feature index</strong>${nav.join('')}<strong>For agents</strong><a href="/llms.txt">Guide index ↗</a><a href="/llms-full.txt">Full manual ↗</a></aside>
+<aside><a href="#quick">Quick start</a><strong>Browse by topic</strong>${nav.join('')}<strong>For agents</strong><a href="/llms.txt">Guide index ↗</a><a href="/llms-full.txt">Full manual ↗</a></aside>
 <main>
 <div id="quick"><h1>How can we <em>help?</em></h1>
 <div class="search" hidden><svg aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><input id="search" aria-label="Search all guides" placeholder="Search ${articles.length} guides" type="search" autocomplete="off"><kbd>/</kbd></div>
 <div class="mobile"><select aria-label="Jump to a section"><option value="quick">Quick start</option>${Object.entries(
-  sections,
+  categories,
 )
   .map(
-    ([id, name]) => '<option value="' + id + '">' + escape(name) + '</option>',
+    ([category, groups]) =>
+      `<optgroup label="${escape(category)}">${groups.map((id) => '<option value="' + id + '">' + escape(sections[id]) + '</option>').join('')}</optgroup>`,
   )
   .join('')}<option value="manual">Agent resources</option></select></div>
-<div class="intro-doc"><h2>Quick start</h2><div class="paths">${quick.map(([title, id, text], i) => `<div><span>0${i + 1}</span><div><a href="#${id}">${title} ↗</a><p>${inline(text)}</p></div></div>`).join('')}</div></div></div>
+<div class="example-toggle" hidden><label><input type="checkbox" id="only-examples"> Only show interactive examples (${Object.keys(demo).length})</label></div>
+<div class="intro-doc"><h2>Quick start</h2><div class="example-ui featured">${scenes.commands}</div><div class="paths">${quick.map(([title, id, text], i) => `<div><span>0${i + 1}</span><div><a href="#${id}">${title} ↗</a><p>${inline(text)}</p></div></div>`).join('')}</div></div></div>
 <div role="status" id="result"></div>
 ${html.join('\n')}
 <section id="manual"><h2>For agents</h2><p>Use the <a href="/llms.txt">guide index</a> to find a single feature or read the <a href="/llms-full.txt">complete manual</a>. Each guide has a direct Markdown link. The files use plain text and work without JavaScript.</p><a download href="/fold-manual.md">Download Markdown ↓</a></section>

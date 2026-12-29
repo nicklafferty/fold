@@ -372,3 +372,202 @@ body.manual main h2 {
     padding: 12px;
   }
 }
+.manual .topic button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 12px 10px;
+  font: 600 15px system-ui;
+  color: var(--text);
+  background: none;
+  box-shadow: none;
+}
+.manual .topic button::after {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border: solid var(--muted);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(-45deg);
+}
+.manual .topic button[aria-expanded='true']::after {
+  transform: rotate(45deg);
+}
+.manual .topic button[aria-expanded='false'] + div {
+  display: none;
+}
+.manual .topic button:hover,
+.manual .topic:has([aria-current]) button {
+  color: var(--accent);
+}
+.manual .topic a {
+  padding-left: 20px;
+}
+.manual .category {
+  color: var(--accent);
+  font: 600 14px system-ui;
+  margin-bottom: 5px;
+}
+.manual summary small {
+  font: 500 12px system-ui;
+  color: var(--accent);
+  margin-left: auto;
+}
+.manual summary span {
+  flex: 1;
+}
+.manual .example-toggle {
+  margin-top: 12px;
+  font: 500 14px system-ui;
+  color: var(--muted);
+}
+.example-toggle label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+}
+.example-toggle input {
+  accent-color: var(--accent);
+  width: 16px;
+  height: 16px;
+}
+.featured {
+  margin: 0 0 22px;
+}
+.practice-head,
+.sample-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.practice-head {
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--edge-ui);
+  background: var(--rail);
+}
+.practice-head [role='group'] {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.manual .practice-head button {
+  font: 550 13px system-ui;
+  padding: 7px 11px;
+  border-radius: 7px;
+  color: var(--ink);
+  background: var(--picked);
+  box-shadow: none;
+}
+.manual .practice-head button:hover {
+  outline: 1px solid var(--focus);
+}
+.manual .practice-head button[aria-pressed='true'] {
+  background: var(--focus);
+  color: var(--rail);
+}
+.sample-body {
+  padding: 16px 18px;
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.sample-row {
+  padding: 4px 0;
+  flex-wrap: nowrap;
+}
+.sample-row span:last-child {
+  color: var(--focus);
+  text-align: right;
+}
+.sample-quote {
+  border-radius: 8px;
+  background: var(--picked);
+  padding: 12px;
+}
+.sample-page {
+  font: 16px/1.65 var(--writing);
+  padding: 8px;
+}
+.sample-page strong {
+  font: 650 20px system-ui;
+  letter-spacing: -0.025em;
+}
+.sample-page del {
+  color: var(--minus);
+}
+.sample-page ins {
+  color: var(--plus);
+  text-decoration: none;
+}
+.sample-page mark {
+  background: var(--focus);
+  color: var(--rail);
+}
+.sample-meter {
+  height: 7px;
+  background: var(--picked);
+  border-radius: 8px;
+  overflow: hidden;
+}
+.sample-meter div {
+  background: var(--focus);
+  height: 100%;
+}
+.sample-phone {
+  margin: auto;
+  max-width: 260px;
+  border: 3px solid var(--picked);
+  padding: 14px;
+  border-radius: 18px;
+}
+.sample-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.sample-split > div + div {
+  border-left: 1px solid var(--edge-ui);
+}
+.sample-cover {
+  width: min(100%, 340px);
+  margin: auto;
+  background: linear-gradient(140deg, var(--picked) 68%, var(--focus) 68%);
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  padding: 7%;
+  font: bold 22px/1.15 system-ui;
+}
+.manual .sample-body [data-theme='midnight'] .fold-ui {
+  --page: #1b1c22;
+  --ink: #e9e8f0;
+  --writing: Menlo, monospace;
+}
+.manual .sample-body [data-theme='paper'] .fold-ui {
+  --page: #fffef9;
+  --ink: #2b2822;
+  --writing: Georgia, serif;
+}
+.manual .sample-body [data-theme='studio'] .fold-ui {
+  --page: white;
+  --ink: #18181a;
+  --writing: system-ui;
+}
+@media (max-width: 520px) {
+  .manual summary {
+    gap: 10px;
+  }
+  .manual summary small {
+    font-size: 11px;
+  }
+  .sample-body,
+  .practice-head {
+    padding: 12px;
+  }
+  .sample-page {
+    font-size: 14px;
+  }
+}
