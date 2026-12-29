@@ -5,14 +5,30 @@
 <title>Fold changelog | What’s new in Fold for Mac</title>
 <link rel="canonical" href="https://writewithfold.com/changelog">
 <link rel="icon" href="/fold.png">
-<link rel="stylesheet" href="/style.css?v=0.6.9">
-<link rel="stylesheet" href="/changelog.css?v=0.6.9">
-<script defer src="/changelog.js?v=0.6.9"></script>
+<link rel="stylesheet" href="/style.css?v=0.6.10">
+<link rel="stylesheet" href="/preview-colors.css?v=0.6.10">
+<link rel="stylesheet" href="/previews.css?v=0.6.10">
+<link rel="stylesheet" href="/changelog.css?v=0.6.10">
+<script defer src="/changelog.js?v=0.6.10"></script>
 </head><body>
 <header class="loghead"><a class="logo" href="/"><img src="/fold.png" alt="" width="36" height="36">Fold</a>
 <nav><a href="/">Home</a><a class="cta" href="https://github.com/nicklafferty/fold/releases/latest/download/Fold.zip">Download for Mac ↓</a></nav></header>
 <main class="log"><h1>What’s <em>new</em></h1>
-<ol><li id="v0.6.9"><aside><time datetime="2026-12-29">Dec 29, 2026</time>
+<ol><li id="v0.6.10"><aside><time datetime="2026-12-29">Dec 29, 2026</time>
+<a href="https://github.com/nicklafferty/fold/releases/tag/v0.6.10">v0.6.10 ↗</a></aside>
+<section><h2>Give rewrites a little context</h2><p>Nearby is now the default for inline edits and Evals. Fold sends a nearby heading and up to 500 characters on each side of your selection. Only the selection changes when you accept.</p>
+<p>Choose + in chat to send just the selection or the full post. Change the default in Settings → AI chat → What to send. If you already enabled Full post, Fold keeps that choice.</p>
+<p>Eval results open in the middle of the reading area. Longer rewrites start at the first line so you can read them from the beginning.</p>
+<p>Press ⌘Return in the pull request title or description to create the PR when you’re signed in with GitHub CLI.</p><div class="fold-ui context-demo">
+      <strong>Include with each message</strong>
+      <div role="group" aria-label="Try article context options">
+        <button aria-pressed="false">Selection</button>
+        <button aria-pressed="true">Nearby</button>
+        <button aria-pressed="false">Full post</button>
+      </div>
+      <div class="muted" aria-live="polite">For edits and Evals. Adds a nearby heading and up to 500 characters on each side of the first selection.</div>
+    </div></section></li>
+<li id="v0.6.9"><aside><time datetime="2026-12-29">Dec 29, 2026</time>
 <a href="https://github.com/nicklafferty/fold/releases/tag/v0.6.9">v0.6.9 ↗</a></aside>
 <section><h2>Jump to any post with ⌘K</h2><p>Press ⌘K with no text selected. Type part of a title, enter a slug or paste a URL to find a post across your connected sites. Use the arrow keys and Return to open it.</p>
 <p>Choose Change theme in ⌘K to preview Paper, Studio and Midnight. In Settings → Appearance, you can pick a separate Dock icon for when Fold is running.</p>

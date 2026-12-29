@@ -407,7 +407,7 @@ struct WritingSettings: View {
       )
       Toggle("Site name and article title", isOn: $draft.title)
       Toggle("Post details (front matter)", isOn: $draft.metadata)
-      Toggle("Include the full article by default", isOn: $draft.full)
+      PassagePicker(scope: $draft.passageContext)
       Toggle("Use recent edits for voice and polish requests", isOn: $draft.voice)
       hint(
         "Fold can include two edits from other posts on this site. A rewrite without a selection sends the whole article."
@@ -525,7 +525,7 @@ struct WritingSettings: View {
       if !typedKey.isEmpty { try JevKey.save(typedKey) }
       try draft.save()
       if draft.voice != m.settings.voice { m.chat.voiceOverride = nil }
-      if draft.full != m.settings.full { m.chat.fullOverride = nil }
+      if draft.passageContext != m.settings.passageContext { m.chat.contextOverride = nil }
       m.settings = draft
       dismiss()
     } catch { problem = error.localizedDescription }

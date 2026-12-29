@@ -65,11 +65,11 @@ Run `website/publish.sh` to validate and deploy the static site. Only public/ is
 
 Add a button with `data-view` and one matching `data-preview` panel in website/public/index.html, in the same order. Add a caption in site.js. Use the shared classes in previews.css and the generated theme variables. Keep the first panel visible and mark the others hidden. Use sample copy without personal data. Update the relevant panel when the native layout changes.
 
-The full checkout build and release generator run website/previews.mjs using Node.js. They validate tab coverage and sync preview-colors.css from Look.swift and Highlights.swift. Commit that stylesheet when colors change. Release notes and deployment reject stale colors. Check narrow and wide views in each theme, including opening a preview and closing it with Escape. The gallery needs no screenshot export. Keep the standalone README and social images and native visual regression fixtures separate.
+The full checkout build and release generator run website/previews.mjs using Node.js. They validate tab coverage and sync preview-colors.css from Look.swift and Highlights.swift. Commit that stylesheet when colors change. Release notes and deployment reject stale colors. Check narrow and wide views in each theme, including dragging across text to select it, opening a preview and closing it with Escape. The gallery needs no screenshot export. Keep the standalone README and social images and native visual regression fixtures separate.
 
 ## Changelog screenshots
 
-For each UI release, use a sanitized fixture from Tests/Visual/Baselines. Put the PNGs in website/public/releases/VERSION/ and include the following fifth field in the release entry.
+Prefer a selectable HTML example for new UI releases. Use the fifth field of the release entry to identify the example and render it in website/release.mjs, following the Nearby example. Keep historical before and after images unchanged. For a native capture, use a sanitized fixture from Tests/Visual/Baselines. Put the PNGs in website/public/releases/VERSION/ and include the following fifth field in the release entry.
 
 * For a new feature, use `[["feature", "Describe the new screen"]]` and feature.png.
 * For a changed screen, use `[["before", "Describe the previous screen"], ["after", "Describe the updated screen"]]` with before.png and after.png. Export the previous version with `git show vPREVIOUS:Tests/Visual/Baselines/STATE.png > website/public/releases/VERSION/before.png` and copy the current baseline to after.png.

@@ -42,3 +42,11 @@ html:has(#viewer[open]){overflow:hidden}
 .viewer-tools button{font:22px/1 system-ui;color:#e0dbff;width:40px;height:40px;padding:0}
 .viewer-tools button:is(:hover,:focus-visible){background:#353442;color:white}
 #viewer img{display:block;max-width:min(94vw,1400px);max-height:calc(94dvh - 54px);width:auto;height:auto;margin:auto}
+
+.context-demo {padding:20px;max-width:440px;margin-top:22px}
+.context-demo [role=group] {display:flex;flex-wrap:wrap;gap:2px;background:var(--picked);border-radius:9px;padding:3px;margin:12px 0}
+.context-demo button {flex:1;white-space:nowrap;font-size:clamp(12px,2vw,14px);color:var(--ink);padding:9px 4px;border-radius:6px}
+.context-demo button[aria-pressed=true] {background:var(--focus);color:var(--page)}
+.context-demo button:hover {text-decoration:underline}
+.context-demo .muted {font-size:14px;min-height:4.5em}
+@media(max-width:400px){.context-demo{padding:12px}}

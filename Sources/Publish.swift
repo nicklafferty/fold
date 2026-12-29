@@ -273,7 +273,9 @@ struct PushSheet: View {
           Button(login != nil ? "Create pull request" : checking ? "Checking GitHub…" :
                   pending == nil ? "Push & open GitHub" : "Finish on GitHub") {
             submit(web: login == nil)
-          }.keyboardShortcut(.defaultAction).buttonStyle(.foldPrimary)
+          }.keyboardShortcut(login == nil ? .defaultAction : KeyboardShortcut(.return, modifiers: .command))
+            .buttonStyle(.foldPrimary)
+            .help(login == nil ? "Continue on GitHub" : "Create pull request (⌘Return)")
             .disabled(working || checking || checked.isEmpty ||
               title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }

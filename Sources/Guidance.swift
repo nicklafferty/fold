@@ -42,7 +42,7 @@ struct GuideSummary: View {
     [
       provider.rawValue, chat.request, chat.task.rawValue, String(chat.rewrite), String(chat.evalsEnabled),
       String(chat.turns.count), String(chat.active == nil),
-      String(chat.fullOverride ?? m.settings.full), String(chat.wantsVoice(m.settings)),
+      (chat.contextOverride ?? m.settings.passageContext).rawValue, String(chat.wantsVoice(m.settings)),
       chat.refs.map { $0.id }.joined(), chat.quotes.map { $0.id.uuidString }.joined(), m.status,
       String(m.showSettings),
     ].joined(separator: "|")
@@ -127,7 +127,7 @@ struct GuideSummary: View {
         }.foregroundStyle(look.accent)
       }
       if !chat.request.isEmpty {
-        if chat.quotes.isEmpty && !(chat.fullOverride ?? m.settings.full) {
+        if chat.quotes.isEmpty && (chat.contextOverride ?? m.settings.passageContext) != .full {
           if chat.request.localizedCaseInsensitiveContains("opening")
             || chat.request.localizedCaseInsensitiveContains("intro")
           {
@@ -138,11 +138,11 @@ struct GuideSummary: View {
               || chat.request.range(
                 of: #"(?i)\b(article|draft|post|this)\b"#, options: .regularExpression) != nil)
           {
-            Button("No passage attached · Add article") { chat.fullOverride = true }
+            Button("No passage attached · Add article") { chat.contextOverride = .full }
               .foregroundStyle(look.accent)
           }
-        } else if chat.quotes.count > 0 && (chat.fullOverride ?? m.settings.full) {
-          Button("Working on one passage? Send quotes only") { chat.fullOverride = false }
+        } else if chat.quotes.count > 0 && (chat.contextOverride ?? m.settings.passageContext) == .full {
+          Button("Working on one passage? Send quotes only") { chat.contextOverride = .selection }
             .foregroundStyle(look.accent)
         }
       }

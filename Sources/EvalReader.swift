@@ -28,6 +28,13 @@ private struct EvalReader: View {
   let look: Look
   let before, after: String
   @State private var original = false
+  // Position once per presentation. Switching candidates or scrolling stays under the reader’s control.
+  @State private var positionedAll: Bool?
+  @State private var placement: Placement?
+  private struct Placement: Equatable {
+    let all: Bool
+    let fits: Bool
+  }
   @FocusState private var focused: Bool
   private var all: Bool { round.showAll }
   private func select(_ i:Int) {
@@ -169,14 +176,23 @@ private struct EvalReader: View {
                   Capsule().fill(look.accent.opacity(0.7)).frame(width:3).offset(x:-17)
                 }
               }
-            }.frame(maxWidth:all ? .infinity : 740,alignment:.leading).id("selection")
+            }.frame(maxWidth:all ? .infinity : 740,alignment:.leading)
+              .padding(.vertical, 16)
+              .id("selection")
+              .onGeometryChange(for: Placement?.self) { geometry in
+                guard let height = geometry.bounds(of: .scrollView)?.height,
+                  height > 0, geometry.size.height > 0 else { return nil }
+                return Placement(all: all, fits: geometry.size.height <= height)
+              } action: { placement = $0 }
             if !after.isEmpty { prose(after).frame(maxWidth:740).foregroundStyle(look.subtle) }
           }.frame(maxWidth:all ? .infinity : 740,alignment:.leading)
             .padding(.horizontal,36).padding(.vertical,30).frame(maxWidth:.infinity)
-        }.onAppear {
-          if before.utf16.count > 400 { proxy.scrollTo("selection",anchor:.top) }
-          focused = true
-        }.onChange(of: all) { proxy.scrollTo("selection",anchor:.top) }
+        }.onAppear { focused = true }
+          .onChange(of: placement) { _, target in
+            guard let target, target.all == all, positionedAll != all else { return }
+            positionedAll = all
+            proxy.scrollTo("selection", anchor: target.fits ? .center : .top)
+          }
       }
     }.frame(maxWidth:.infinity,maxHeight:.infinity).background(look.canvas)
       .focusable().focusEffectDisabled().focused($focused)

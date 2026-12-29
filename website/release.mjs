@@ -20,6 +20,17 @@ checkPreviews(!mode)
 const captures = []
 function gallery(v, shots) {
   if (v.localeCompare('0.6.4','en',{numeric:true}) < 0 || shots === 'no-ui') return ''
+  if (shots === 'nearby') {
+    return `<div class="fold-ui context-demo">
+      <strong>Include with each message</strong>
+      <div role="group" aria-label="Try article context options">
+        <button aria-pressed="false">Selection</button>
+        <button aria-pressed="true">Nearby</button>
+        <button aria-pressed="false">Full post</button>
+      </div>
+      <div class="muted" aria-live="polite">For edits and Evals. Adds a nearby heading and up to 500 characters on each side of the first selection.</div>
+    </div>`
+  }
   assert.ok(Array.isArray(shots) && [1,2].includes(shots.length), 'Add release screenshots or mark a nonvisual release "no-ui"')
   const labels = shots.length === 2 ? ['before','after'] : ['feature']
   const figures = shots.map(([key, alt], index) => {
@@ -61,6 +72,8 @@ update('public/changelog.html',`<!doctype html>
 <link rel="canonical" href="https://writewithfold.com/changelog">
 <link rel="icon" href="/fold.png">
 <link rel="stylesheet" href="/style.css?v=${version}">
+<link rel="stylesheet" href="/preview-colors.css?v=${version}">
+<link rel="stylesheet" href="/previews.css?v=${version}">
 <link rel="stylesheet" href="/changelog.css?v=${version}">
 <script defer src="/changelog.js?v=${version}"></script>
 </head><body>

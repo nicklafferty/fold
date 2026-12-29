@@ -92,7 +92,7 @@ struct Turn: Identifiable {
   @Published var turns: [Turn] = []
   @Published var excludedImages: Set<String> = []
   @Published var expandedMessages: Set<UUID> = []
-  @Published var fullOverride: Bool?
+  @Published var contextOverride: PassageContext?
   @Published var voiceOverride: Bool?
   @Published var forcedTask: WritingTask?
   @Published var rewrite = false
@@ -102,7 +102,7 @@ struct Turn: Identifiable {
   var isPristine: Bool {
     turns.isEmpty && active == nil && evaluation == nil && !evalsEnabled && request.isEmpty
       && quotes.isEmpty && refs.isEmpty && !rewrite && refiningID == nil && notice.isEmpty
-      && fullOverride == nil && voiceOverride == nil && forcedTask == nil && excludedImages.isEmpty
+      && contextOverride == nil && voiceOverride == nil && forcedTask == nil && excludedImages.isEmpty
   }
   var canSend: Bool {
     active == nil && evaluation?.pending != true && !request.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty

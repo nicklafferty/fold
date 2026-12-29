@@ -492,6 +492,25 @@ import WebKit
                      "Compare with chat open at minimum width",.midnight,1000,640)
       chat.evaluation?.showAll = true
       try await desk(blind ? "chat-eval-all-blind" : "chat-eval-all-named","Read all versions together",.paper,1420,820)
+      if blind, let middle = Quote.rendered("The first version was built quickly.", body: p.body) {
+        var centered = EditEval(blind:true,total:3,request:chat.request)
+        centered.finished = 3
+        centered.entries = candidates.enumerated().map { i,c in
+          Turn(provider:c.provider,choice:c.choice,request:chat.request,quotes:[middle],sources:[],target:middle,
+               snapshot:p.body,answer:["I built it in an afternoon.","I wrote the first version in a hurry.","I started small."][i],
+               complete:true,threadID:chat.id)
+        }
+        chat.quotes = [middle]
+        chat.evaluation = centered
+        try await desk("chat-eval-centered","Center a comparison midway through a post",.paper,1100,640)
+        var long = EditEval(blind:true,total:3,request:chat.request)
+        long.entries = centered.entries
+        long.finished = 3
+        long.entries[0].answer = "I started with the archive.\n\n" + body + "\n\n" + body
+        chat.evaluation = long
+        try await desk("chat-eval-tall","Keep the first line of a long comparison visible",.midnight,1100,640)
+        chat.quotes = [q]
+      }
       chat.evaluation = nil
     }
     if retina {

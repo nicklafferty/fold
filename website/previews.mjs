@@ -21,7 +21,10 @@ export function checkPreviews(generate = false) {
   const tour = html.slice(html.indexOf('<section id="tour"'),html.indexOf('<section id="decider"'))
   assert.doesNotMatch(tour,/<img|\.png|<picture/i)
   assert.match(html,/href="\/previews.css\?v=/)
-  assert.doesNotMatch(read('public/previews.css'),/url\(/)
+  const styles = read('public/previews.css')
+  assert.doesNotMatch(styles,/url\(/)
+  assert.doesNotMatch(styles,/#zoom\s*\{[^}]*position:\s*(absolute|fixed)/,'Keep zoom outside the selectable preview')
+  assert.match(styles,/user-select:\s*text/)
   const look = read('../Sources/Look.swift')
   const theme = ['paper','studio','midnight']
   const tokens = {canvas:'page',rail:'rail',selection:'picked',accent:'focus',text:'ink',subtle:'secondary'}

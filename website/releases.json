@@ -1,4 +1,10 @@
 [
+  ["0.6.10", "2026-12-29", "Give rewrites a little context", [
+    "Nearby is now the default for inline edits and Evals. Fold sends a nearby heading and up to 500 characters on each side of your selection. Only the selection changes when you accept.",
+    "Choose + in chat to send just the selection or the full post. Change the default in Settings → AI chat → What to send. If you already enabled Full post, Fold keeps that choice.",
+    "Eval results open in the middle of the reading area. Longer rewrites start at the first line so you can read them from the beginning.",
+    "Press ⌘Return in the pull request title or description to create the PR when you’re signed in with GitHub CLI."
+  ], "nearby"],
   ["0.6.9", "2026-12-29", "Jump to any post with ⌘K", [
     "Press ⌘K with no text selected. Type part of a title, enter a slug or paste a URL to find a post across your connected sites. Use the arrow keys and Return to open it.",
     "Choose Change theme in ⌘K to preview Paper, Studio and Midnight. In Settings → Appearance, you can pick a separate Dock icon for when Fold is running.",

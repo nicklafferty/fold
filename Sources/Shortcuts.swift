@@ -46,6 +46,7 @@ struct ShortcutList: View {
       ]),
       Section("Commands and dialogs", [
         ("Move through commands", "↑ / ↓"), ("Run command or confirm", "Return"),
+        ("Create pull request in Push", "⌘Return"),
         ("Cancel or close", "Esc"), ("Close window", "⌘W"), ("Quit Fold", "⌘Q")
       ])
     ]

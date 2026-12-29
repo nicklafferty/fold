@@ -331,6 +331,16 @@
   },
   {
     "flow" : "Ask AI",
+    "id" : "chat-eval-centered",
+    "title" : "Center a comparison midway through a post"
+  },
+  {
+    "flow" : "Ask AI",
+    "id" : "chat-eval-tall",
+    "title" : "Keep the first line of a long comparison visible"
+  },
+  {
+    "flow" : "Ask AI",
     "id" : "chat-eval-named",
     "title" : "Compare rewrites inline"
   },

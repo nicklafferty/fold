@@ -39,3 +39,19 @@ if (typeof viewer.showModal === 'function') {
   }
   viewer.onclose = () => opener.focus({preventScroll:true})
 }
+
+for (const demo of document.querySelectorAll('.context-demo')) {
+  const text = demo.querySelector('[aria-live]')
+  const choices = demo.querySelectorAll('button')
+  const descriptions = [
+    'For typos or precise fixes. Only the quoted passages from the draft.',
+    text.textContent,
+    'For structure or consistency across sections. Sends the entire post body.'
+  ]
+  choices.forEach((button, i) => {
+    button.onclick = () => {
+      for (const choice of choices) choice.setAttribute('aria-pressed', choice === button)
+      text.textContent = descriptions[i]
+    }
+  })
+}

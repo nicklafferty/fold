@@ -325,6 +325,61 @@ import Synchronization
         && !scoped.message.contains("CURRENT"))
     second.chat.request = ""
     print("Routing, site boundaries and task override passed")
+    do {
+      var options = PromptSettings()
+      precondition(options.passageContext == .nearby)
+      let legacyData = try JSONEncoder().encode(options)
+      let upgraded = try JSONDecoder().decode(PromptSettings.self, from: legacyData)
+      precondition(upgraded.nearby == nil && upgraded.passageContext == .nearby)
+      options.full = true
+      let upgradedFull = try JSONDecoder().decode(PromptSettings.self, from: JSONEncoder().encode(options))
+      precondition(upgradedFull.passageContext == .full)
+      options.passageContext = .selection
+      let explicit = try JSONDecoder().decode(PromptSettings.self, from: JSONEncoder().encode(options))
+      precondition(explicit.passageContext == .selection)
+      print("Nearby default, legacy full post and explicit selection settings passed")
+      options.enabled = []
+      options.voice = false
+      let article = "## Launch\n\nDistant detail.\n\n🐈 Before.\n\nEdit this.\n\nAfter.\n\nUnrelated ending."
+      let fixture = Model()
+      fixture.store = second.store
+      fixture.site = second.site
+      let draft = Post("content/blog/context.md", "---\ntitle: Context trial\nprivate: secret\n---\n" + article)
+      fixture.posts = [draft]
+      fixture.open(draft)
+      let chat = fixture.chat
+      let quote = Quote.rendered("Edit this.", body:fixture.post.body)!
+      chat.select(quote, in:fixture.post.body)
+      chat.request = "Improve the flow"
+      let minimal = try chat.build(.codex,fixture,options)
+      precondition(!minimal.message.contains("Before.") && minimal.message.contains("Context trial"))
+      options.nearby = nil
+      for provider in [Provider.codex, .claude, .agy] {
+        let nearby = try chat.build(provider,fixture,options)
+        precondition(nearby.message.contains("## Launch") && nearby.message.contains("🐈 Before.") && nearby.message.contains("After."))
+        precondition(!nearby.message.contains("secret") && !nearby.message.contains("Distant detail") && !nearby.message.contains("Unrelated ending"))
+        precondition(nearby.message.components(separatedBy:"Edit this.").count == 2)
+        precondition(nearby.labels.contains("Nearby text") && !nearby.labels.contains("Full post"))
+      }
+      chat.rewrite = false
+      let ask = try chat.build(.codex,fixture,options)
+      precondition(!ask.message.contains("Before."))
+      chat.evalsEnabled = true
+      let comparison = try chat.build(.codex,fixture,options)
+      precondition(comparison.labels.contains("Nearby text"))
+      chat.contextOverride = .full
+      let full = try chat.build(.codex,fixture,options)
+      precondition(full.message.contains("Unrelated ending") && !full.labels.contains("Nearby text"))
+      chat.contextOverride = .selection
+      let selected = try chat.build(.codex,fixture,options)
+      precondition(!selected.message.contains("Before."))
+      let long = String(repeating:"🐈", count:1200) + "specific" + String(repeating:"a", count:1200)
+      let target = Quote(text:"specific",range:(long as NSString).range(of:"specific"))
+      let excerpt = target.surroundings(in:long)!
+      precondition(excerpt.count < 1030 && excerpt.filter { $0 == "🐈" }.count == 500)
+      precondition(target.surroundings(in:"changed") == nil)
+      print("Selection, nearby, full, Evals, stale anchors and Unicode budgets passed")
+    }
     cfg.system = "Example rule"
     cfg.enabled.removeAll()
     cfg.notes = "TEST NOTES"

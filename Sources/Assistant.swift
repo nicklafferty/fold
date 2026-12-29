@@ -279,7 +279,7 @@ struct AssistantPanel: View {
           chat.excludedImages = []
           chat.quotes = []
           chat.refs = []
-          chat.fullOverride = nil
+          chat.contextOverride = nil
           chat.voiceOverride = nil
           chat.request = ""
           chat.notice = ""
@@ -315,7 +315,7 @@ struct AssistantPanel: View {
                       if idea.contains("opening") {
                         chat.addOpening(m.post)
                       } else {
-                        chat.fullOverride = true
+                        chat.contextOverride = .full
                       }
                     }
                     focused = true
@@ -476,7 +476,9 @@ struct AssistantPanel: View {
       }
     }.buttonStyle(.foldSecondary).padding(24).frame(width: 650, height: 480)
   }
-  var full: Bool { chat.fullOverride ?? m.settings.full }
+  var scope: PassageContext { chat.contextOverride ?? m.settings.passageContext }
+  var full: Bool { scope == .full }
+  var nearby: Bool { scope == .nearby && (chat.rewrite || chat.evalsEnabled) && !chat.quotes.isEmpty && !editingImage }
   var voice: Bool {
     chat.voiceOverride == true
       && FileManager.default.fileExists(
@@ -497,14 +499,16 @@ struct AssistantPanel: View {
             ForEach(chat.refs) { ref in
               chip("doc", ref.post.title) { chat.refs.removeAll { $0.id == ref.id } }
             }
-            if full { chip("doc.text", "Full post") { chat.fullOverride = false } }
+            if full || nearby {
+              chip("doc.text", full ? "Full post" : "Nearby text") { chat.contextOverride = .selection }
+            }
             if voice { chip("waveform", "Voice examples") { chat.voiceOverride = false } }
           }
         }.frame(
           height: min(
             115,
             CGFloat(
-              chat.quotes.count + chat.refs.count + (full ? 1 : 0) + (voice ? 1 : 0)) * 35
+              chat.quotes.count + chat.refs.count + (full || nearby ? 1 : 0) + (voice ? 1 : 0)) * 35
           ))
       }
       imageContext
@@ -648,10 +652,8 @@ struct ContextPicker: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
       Text("Include with each message").font(.headline)
-      Toggle(
-        "Full post",
-        isOn: Binding(
-          get: { chat.fullOverride ?? m.settings.full }, set: { chat.fullOverride = $0 }))
+      PassagePicker(scope: Binding(get: { chat.contextOverride ?? m.settings.passageContext },
+        set: { chat.contextOverride = $0 }))
       Toggle(
         "Voice examples",
         isOn: Binding(
@@ -700,6 +702,19 @@ struct ContextPicker: View {
           refs += rows.filter { site != m.site || $0.post.path != m.selected?.path }
         } catch { chat.notice = error.localizedDescription }
       }
+    }
+  }
+}
+
+struct PassagePicker: View {
+  @Binding var scope: PassageContext
+  var body: some View {
+    VStack(alignment: .leading, spacing: 6) {
+      Picker("Article context", selection: $scope) {
+        ForEach(PassageContext.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+      }.pickerStyle(.segmented).labelsHidden()
+      Text(scope.guidance).font(.caption).foregroundStyle(.secondary)
+        .fixedSize(horizontal: false, vertical: true)
     }
   }
 }
