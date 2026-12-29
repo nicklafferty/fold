@@ -126,6 +126,9 @@ struct PushSheet: View {
   @ObservedObject var m: Model
   let look: Look
   @Environment(\.dismiss) private var dismiss
+  #if VISUAL_TESTS
+  var previewCompleted = false
+  #endif
   @State private var items: [PushItem] = []
   @State private var checked = Set<String>()
   @State private var customTitle: String?
@@ -158,6 +161,7 @@ struct PushSheet: View {
     }, by: { $0.draft.review ?? "" })
     #if VISUAL_TESTS
     login = "writer"
+    if previewCompleted { completed = URL(string: site.remote + "/pull/42") }
     #else
     login = await Task.detached { PullRequest.account() }.value
     if login != nil {
@@ -249,7 +253,7 @@ struct PushSheet: View {
         HStack {
           Spacer()
           Button("View & Merge on GitHub") { if NSWorkspace.shared.open(completed) { dismiss() } }
-            .buttonStyle(.foldMerge)
+            .buttonStyle(.foldPrimary)
             .keyboardShortcut(.defaultAction)
         }.onExitCommand { dismiss() }
       } else {

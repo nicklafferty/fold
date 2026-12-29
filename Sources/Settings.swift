@@ -12,12 +12,14 @@ enum WritingTab: String, CaseIterable {
   case jev = "Jev API"
   case local = "Local review"
   case preview = "Request preview"
+  case appearance = "Appearance"
   case highlights = "Highlights"
   case shortcuts = "Keyboard shortcuts"
   var group: SettingsGroup {
     switch self {
     case .models: return .models
     case .shortcuts: return .shortcuts
+    case .appearance: return .appearance
     case .highlights: return .highlights
     case .site, .voice, .learned: return .voice
     case .context, .files, .prompt, .preview: return .assistant
@@ -36,12 +38,13 @@ enum WritingTab: String, CaseIterable {
     case .preview: return "Preview"
     case .local: return "Local review"
     case .jev: return "Internal links"
-    case .highlights, .shortcuts: return rawValue
+    case .appearance, .highlights, .shortcuts: return rawValue
     }
   }
 }
 
 enum SettingsGroup: String, CaseIterable {
+  case appearance = "Appearance"
   case highlights = "Highlights"
   case voice = "Your voice"
   case models = "Models"
@@ -52,6 +55,7 @@ enum SettingsGroup: String, CaseIterable {
     switch self {
     case .models: return [.models]
     case .shortcuts: return [.shortcuts]
+    case .appearance: return [.appearance]
     case .highlights: return [.highlights]
     case .voice: return [.site, .voice, .learned]
     case .assistant: return [.context, .files, .prompt, .preview]
@@ -62,6 +66,7 @@ enum SettingsGroup: String, CaseIterable {
     switch self {
     case .models: return "cpu"
     case .shortcuts: return "keyboard"
+    case .appearance: return "paintpalette"
     case .highlights: return "highlighter"
     case .voice: return "waveform"
     case .assistant: return "bubble.left"
@@ -72,6 +77,7 @@ enum SettingsGroup: String, CaseIterable {
     switch self {
     case .models: return "Install and sign in"
     case .shortcuts: return "Keyboard commands"
+    case .appearance: return "Theme and Dock icon"
     case .highlights: return "Colors and checks"
     case .voice: return "How you write"
     case .assistant: return "What the model sees"
@@ -230,6 +236,7 @@ struct WritingSettings: View {
           }
         case .models: ModelSetupPage(look: look, selected: $provider, catalog: m.catalog)
         case .shortcuts: ShortcutList(look: look, sites: m.sites)
+        case .appearance: AppearancePage(look: $look)
         case .highlights:
           HighlightSettings(style: $m.highlightStyle, look: look)
         case .local:

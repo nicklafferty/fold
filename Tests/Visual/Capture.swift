@@ -6,7 +6,8 @@ import WebKit
   static let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
   static let tour = CommandLine.arguments.contains("--tour")
   static let retina = CommandLine.arguments.contains("--retina")
-  static let output = root.appendingPathComponent(retina ? ".build/retina" : tour ? ".build/tour" : ".build/visual/actual")
+  static let galleryLook: Look = retina ? Look(rawValue: ProcessInfo.processInfo.environment["FOLD_TOUR_THEME"] ?? "") ?? .midnight : .midnight
+  static let output = root.appendingPathComponent(retina ? ".build/retina/" + galleryLook.rawValue.lowercased() : tour ? ".build/tour" : ".build/visual/actual")
   static var entries = [[String: String]]()
   static let date = Date(timeIntervalSince1970: 1_781_956_800)
   static let profile =
@@ -63,6 +64,7 @@ import WebKit
     engine: String = "Chat", web: Model? = nil, alert: (() -> Void)? = nil
   ) async throws {
     if retina && !["focus-write","focus-diff","evals","chat-eval-named","chat-eval-all-named","chat-images","live-astro","write-highlights","chat-quote","voice-results","site-picker","library-working","git-confirm","git-history","git-edits"].contains(key) { return }
+    let look = retina ? galleryLook : look
     let scale = retina ? (w >= 1000 || w < 400 ? 2 : 3) : 1
     guard !entries.contains(where: { $0["id"] == key }) else { throw Failure("Duplicate " + key) }
     let domain = "FolioVisual." + UUID().uuidString
@@ -260,15 +262,15 @@ import WebKit
         quotes: [selection], sources: [], target: selection, snapshot: article.body,
         answer: "They run agents while they work on other tasks.", complete: true)]
       if retina {
-        try await render("focus-diff","Review a shorter sentence",galleryDiff(m.chat.turns[0]),680,206)
+        try await render("focus-diff","Review a shorter sentence",galleryDiff(m.chat.turns[0],look:galleryLook),680,206)
         let sample = Model()
         let excerpt = "The first draft was written very quickly. I sorted every page by traffic and then I manually worked through the list one article at a time until I had reviewed every single recommendation."
         sample.stats = Analysis(excerpt)
         let writing = VStack(spacing:8) {
-          Manuscript(text:.constant(excerpt),source:false,model:sample,chat:sample.chat,look:.midnight,
+          Manuscript(text:.constant(excerpt),source:false,model:sample,chat:sample.chat,look:galleryLook,
                      highlight:true,style:sample.highlightStyle,stats:sample.stats,analyzed:excerpt)
           Divider()
-          Desk(m:sample).markKey(true).font(.system(size:13)).foregroundStyle(Look.midnight.subtle)
+          Desk(m:sample).markKey(true, countColor: galleryLook.text).font(.system(size:13)).foregroundStyle(galleryLook.subtle)
         }.padding(.horizontal,22).padding(.top,14).padding(.bottom,22)
         try await render("focus-write","See the highlighted phrases",writing,680,184)
       }
@@ -386,14 +388,18 @@ import WebKit
     m.mode = .write
     for (key, title, query) in [
       ("open", "Open the command palette", ""), ("filtered", "Search for a split view", "split"),
+      ("articles", "Find posts by title or slug", "internal links"),
       ("none", "Handle an unknown command", "zzyy"),
     ] {
       var state = CommandSearch()
+      if key == "articles" { state.articles = list.map { ArticleHit($0,site:site) } }
       state.query = query
       try await render(
         "commands-" + key, title, CommandPalette(look: .midnight, choose: { _ in }, search: state),
         514, 426)
     }
+    try await render(
+      "commands-theme", "Choose an editor theme", CommandPalette(look: .midnight, choose: { _ in }, themeIndex: 1), 514, 236)
     try await render(
       "more-open", "Find secondary views",
       MoreViews(current: .write, look: .midnight, choose: { _ in }, artwork: {}), 184, 188)
@@ -506,7 +512,7 @@ import WebKit
       }
       chat.evaluation = demo
       precondition(demo.current.map(m.canApply) == true && demo.entries.allSatisfy { $0.hasChange })
-      try await render("evals","Compare three named rewrites",galleryVersions(m,demo),1080,290)
+      try await render("evals","Compare three named rewrites",galleryVersions(m,demo,look:galleryLook),1080,290)
       chat.evaluation = nil
     }
     chat.evalsEnabled = false
@@ -760,9 +766,15 @@ import WebKit
     polishModel.posts = [newArticle, previous]
     polishModel.open(newArticle)
     try await render("git-edits", "Review wording and internal links",
-      PolishSheet(m: polishModel, look: .midnight), 570, 552)
+      PolishSheet(m: polishModel, look: galleryLook), 570, 552)
     try await render("git-confirm", "Review posts and create a pull request",
-      PushSheet(m: reviewModel, look: .midnight), 560, 530)
+      PushSheet(m: reviewModel, look: galleryLook), 560, 530)
+    for theme in Look.allCases {
+      try await render("pin-" + theme.rawValue.lowercased(), "Pin a post in " + theme.rawValue,
+        PinAction(look: theme, pinned: theme == .studio, toggle: {}), 152, 48, look: theme)
+      try await render("git-ready-" + theme.rawValue.lowercased(), "Open pull request in " + theme.rawValue,
+        PushSheet(m: reviewModel, look: theme, previewCompleted: true), 560, 240, look: theme)
+    }
     try await render(
       "git-restore", "Confirm restoring the repository copy", Desk(m: m), 1260, 790,
       alert: { m.discard = true })

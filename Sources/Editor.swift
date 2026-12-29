@@ -85,6 +85,102 @@ final class WritingLayoutManager: NSLayoutManager {
 
 // AppKit still interprets keys, including custom bindings, selection and input methods.
 final class WritingView: NSTextView {
+  private var markScroll: Task<Void, Never>?
+  private var markHalo: CAShapeLayer?
+  private var markSelection: NSRange?
+  private var normalSelection: [NSAttributedString.Key: Any]?
+
+  func clearMarkFocus() {
+    markScroll?.cancel()
+    markScroll = nil
+    markHalo?.removeFromSuperlayer()
+    markHalo = nil
+    markSelection = nil
+    if let normalSelection {
+      self.normalSelection = nil
+      selectedTextAttributes = normalSelection
+    }
+  }
+
+  func selectionMoved() {
+    if let markSelection, selectedRange() != markSelection { clearMarkFocus() }
+  }
+
+  func focusMark(_ range: NSRange, mark: Mark, style: HighlightStyle) {
+    guard range.length > 0, NSMaxRange(range) <= (string as NSString).length,
+      let layout = layoutManager, let container = textContainer,
+      let scroll = enclosingScrollView else { return }
+    clearMarkFocus()
+    stopGlide()
+    window?.makeFirstResponder(self)
+    let paint = style.color(mark)
+    normalSelection = selectedTextAttributes
+    selectedTextAttributes = [.backgroundColor: paint, .foregroundColor: style.ink(mark)]
+    setSelectedRange(range)
+    markSelection = range
+    layout.ensureLayout(forCharacterRange: range)
+    let glyphs = layout.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
+    let origin = textContainerOrigin
+    let path = CGMutablePath()
+    layout.enumerateEnclosingRects(forGlyphRange: glyphs, withinSelectedGlyphRange: glyphs, in: container) {
+      rect, _ in
+      let box = rect.offsetBy(dx: origin.x, dy: origin.y).insetBy(dx: -3, dy: -1)
+      path.addRoundedRect(in: box, cornerWidth: 4, cornerHeight: 4)
+    }
+    guard !path.isEmpty else { return }
+    let target = path.boundingBox
+    let clip = scroll.contentView
+    let viewport = clip.bounds
+    let reduced = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    let y = Self.focusOffset(target, viewport: viewport, height: bounds.height)
+    let distance = y - viewport.minY
+    let duration = reduced || abs(distance) < 1 ? 0 : min(0.62, 0.32 + abs(distance) / max(1, viewport.height) * 0.07)
+    if duration == 0 {
+      if abs(distance) >= 1 { clip.scroll(to: NSPoint(x: viewport.minX, y: y)); scroll.reflectScrolledClipView(clip) }
+    } else {
+      // Follow the actual clip position so a wheel gesture or another jump can take over.
+      markScroll = Task { @MainActor [weak self, weak scroll] in
+        let start = CACurrentMediaTime()
+        var last = viewport.minY
+        while !Task.isCancelled, let self, let scroll, self.selectedRange() == range {
+          let clip = scroll.contentView
+          guard clip.bounds.size == viewport.size, abs(clip.bounds.minY - last) < 1 else { return }
+          let t = min(1, (CACurrentMediaTime() - start) / duration)
+          let offset = viewport.minY + distance * t * t * (3 - 2 * t)
+          clip.scroll(to: NSPoint(x: viewport.minX, y: offset))
+          scroll.reflectScrolledClipView(clip)
+          last = clip.bounds.minY
+          if t >= 1 { break }
+          try? await Task.sleep(for: .milliseconds(16))
+        }
+      }
+    }
+    // Only the surround fades. Text stays at its original size and baseline.
+    let halo = CAShapeLayer()
+    halo.path = path
+    halo.strokeColor = paint.cgColor
+    halo.fillColor = nil
+    halo.lineWidth = 4
+    halo.opacity = reduced ? 0.55 : 0.28
+    layer?.addSublayer(halo)
+    markHalo = halo
+    if !reduced {
+      let fade = CAKeyframeAnimation(keyPath: "opacity")
+      fade.values = [0, 0.85, 0.85, 0.28]
+      fade.keyTimes = [0, 0.24, 0.46, 1]
+      fade.duration = 1.45
+      fade.beginTime = halo.convertTime(CACurrentMediaTime(), from: nil) + duration * 0.75
+      fade.fillMode = .backwards
+      halo.add(fade, forKey: "focus")
+    }
+  }
+
+  static func focusOffset(_ target: NSRect, viewport: NSRect, height: CGFloat) -> CGFloat {
+    if target.minY >= viewport.minY && target.maxY <= viewport.maxY { return viewport.minY }
+    let room = max(0, viewport.height - target.height)
+    return min(max(0, height - viewport.height), max(0, target.minY - min(room / 2, viewport.height * 0.35)))
+  }
+
   private var glide: CALayer?
   private var savedInk: NSColor?
   private func stopGlide() {
@@ -116,6 +212,7 @@ final class WritingView: NSTextView {
     return super.performKeyEquivalent(with: event)
   }
   override func keyDown(with event: NSEvent) {
+    clearMarkFocus()
     let animate =
       (123...126).contains(event.keyCode) && !event.modifierFlags.contains(.shift)
       && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
@@ -151,7 +248,16 @@ final class WritingView: NSTextView {
     bar.add(motion, forKey: "jump")
     CATransaction.commit()
   }
+  override func setFrameSize(_ size: NSSize) {
+    if markSelection != nil && size.width != frame.width { clearMarkFocus() }
+    super.setFrameSize(size)
+  }
+  override func scrollWheel(with event: NSEvent) {
+    markScroll?.cancel()
+    super.scrollWheel(with: event)
+  }
   override func mouseDown(with event: NSEvent) {
+    clearMarkFocus()
     stopGlide()
     super.mouseDown(with: event)
     guard event.clickCount == 1, selectedRange().length == 0,
@@ -160,6 +266,7 @@ final class WritingView: NSTextView {
     owner.model.inspectMark(at:selectedRange().location)
   }
   override func resignFirstResponder() -> Bool {
+    clearMarkFocus()
     stopGlide()
     return super.resignFirstResponder()
   }
@@ -259,6 +366,7 @@ struct Manuscript: NSViewRepresentable {
     }
     private var selectionPending = false
     func textViewDidChangeSelection(_ notification: Notification) {
+      (notification.object as? WritingView)?.selectionMoved()
       guard owner.model.mode == .split, !selectionPending else { return }
       selectionPending = true
       DispatchQueue.main.asyncAfter(deadline: .now() + 0.016) { [weak self] in
@@ -337,6 +445,9 @@ struct Manuscript: NSViewRepresentable {
     let view = scroll.documentView as! NSTextView
     context.coordinator.owner = self
     let switched = context.coordinator.session != model.session
+    if switched || context.coordinator.lastLook != look || context.coordinator.lastStyle != style {
+      (view as? WritingView)?.clearMarkFocus()
+    }
     if switched {
       context.coordinator.session = model.session
       context.coordinator.lastStyled = nil
@@ -371,6 +482,7 @@ struct Manuscript: NSViewRepresentable {
       }
     }
     if !view.string.utf8.elementsEqual(text.utf8) {
+      (view as? WritingView)?.clearMarkFocus()
       context.coordinator.lastStyled = nil
       view.string = text
       view.undoManager?.removeAllActions()

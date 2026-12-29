@@ -323,27 +323,26 @@ struct LibraryList: View, Equatable {
   }
   private func heading(_ group: LibraryGroup) -> some View {
     let closed = collapsed.contains(group.id)
-    func toggle() {
+    return Button {
       if closed { collapsed.remove(group.id) } else { collapsed.insert(group.id) }
-    }
-    return HStack(spacing: 7) {
-      Image(systemName: group.icon).frame(width: 14)
-        .foregroundStyle(group.icon == "folder" ? look.accent : look.subtle)
-      Text(group.title).lineLimit(1)
-      Spacer()
-      Text(String(group.rows.count)).font(.caption.monospacedDigit())
-      Image(systemName: closed ? "chevron.right" : "chevron.down").font(.system(size: 9))
-    }.font(.system(size: 12, weight: .semibold)).padding(.horizontal, 9).frame(height: 32)
-      .contentShape(Rectangle())
-      .gesture(TapGesture(count: 2).exclusively(before: TapGesture()).onEnded { _ in toggle() })
-      .accessibilityAddTraits(.isButton)
-      .accessibilityAction { toggle() }
+    } label: {
+      HStack(spacing: 7) {
+        Image(systemName: group.icon).frame(width: 14)
+          .foregroundStyle(group.icon == "folder" ? look.accent : look.subtle)
+        Text(group.title).lineLimit(1)
+        Spacer()
+        Text(String(group.rows.count)).font(.caption.monospacedDigit())
+        Image(systemName: closed ? "chevron.right" : "chevron.down").font(.system(size: 9))
+      }.font(.system(size: 12, weight: .semibold)).padding(.horizontal, 9).frame(height: 32)
+        .contentShape(Rectangle())
+    }.buttonStyle(.plain)
+      .accessibilityValue(closed ? "Collapsed" : "Expanded")
   }
-  private func item(_ row: LibraryItem, _ site: Site, full: Bool) -> some View {
+  @ViewBuilder private func item(_ row: LibraryItem, _ site: Site, full: Bool) -> some View {
     let here = site == m.site
     let active = here && row.path == m.selected?.path
     let pinned = m.shelf.pins.contains(row.path)
-    return Button {
+    let button = Button {
       if here, let p = m.posts.first(where: { $0.path == row.path }) {
         if !site.isArticle(row.path) { m.blogs = false }
         m.open(p)
@@ -367,12 +366,13 @@ struct LibraryList: View, Equatable {
         .contentShape(Rectangle())
     }.buttonStyle(.plain)
       .help([row.displayDate, row.title, row.path].filter { !$0.isEmpty }.joined(separator: "\n"))
-      .contextMenu {
-        if here {
-          Button(pinned ? "Unpin" : "Pin") { m.updateShelf(m.shelf.toggling(row.path)) }
-        }
-      }
       .draggable(here ? token + row.path : row.path) { Text(row.title).padding(8) }
+    if here {
+      button.modifier(PinMenu(look:look, pinned:pinned) {
+        m.updateShelf(m.shelf.toggling(row.path))
+        if !pinned { collapsed.remove("Pinned") }
+      })
+    } else { button }
   }
 }
 
@@ -450,5 +450,59 @@ struct SiteCommands: Commands {
           .disabled(!m.canSwitchSite)
       }
     }
+  }
+}
+
+// Only claim secondary clicks. Selection, drag to pin and scrolling stay with the row.
+private struct PinTrigger: NSViewRepresentable {
+  let show: () -> Void
+  final class Target: NSView {
+    var show: (() -> Void)?
+    override func hitTest(_ point: NSPoint) -> NSView? {
+      guard let event = NSApp.currentEvent, event.type == .rightMouseDown ||
+        (event.type == .leftMouseDown && event.modifierFlags.contains(.control)) else { return nil }
+      return super.hitTest(point)
+    }
+    override func rightMouseDown(with event: NSEvent) { show?() }
+    override func mouseDown(with event: NSEvent) { show?() }
+  }
+  func makeNSView(context: Context) -> Target { Target() }
+  func updateNSView(_ view: Target, context: Context) { view.show = show }
+}
+
+struct PinAction: View {
+  let look: Look
+  let pinned: Bool
+  let toggle: () -> Void
+  @State private var hover = false
+  var body: some View {
+    Button(action: toggle) {
+      HStack(spacing: 11) {
+        Image(systemName: pinned ? "pin.slash" : "pin").frame(width:16).foregroundStyle(look.accent)
+        Text(pinned ? "Unpin post" : "Pin post")
+        Spacer()
+      }.font(.system(size:13, weight:.medium)).foregroundStyle(look.text)
+        .padding(.horizontal,10).padding(.vertical,8)
+        .background(hover ? look.selection : .clear, in: RoundedRectangle(cornerRadius:7))
+        .contentShape(Rectangle())
+    }.buttonStyle(.plain).onHover { hover = $0 }.actionPointer()
+      .keyboardShortcut(.defaultAction).padding(7).frame(width:152).background(look.canvas)
+  }
+}
+
+private struct PinMenu: ViewModifier {
+  let look: Look
+  let pinned: Bool
+  let toggle: () -> Void
+  @State private var presented = false
+  func body(content: Content) -> some View {
+    content.overlay { PinTrigger { presented = true } }
+      .accessibilityAction(named: Text(pinned ? "Unpin post" : "Pin post"), toggle)
+      .popover(isPresented: $presented, arrowEdge: .trailing) {
+        PinAction(look:look, pinned:pinned) {
+          presented = false
+          toggle()
+        }.onExitCommand { presented = false }
+      }
   }
 }

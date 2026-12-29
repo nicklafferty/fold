@@ -276,25 +276,22 @@ struct Desk: View {
       }
     }
   }
-  func markKey(_ labels: Bool) -> some View {
+  func markKey(_ labels: Bool, countColor: Color? = nil) -> some View {
     HStack(spacing: 12) {
       ForEach(Mark.allCases.filter(m.highlightStyle.shows), id: \.self) { mark in
         let count = m.stats.marks[mark]?.count ?? 0
         Button {
-          guard let view = m.editor, view.string == m.analyzed, let matches = m.stats.marks[mark],
+          guard let view = m.editor as? WritingView, view.string == m.analyzed, let matches = m.stats.marks[mark],
             let first = matches.first
           else { return }
           let next = matches.first { $0.location >= NSMaxRange(view.selectedRange()) } ?? first
-          view.window?.makeFirstResponder(view)
-          view.setSelectedRange(next)
-          view.scrollRangeToVisible(next)
-          view.showFindIndicator(for: next)
+          view.focusMark(next, mark: mark, style: m.highlightStyle)
         } label: {
           HStack(spacing: 5) {
             RoundedRectangle(cornerRadius: 2).fill(Color(nsColor: m.highlightStyle.color(mark))).frame(
               width: 10, height: 10)
             if labels { Text(["Long", "Passive", "Adverb", "Filler"][mark.rawValue]) }
-            Text(String(count)).monospacedDigit().foregroundStyle(look.text)
+            Text(String(count)).monospacedDigit().foregroundStyle(countColor ?? look.text)
           }.fixedSize().contentShape(Rectangle())
         }.buttonStyle(.plain).actionPointer().disabled(count == 0).help("Jump to next " + mark.name.lowercased())
       }
@@ -392,13 +389,16 @@ struct Desk: View {
       .sheet(
         isPresented: $m.palette,
         onDismiss: {
-          if let action = m.pendingCommand {
+          if let article = m.pendingArticle {
+            m.pendingArticle = nil
+            m.jump(to: article)
+          } else if let action = m.pendingCommand {
             m.pendingCommand = nil
             m.perform(action)
           }
         }
       ) {
-        CommandPalette(look: look) { action in
+        CommandPalette(look: look, model: m) { action in
           m.pendingCommand = action
           m.palette = false
         }
@@ -430,6 +430,7 @@ struct Desk: View {
 
 @main struct Fold: App {
   @StateObject var model = Model()
+  @AppStorage("fold.dockIcon") private var dockIcon = FoldIcon.midnight
   init() {
     if let url = Bundle.main.url(forResource: "InterVariable", withExtension: "ttf") {
       CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
@@ -438,6 +439,10 @@ struct Desk: View {
   var body: some Scene {
     Window("Fold", id: "folio") {
       Desk(m: model).buttonStyle(.foldSecondary).onAppear { model.start() }
+        .onChange(of: dockIcon, initial: true) { _, icon in
+          NSApp.applicationIconImage = icon == .midnight ? nil :
+            NSImage(cgImage: icon.image(1024), size: NSSize(width: 512, height: 512))
+        }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
           model.checkForMerges()
         }

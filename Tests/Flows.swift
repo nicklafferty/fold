@@ -312,7 +312,11 @@ import SwiftUI
     batchModel.switchLibrary(to: nil)
     try check("All sites keeps the current article", batchModel.allSites && batchModel.sidebar &&
       batchModel.selected?.path == firstPost.path)
-    batchModel.load(other, path: destination.path)
+    let otherIndex = try await batchModel.commandArticles(for: other)
+    guard let match = otherIndex.first(where: { $0.path == destination.path }) else {
+      throw Failure("Missing cross-site command result")
+    }
+    batchModel.jump(to: match)
     while batchModel.busy { try await Task.sleep(for: .milliseconds(10)) }
     let storedEdit = try batchModel.store.draft(site, firstPost.path)
     try check("Opening another site's article preserves the combined library and saves the draft",
@@ -379,6 +383,34 @@ import SwiftUI
     try check("No selection • show palette", model.palette && !model.assistant)
     model.commandK()
     try check("Dismiss palette • no draft change", !model.palette && !model.changed)
+    let guide = Post("content/blog/old-name/index.md","---\ntitle: Café Strategy\nslug: new-slug\n---\nA guide.")
+    let otherPost = Post("src/content/blog/new-slug.mdx","---\ntitle: Another guide\n---\nExample.")
+    let jumpModel = Model()
+    jumpModel.store = model.store
+    jumpModel.site = Site.all[0]
+    jumpModel.posts = [post,guide]
+    jumpModel.open(post)
+    let activeHits = try await jumpModel.commandArticles(for:jumpModel.site)
+    var finder = CommandSearch()
+    finder.articles = activeHits + [ArticleHit(otherPost,site:Site.all[1])]
+    try check("Palette hides posts until typing",finder.rows.count == DeskAction.allCases.count)
+    finder.query = "cafe strat"
+    try check("Palette • partial title ignoring accents",finder.article?.path == guide.path)
+    finder.articles.append(ArticleHit(Post("content/blog/internal-links.md", "A guide"),site:site))
+    finder.query = "internal links"
+    try check("Palette • article outranks a command alias",finder.article?.path == "content/blog/internal-links.md")
+    finder.query = "new-slug"
+    try check("Palette • custom slug and duplicate sites",finder.rows.count == 2 && finder.article?.path == guide.path)
+    finder.step(1)
+    try check("Palette • keyboard moves between posts",finder.article?.path == otherPost.path)
+    finder.query = "https://growthcircuit.club/blog/new-slug/?source=test#intro"
+    try check("Palette • URL selects the matching site",finder.rows.count == 1 && finder.article?.site == Site.all[1])
+    finder.query = "/blog/new-slug/"
+    jumpModel.edit(post.text + " Saved.")
+    if let hit = finder.article { jumpModel.jump(to:hit) }
+    let savedJump = try model.store.draft(jumpModel.site,post.path)
+    try check("Palette • save before opening another post",jumpModel.selected?.path == guide.path && savedJump?.text.hasSuffix(" Saved.") == true)
+    try model.store.save(Draft(base:post.text,text:post.text),jumpModel.site.folder + "/" + post.path + ".json")
     var search = CommandSearch()
     search.step(-1)
     try check("Up • wrap to last item", search.current == .settings)
@@ -393,6 +425,10 @@ import SwiftUI
     for term in ["model scorecard", "evals", "scoreboard"] {
       search.query = term
       try check("Scorecard search • " + term, search.current == .scorecard)
+    }
+    for term in ["theme", "appearance", "paper", "studio", "midnight"] {
+      search.query = term
+      try check("Theme command • " + term, search.current == .theme)
     }
     model.perform(.scorecard)
     try check("Open scores without starting an eval", model.assistant && model.chat.requestedEvalSheet == .scorecard
@@ -425,6 +461,26 @@ import SwiftUI
     model.editor = editor
     editor.string = post.body
     window.makeFirstResponder(editor)
+    let viewport = NSRect(x:0,y:400,width:500,height:300)
+    for (top, height, expected) in [(430,40,400),(0,40,0),(900,40,795),(1490,10,1200),(950,400,950)] {
+      let rect = NSRect(x:10,y:top,width:50,height:height)
+      try check("Highlight • destination at " + String(top),
+        WritingView.focusOffset(rect, viewport:viewport, height:1500) == CGFloat(expected))
+    }
+    let priorSelectionColor = editor.selectedTextAttributes[.backgroundColor] as? NSColor
+    let originalFont = editor.font
+    var customStyle = HighlightStyle()
+    customStyle.set(.systemTeal, for:.adverb)
+    let markSample = NSRange(location:0,length:1)
+    for mark in Mark.allCases {
+      editor.focusMark(markSample, mark:mark, style:customStyle)
+      try check("Highlight • " + mark.name, editor.selectedRange() == markSample &&
+        editor.selectedTextAttributes[.backgroundColor] as? NSColor == customStyle.color(mark) &&
+        editor.font == originalFont && editor.string == post.body)
+    }
+    editor.setSelectedRange(NSRange(location:1,length:0))
+    editor.selectionMoved()
+    try check("Highlight • restore selection color", editor.selectedTextAttributes[.backgroundColor] as? NSColor == priorSelectionColor)
     func pick(_ text: String) {
       editor.setSelectedRange((editor.string as NSString).range(of: text))
       model.commandK()

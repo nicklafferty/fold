@@ -190,8 +190,8 @@ private struct EvalReader: View {
 }
 
 #if VISUAL_TESTS
-@MainActor func galleryVersions(_ model: Model, _ round: EditEval) -> some View {
-  EvalReader(model:model,chat:model.chat,round:round,look:.midnight,before:"",after:"")
-    .comparison.foregroundStyle(Look.midnight.text).padding(.horizontal,28)
+@MainActor func galleryVersions(_ model: Model, _ round: EditEval, look: Look) -> some View {
+  EvalReader(model:model,chat:model.chat,round:round,look:look,before:"",after:"")
+    .comparison.foregroundStyle(look.text).padding(.horizontal,28)
 }
 #endif

@@ -4,6 +4,7 @@ import WebKit
 enum DeskAction: String, CaseIterable {
   case chat = "Ask AI about this post"
   case scorecard = "Model scorecard"
+  case theme = "Change theme"
   case split = "Open Split"
   case write = "Open Write"
   case newPost = "New post"
@@ -34,6 +35,7 @@ enum DeskAction: String, CaseIterable {
     switch self {
     case .polish: return "wand.and.stars"
     case .push: return "arrow.up"
+    case .theme: return "paintpalette"
     case .scorecard: return "chart.bar"
     case .chat: return "bubble.left"
     case .split: return "rectangle.split.2x1"
@@ -71,6 +73,7 @@ enum DeskAction: String, CaseIterable {
     case .reviewCard: return "decider local review thumbnail crop social og"
     case .hero: return "cover artwork picture"
     case .social: return "og og:image open graph share card artwork"
+    case .theme: return "appearance midnight paper studio dark light"
     case .scorecard: return "evals scoreboard rankings wins picks blind comparisons"
     case .chat: return "chat assistant question"
     case .split: return "live preview website side by side"
@@ -95,19 +98,41 @@ enum DeskAction: String, CaseIterable {
   }
 }
 struct CommandSearch {
-  var query = "" { didSet { index = 0 } }
-  var index = 0
-  var rows: [DeskAction] {
-    let words = query.lowercased().split(whereSeparator: { $0.isWhitespace })
-    return DeskAction.allCases.filter { action in
-      let terms = (action.rawValue + " " + action.hint).lowercased()
-      return words.allSatisfy { terms.contains($0) }
-    }
+  enum Result: Hashable {
+    case command(DeskAction)
+    case article(ArticleHit)
   }
-  var current: DeskAction? { rows.indices.contains(index) ? rows[index] : nil }
+  var query = "" { didSet { index = 0; rebuild() } }
+  var articles = [ArticleHit]() { didSet { rebuild() } }
+  private(set) var rows = DeskAction.allCases.map(Result.command)
+  var index = 0
+  var selection: Result? { rows.indices.contains(index) ? rows[index] : nil }
+  var current: DeskAction? {
+    if case .command(let action) = selection { return action }
+    return nil
+  }
+  var article: ArticleHit? {
+    if case .article(let hit) = selection { return hit }
+    return nil
+  }
+
+  private mutating func rebuild() {
+    let words = query.lowercased().split(whereSeparator: { $0.isWhitespace })
+    let posts = ArticleHit.matches(query, in: articles)
+    var names = [Result](), aliases = [Result]()
+    for action in DeskAction.allCases {
+      let label = action.rawValue.lowercased()
+      if words.allSatisfy({ label.contains($0) }) {
+        names.append(.command(action))
+      } else if words.allSatisfy({ label.contains($0) || action.hint.contains($0) }) {
+        if posts.isEmpty { names.append(.command(action)) }
+        else { aliases.append(.command(action)) }
+      }
+    }
+    rows = names + posts.map(Result.article) + aliases
+  }
   mutating func step(_ by: Int) {
-    let n = rows.count
-    if n > 0 { index = (index + by + n) % n }
+    if !rows.isEmpty { index = (index + by + rows.count) % rows.count }
   }
 }
 
@@ -173,6 +198,9 @@ extension Model {
     case .hero, .social:
       if selected != nil && !busy && save(true) { artworkPanel = action == .hero ? .hero : .social }
     case .voice: openStudio()
+    case .theme:
+      settingsTab = .appearance
+      showSettings = true
     case .shortcuts:
       settingsTab = .shortcuts
       showSettings = true
@@ -230,64 +258,154 @@ extension Model {
 
 struct CommandPalette: View {
   let look: Look
+  var model: Model? = nil
   let choose: (DeskAction?) -> Void
+  @State private var loading = false
+  @State private var missingSites = [String]()
   @State var search = CommandSearch()
+  @State var themeIndex: Int?
+  @AppStorage("folioLook") private var selectedLook = Look.midnight
+
+  private func open(_ article: ArticleHit) {
+    model?.pendingArticle = article
+    choose(nil)
+  }
+
+  private func loadArticles() async {
+    guard let model else { return }
+    loading = true
+    defer { loading = false }
+    let active = model.site
+    for site in [active] + model.sites.filter({ $0 != active }) {
+      do {
+        var hits = try await model.commandArticles(for: site)
+        guard !Task.isCancelled else { return }
+        if site == active, let path = model.selected?.path, let i = hits.firstIndex(where: { $0.path == path }) {
+          hits[i] = ArticleHit(model.post, site: site)
+        }
+        let selected = search.index == 0 ? nil : search.selection
+        search.articles += hits
+        if let selected, let i = search.rows.firstIndex(of: selected) { search.index = i }
+      } catch {
+        if Task.isCancelled { return }
+        missingSites.append(site.name)
+      }
+    }
+  }
+
+  private func resultRow(_ result: CommandSearch.Result, selected: Bool) -> some View {
+    Button {
+      switch result {
+      case .article(let hit): open(hit)
+      case .command(let action): run(action)
+      }
+    } label: {
+      HStack(spacing: 12) {
+        switch result {
+        case .command(let item):
+          Image(systemName: item.symbol).frame(width: 20)
+            .foregroundStyle(selected ? look.accent : look.subtle)
+          Text(item.rawValue)
+          Spacer()
+          Text(item.shortcut).foregroundStyle(look.subtle)
+        case .article(let hit):
+          Image(systemName: "doc.text").frame(width: 20)
+            .foregroundStyle(selected ? look.accent : look.subtle)
+          VStack(alignment: .leading, spacing: 4) {
+            Text(verbatim: hit.title).lineLimit(1)
+            Text(verbatim: hit.site.name + "  ·  " + hit.route)
+              .font(.callout).foregroundStyle(look.subtle).lineLimit(1).truncationMode(.middle)
+          }.frame(height: 52)
+          Spacer()
+        }
+        if selected { Text("↩").foregroundStyle(look.subtle) }
+      }.padding(.horizontal, 12).frame(minHeight: 37)
+        .background(selected ? look.selection : .clear, in: RoundedRectangle(cornerRadius: 7))
+        .contentShape(Rectangle())
+    }.buttonStyle(.plain)
+  }
+
+  private func run(_ action: DeskAction) {
+    guard action == .theme else { choose(action); return }
+    themeIndex = ThemeChoices.themes.firstIndex(of: look)
+  }
+
+  private func applyTheme(_ theme: Look) {
+    selectedLook = theme
+    choose(nil)
+  }
+
+  private func moveTheme(_ step: Int) {
+    let count = ThemeChoices.themes.count
+    themeIndex = ((themeIndex ?? 0) + step + count) % count
+  }
+
   @FocusState private var focused: Bool
   var body: some View {
     VStack(spacing: 0) {
-      HStack(spacing: 12) {
-        Image(systemName: "magnifyingglass").foregroundStyle(look.accent)
-        TextField("Search commands…", text: $search.query).textFieldStyle(.plain).font(
-          .system(size: 18)
-        ).focused($focused)
-          .onSubmit { if let current = search.current { choose(current) } }
-          .onKeyPress(.downArrow) {
-            search.step(1)
-            return .handled
-          }
-          .onKeyPress(.upArrow) {
-            search.step(-1)
-            return .handled
-          }
-        Button("esc") { choose(nil) }.buttonStyle(.plain).keyboardShortcut(.cancelAction)
-          .foregroundStyle(look.subtle)
-      }.padding(.horizontal, 20).frame(height: 60)
-      Divider()
-      ScrollViewReader { proxy in
-        ScrollView {
-          VStack(spacing: 2) {
-            if search.rows.isEmpty {
-              Text("No commands found").foregroundStyle(look.subtle).padding(32)
+      if let themeIndex {
+        HStack {
+          Button { self.themeIndex = nil } label: { Label("Commands", systemImage: "chevron.left") }
+            .buttonStyle(.plain).foregroundStyle(look.accent)
+          Spacer()
+          Text("Change theme").font(.headline)
+        }.padding(.horizontal, 20).frame(height: 60)
+        Divider()
+        ThemeChoices(current: look, cursor: themeIndex, choose: applyTheme)
+          .padding(20).frame(height: 138).focusable().focusEffectDisabled().focused($focused)
+          .onKeyPress(.leftArrow) { moveTheme(-1); return .handled }
+          .onKeyPress(.rightArrow) { moveTheme(1); return .handled }
+          .onKeyPress(.return) { applyTheme(ThemeChoices.themes[themeIndex]); return .handled }
+          .onAppear { focused = true }
+        Divider()
+        Text("← →  Choose a theme     ↩  Apply").font(.caption).foregroundStyle(look.subtle).frame(height: 36)
+      } else {
+        HStack(spacing: 12) {
+          Image(systemName: "magnifyingglass").foregroundStyle(look.accent)
+          TextField("Search commands, titles or URLs…", text: $search.query).textFieldStyle(.plain).font(
+            .system(size: 18)
+          ).focused($focused).onAppear { focused = true }
+            .onSubmit {
+              if let article = search.article { open(article) }
+              else if let current = search.current { run(current) }
             }
-            ForEach(search.rows, id: \.self) { item in
-              Button {
-                choose(item)
-              } label: {
-                HStack(spacing: 12) {
-                  Image(systemName: item.symbol).frame(width: 20).foregroundStyle(
-                    item == search.current ? look.accent : look.subtle)
-                  Text(item.rawValue)
-                  Spacer()
-                  Text(item.shortcut).foregroundStyle(look.subtle)
-                  if item == search.current { Text("↩").foregroundStyle(look.subtle) }
-                }.padding(.horizontal, 12).frame(height: 37).background(
-                  item == search.current ? look.selection : .clear,
-                  in: RoundedRectangle(cornerRadius: 7)
-                ).contentShape(Rectangle())
-              }.buttonStyle(.plain).id(item)
+            .onKeyPress(.downArrow) {
+              search.step(1)
+              return .handled
             }
-          }.padding(8)
-        }.frame(height: 328).onChange(of: search.current) {
-          if let current = search.current { proxy.scrollTo(current) }
+            .onKeyPress(.upArrow) {
+              search.step(-1)
+              return .handled
+            }
+          Button("esc") { choose(nil) }.buttonStyle(.plain).keyboardShortcut(.cancelAction)
+            .foregroundStyle(look.subtle)
+        }.padding(.horizontal, 20).frame(height: 60)
+        Divider()
+        ScrollViewReader { proxy in
+          ScrollView {
+            LazyVStack(spacing: 2) {
+              if search.rows.isEmpty {
+                Text(loading ? "Searching sites…" : "No commands or posts found").foregroundStyle(look.subtle).padding(32)
+              }
+              ForEach(Array(search.rows.enumerated()), id: \.element) { index, result in
+                resultRow(result, selected: search.index == index).id(index)
+              }
+              if !missingSites.isEmpty && !search.query.isEmpty {
+                Text("Unavailable: " + missingSites.joined(separator:", ")).font(.caption).foregroundStyle(look.subtle)
+              }
+            }.padding(8)
+          }.frame(height: 328).onChange(of: search.index) { proxy.scrollTo(search.index) }
+            .onChange(of: search.query) { proxy.scrollTo(0,anchor:.top) }
         }
+        Divider()
+        HStack {
+          Text("↑ ↓  Navigate")
+          Spacer()
+          Text(search.article == nil ? "↩  Run command" : "↩  Open post")
+        }.font(.caption).foregroundStyle(look.subtle).padding(.horizontal, 20).frame(height: 36)
       }
-      Divider()
-      HStack {
-        Text("↑ ↓  Navigate")
-        Spacer()
-        Text("↩  Run command")
-      }.font(.caption).foregroundStyle(look.subtle).padding(.horizontal, 20).frame(height: 36)
     }.frame(width: 514).background(look.canvas).foregroundStyle(look.text).tint(look.accent)
-      .onAppear { focused = true }
+      .task { await loadArticles() }
+      .onExitCommand { choose(nil) }
   }
 }

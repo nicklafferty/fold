@@ -196,8 +196,18 @@
   },
   {
     "flow" : "Write and revise",
+    "id" : "commands-articles",
+    "title" : "Find posts by title or slug"
+  },
+  {
+    "flow" : "Write and revise",
     "id" : "commands-none",
     "title" : "Handle an unknown command"
+  },
+  {
+    "flow" : "Write and revise",
+    "id" : "commands-theme",
+    "title" : "Choose an editor theme"
   },
   {
     "flow" : "Write and revise",
@@ -646,6 +656,11 @@
   },
   {
     "flow" : "Configure writing",
+    "id" : "settings-appearance",
+    "title" : "Appearance"
+  },
+  {
+    "flow" : "Configure writing",
     "id" : "settings-highlights",
     "title" : "Highlights"
   },
@@ -693,6 +708,36 @@
     "flow" : "Review and publish",
     "id" : "git-confirm",
     "title" : "Review posts and create a pull request"
+  },
+  {
+    "flow" : "Review and publish",
+    "id" : "pin-paper",
+    "title" : "Pin a post in Paper"
+  },
+  {
+    "flow" : "Review and publish",
+    "id" : "git-ready-paper",
+    "title" : "Open pull request in Paper"
+  },
+  {
+    "flow" : "Review and publish",
+    "id" : "pin-studio",
+    "title" : "Pin a post in Studio"
+  },
+  {
+    "flow" : "Review and publish",
+    "id" : "git-ready-studio",
+    "title" : "Open pull request in Studio"
+  },
+  {
+    "flow" : "Review and publish",
+    "id" : "pin-midnight",
+    "title" : "Pin a post in Midnight"
+  },
+  {
+    "flow" : "Review and publish",
+    "id" : "git-ready-midnight",
+    "title" : "Open pull request in Midnight"
   },
   {
     "flow" : "Review and publish",

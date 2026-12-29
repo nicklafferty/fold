@@ -1,4 +1,13 @@
 [
+  ["0.6.9", "2026-12-29", "Jump to any post with ⌘K", [
+    "Press ⌘K with no text selected. Type part of a title, enter a slug or paste a URL to find a post across your connected sites. Use the arrow keys and Return to open it.",
+    "Choose Change theme in ⌘K to preview Paper, Studio and Midnight. In Settings → Appearance, you can pick a separate Dock icon for when Fold is running.",
+    "Sidebar folders open and close on the first click. Fold no longer waits for a possible double-click.",
+    "Click a highlight count to find the next match. Fold uses your chosen color, leaves the text at its usual size and scrolls only when the match is out of view.",
+    "Right-click a post to pin or unpin it. The menu and the View & Merge on GitHub button now match your theme."
+  ], [
+    ["feature", "Fold’s Appearance settings show separate choices for the editor theme and Dock icon in Paper, Studio and Midnight."]
+  ]],
   ["0.6.8", "2026-12-29", "Compare a paragraph with ⌘E", [
     "Place your cursor in a paragraph and press ⌘E to open Compare models. Select a sentence or several paragraphs first to compare just that text. You choose when to send it.",
     "Press ⌘K with no text selected and choose Model scorecard to see which models you pick most often.",

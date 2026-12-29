@@ -8,6 +8,8 @@ Use ⇧⌘O to connect a GitHub.com URL, owner/repo or existing GitHub checkout.
 
 Fold scans the default branch for UTF-8 .md, .mdx and .markdown files. Review detected groups before loading. A URL creates a shallow repository cache without a working tree under ~/Library/Application Support/Folio/Repositories. Cached content remains on disk even if you cancel. Select an existing checkout for local image previews. Uncommitted work stays separate. Use ⌘R to refresh. Reconnect to change the folder selection.
 
+Press ⌘K with no selection and type part of a title, a URL slug or a full article URL. Use ↑ and ↓ to choose a result and Return to open it. Fold searches connected repositories and saves the current draft before switching. With a selection, ⌘K still quotes the passage in chat.
+
 Use ⌘0 to browse all connected sites, or ⌘1 through ⌘9 to switch sites in picker order. Purple badges count posts with unpushed changes. Push always reviews one repository at a time.
 
 Choose recent samples in the same format by the same author. The optional profile measures approximate English sentence lengths, paragraph lengths, questions, numbers and pronoun use on this Mac. Edit the text before saving. Rebuild from File → Build Voice Profile. Enable sharing separately for Voice, Polish and Social.
@@ -74,7 +76,7 @@ The number on Push counts posts with unpushed edits on the active site. Press �
 
 Sign in with GitHub CLI using `gh auth login` to create the PR inside Fold. If the CLI is unavailable, Fold offers to open a prefilled GitHub form. If PR creation fails after the push, retry on the existing branch. Merge on GitHub. Fold checks pending reviews when you return and every minute while active. Edits made after the push stay local. Use ⌘R for a manual refresh.
 
-Use the style menu at the bottom left of the manuscript to switch between Paper, Studio and Midnight. Click any colored count to jump to the next match. Run `./previews.sh` to regenerate the native style samples in Previews.
+Press ⌘K and choose Change theme to switch between Paper, Studio and Midnight. In Settings → Appearance, choose a separate Dock icon. It applies while Fold is running and comes back each time you launch it. Click any colored count to jump to the next match. Run `./previews.sh` to regenerate the native style samples in Previews.
 
 ## Writing settings
 
@@ -98,7 +100,7 @@ The first version competes against a blank style prompt. Later runs use the most
 
 Run `./test.sh` for the local regression checks. `Tests/Flows.swift` exercises the command menu, AppKit selections, image context, isolated drafts, mocked AI turns and preview scheduling. Each assertion names the expected state. Run `./test-websites.sh` for the native split-view integration tests with both trusted local repositories, or `FOLIO_TEST_WEBSITES=1 ./test.sh` for both suites. The integration tests check pane positioning, CSS, image loading and quoting, draft refresh and scroll retention. They save WebKit captures in `/private/tmp/folio-live-*.png`. The optional ./test.sh --synthetic-trial runs five Codex requests on a fictional passage. Previews/Scores.png uses simulated data.
 
-The folded F is drawn in Tools/Icon.swift. Run bash Tools/icon.sh to regenerate the icon set and in-app mark before building if the design changes.
+The folded F is drawn in Sources/FoldIcon.swift. Run bash Tools/icon.sh to regenerate the icon set and in-app mark before building if the design changes.
 
 ## Post images
 
@@ -143,7 +145,7 @@ Review the highlighted words, source line and exact Markdown. Apply link wraps a
 
 ## Visual regression tests
 
-Run `./visual-tests.sh` on this development Mac. It compiles a separate native harness, captures 142 states and compares them to `Tests/Visual/Baselines`. The script exits nonzero on a missing, added, resized or changed state. Open `VisualReport/index.html` to filter by flow or inspect differences. The report embeds its screenshots. Magenta pixels show changes when a state fails. Changes of 12 or less per channel and at most 20 changed pixels per image are tolerated to accommodate drawing noise.
+Run `./visual-tests.sh` on this development Mac. It compiles a separate native harness, captures 151 states and compares them to `Tests/Visual/Baselines`. The script exits nonzero on a missing, added, resized or changed state. Open `VisualReport/index.html` to filter by flow or inspect differences. The report embeds its screenshots. Magenta pixels show changes when a state fails. Changes of 12 or less per channel and at most 20 changed pixels per image are tolerated to accommodate drawing noise.
 
 Add `--video` to export the silent walkthrough and fast reel. Use `--record` only after inspecting intentional changes, then rerun without that flag to verify independently. The test runner installs Pillow and NumPy into a project-local virtual environment. FFmpeg is required for the videos. The harness also requires a macOS desktop session, Xcode and the two trusted local website checkouts with their build tools. It builds local templates on synthetic posts. A change in the default branch templates, installed fonts or macOS rendering can legitimately require review.
 

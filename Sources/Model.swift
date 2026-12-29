@@ -27,6 +27,7 @@ enum Mode: String, CaseIterable {
   let catalog = ProviderCatalog()
   @Published var site = Site.all[0]
   @Published var sites: [Site] = [] { didSet {
+    articleIndex.removeAll()
     if !Set(oldValue).isSubset(of:Set(sites)) { Task { await repositories.clear() } }
   } }
   @Published var onboarding = false
@@ -89,7 +90,7 @@ enum Mode: String, CaseIterable {
     onboarding = true
   }
   @Published var posts: [Post] = [] {
-    didSet { libraryVersion &+= 1 }
+    didSet { libraryVersion &+= 1; articleIndex[site] = nil }
   }
   private(set) var libraryVersion = 0
   @Published var shelf = Shelf()
@@ -109,7 +110,9 @@ enum Mode: String, CaseIterable {
   @Published var dirty: Set<String> = []
   var pendingReviews: [Site: [String: String]] = [:]
   var checkingMerges = false
-  @Published var backgroundLibraryVersion = 0
+  @Published var backgroundLibraryVersion = 0 { didSet { articleIndex.removeAll() } }
+  var articleIndex: [Site: [ArticleHit]] = [:]
+  var pendingArticle: ArticleHit?
   @Published var allSites = false
   @Published var unpushed: [Site: Set<String>] = [:]
 
@@ -394,6 +397,9 @@ enum Mode: String, CaseIterable {
           }
         }
         try store.save(draft, site.folder + "/" + p.path + ".json")
+        if let i = articleIndex[site]?.firstIndex(where: { $0.path == p.path }) {
+          articleIndex[site]?[i] = ArticleHit(post,site:site)
+        }
         lastSavedText = draft.text
         if record || status == "Editing" {
           let log = ReviewLog.load(store,site)
