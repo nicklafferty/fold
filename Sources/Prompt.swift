@@ -67,6 +67,13 @@ struct PromptSettings: Codable, Equatable {
     Use only supplied facts. Preserve names, quotes, uncertainty, links, shortcodes and Markdown. Never invent personal experiences or opinions. Avoid em dashes and formulaic contrasts. Follow the current request over general style advice.
     """
   var system = original
+  var auditPrompt: String?
+  var refreshPrompt: String?
+  func refreshInstructions(drafting: Bool) -> String {
+    let value = drafting ? refreshPrompt : auditPrompt
+    if let value, !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return value }
+    return drafting ? PostAudit.editPrompt : PostAudit.auditPrompt
+  }
   var adaptive: Bool? = true
   var profiles: [String: SiteRules]?
   var notes = ""
@@ -150,7 +157,7 @@ struct WritingRequest {
 }
 extension Conversation {
   private var effectiveRequest: String { evalsEnabled ? comparisonInstruction : request }
-  var task: WritingTask { forcedTask ?? WritingTask.detect(effectiveRequest, rewrite: rewrite || evalsEnabled) }
+  var task: WritingTask { refreshing ? (rewrite ? .edit : .review) : forcedTask ?? WritingTask.detect(effectiveRequest, rewrite: rewrite || evalsEnabled) }
   func wantsVoice(_ settings: PromptSettings) -> Bool {
     voiceOverride
       ?? (settings.voice && (settings.adaptive == false || task == .voice || task == .edit))
@@ -161,7 +168,7 @@ extension Conversation {
     let request = effectiveRequest
     let rewrite = self.rewrite || evalsEnabled
     let guides = try settings.plan(m.site, task: task, request: request)
-    let instructions = settings.instructions(m.site, task, guides)
+    var instructions = settings.instructions(m.site, task, guides)
     let smart = settings.adaptive != false
     var budget = smart ? 3000 : Int.max
     var previous: [String] = []
@@ -172,7 +179,7 @@ extension Conversation {
     if !settings.rules(m.site).brief.isEmpty { reasons.append("Site instructions") }
     if !settings.notes.isEmpty { reasons.append("Shared notes") }
     var skipped = guides.skipped
-    let available = turns.filter { $0.complete && $0.provider == provider && $0.id != refiningID }.suffix(evalsEnabled ? 0 : settings.history)
+    let available = turns.filter { $0.complete && $0.provider == provider && $0.id != refiningID }.suffix(evalsEnabled || refreshing ? 0 : settings.history)
     for t in available.reversed() {
       let turn =
         "User: " + t.request + "\n" + t.quotes.map { $0.text }.joined(separator: "\n")
@@ -230,7 +237,7 @@ extension Conversation {
       labels.append(ref.post.title)
     }
     let scope = contextOverride ?? settings.passageContext
-    if scope == .full || (rewrite && quotes.isEmpty) {
+    if refreshing || scope == .full || (rewrite && quotes.isEmpty) {
       add("Article body", post.body)
       labels.append("Full post")
     } else if scope == .nearby, rewrite, let target = quotes.first {
@@ -248,7 +255,16 @@ extension Conversation {
       parts.append("Refine the suggestion using the current request. Quote 1 is the original and the source of truth for facts. Return the complete new version, even if only part changes.")
       labels.append("Previous suggestion")
     }
-    add("Current request", request)
+    if refreshing {
+      let input = try auditInput(provider, body: post.body)
+      add("Previous audit (proposals only)", previousAudit?.answer ?? "")
+      add("My goals, answers and source material", input.instructions.joined(separator: "\n\n"))
+      instructions += "\n\n" + settings.refreshInstructions(drafting: rewrite) + "\n" + PostAudit.evidence()
+      add("Current request", rewrite ? "Prepare the updated article body." : "Audit the post. Ask any necessary questions before drafting.")
+      labels.append(rewrite ? "Refresh plan" : "Post audit")
+    } else {
+      add("Current request", request)
+    }
     parts.append(
       rewrite
         ? "Return only replacement Markdown for "

@@ -397,3 +397,8 @@ set('editor-tabs', 'Open drafts', {
   'AI survey': writing('37 of the 40 marketers I surveyed build tools with AI.') + '<button data-step="1">Open methods in a new tab</button>',
   Methods: writing('I asked 40 marketers what they built last month.') + '<button data-step="0">Back to AI survey</button>',
 })
+set('rewrite-post', 'Refresh post', {
+  Audit: '<div class="refresh-pair"><div><strong>Update first</strong><p>“Most marketers” hides the most interesting part of your survey. Give readers the count and the sample size.</p></div><div><label>How many of the 40 marketers built tools with AI?<input data-count type="number" min="0" max="40" required value="37"></label></div></div><button data-step="1">Prepare edits</button>',
+  Review: '<div class="refresh-pair"><div><strong>Original</strong><p>Most marketers I surveyed use AI to build tools.</p></div><label>Suggested<textarea data-wording rows="4" required></textarea></label></div><div class="sample-row"><button data-original data-step="2">Keep original</button><button data-step="2">Save &amp; accept</button></div>',
+  Draft: '<strong>How marketers use AI</strong><div class="sample-page" data-result></div><button data-step="0">Try again</button>',
+})

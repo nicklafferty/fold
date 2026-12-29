@@ -181,9 +181,19 @@ struct AssistantPanel: View {
     guard !imageIDs.isEmpty, imageIDs == attachments.ids else { return [] }
     return attachments.photos.filter { !chat.excludedImages.contains($0.id) }
   }
+  @State private var showingAudit = false
   private func sendMessage() {
     if chat.evalsEnabled { compareModels(); return }
     guard !preparing, chat.canSend else { return }
+    if chat.refreshing {
+      if chat.previousAudit == nil {
+        chat.rewrite = false
+        chat.send(provider, m, choice)
+        guard chat.active != nil else { return }
+      }
+      showingAudit = true
+      return
+    }
     chat.send(provider, m, choice, images: imageIDs.isEmpty ? [] : attachments.photos)
   }
   @ViewBuilder private var imageContext: some View {
@@ -319,6 +329,7 @@ struct AssistantPanel: View {
           chat.evaluation = nil
           chat.evalsEnabled = false
           chat.refiningID = nil
+          chat.auditSession = nil
           chat.turns = []
           chat.expandedMessages = []
           chat.excludedImages = []
@@ -367,9 +378,16 @@ struct AssistantPanel: View {
                   .foregroundStyle(look.subtle).lineSpacing(3)
               } else if chat.turns.isEmpty && chat.evaluation == nil {
                 LazyVStack(alignment: .leading, spacing: 12) {
-                  Text(chat.rewrite ? "Edit your selection" : "Ask about this draft").font(.system(size: 19, weight: .semibold))
-                  Text(chat.rewrite ? "Describe the change. You’ll see the new wording before you approve it." : "Select text and press ⌘K to edit it here. Choose Ask to discuss it instead.")
-                    .foregroundStyle(look.subtle).lineSpacing(3)
+                  Text(chat.refreshing ? "Refresh this post" : chat.rewrite ? "Edit your selection" : "Ask about this draft").font(.system(size: 19, weight: .semibold))
+                  if chat.refreshing {
+                    Text("Check dates, claims and quotes. Get a better outline and suggestions for new data before you edit.").foregroundStyle(look.subtle)
+                  } else {
+                    Text(chat.rewrite ? "Describe the change. You’ll see the new wording before you approve it." : "Select text and press ⌘K to edit it here. Choose Ask to discuss it instead.")
+                      .foregroundStyle(look.subtle).lineSpacing(3)
+                    if chat.quotes.isEmpty {
+                      Button("Refresh post…") { chat.startAudit() }.buttonStyle(.foldSecondary)
+                    }
+                  }
                 }.padding(.top, 16)
               }
               ForEach(chat.turns) { turn in message(turn, proxy: proxy) }
@@ -411,7 +429,13 @@ struct AssistantPanel: View {
           images: imageIDs == attachments.ids ? attachments.photos.filter { !chat.excludedImages.contains($0.id) } : [],
           catalog: m.catalog, board: showBoard)
       }
-      .sheet(item: $review) { t in rewriteReview(t) }
+      .sheet(isPresented: $showingAudit) {
+        AuditSheet(m: m, chat: chat, look: look, provider: provider, choice: choice)
+      }
+      .sheet(item: $review) { t in
+        if t.quotes.isEmpty { RefreshReview(m: m, turn: t, look: look) }
+        else { rewriteReview(t) }
+      }
   }
   @ViewBuilder private func message(_ t: Turn, proxy: ScrollViewProxy) -> some View {
     SentMessage(turn: t, look: look, expanded: chat.expandedMessages.contains(t.id)) {
@@ -421,7 +445,23 @@ struct AssistantPanel: View {
       Text(t.provider.rawValue + (t.choice.model.isEmpty ? "" : " · " + t.choice.label))
         .font(.system(size: 12, weight: .semibold))
         .foregroundStyle(look.accent)
-      if let live = chat.live, live.turnID == t.id {
+      if t.audit != nil {
+        if chat.live?.turnID == t.id {
+          ProgressView("Auditing your post…").controlSize(.small)
+        } else if t.complete {
+          Text("Post audit complete").foregroundStyle(look.subtle)
+        }
+      } else if t.target != nil && t.quotes.isEmpty {
+        if chat.live?.turnID == t.id {
+          HStack {
+            ProgressView().controlSize(.small)
+            Text("Refreshing your post…")
+            Button("Stop") { chat.stop() }.foregroundStyle(look.accent)
+          }
+        } else if t.hasChange && t.decision == nil {
+          Text("Refresh ready. Choose which changes to keep.").foregroundStyle(look.subtle)
+        }
+      } else if let live = chat.live, live.turnID == t.id {
         StreamingAnswer(reply: live, look: look, proxy: proxy).id(look)
       } else {
         if t.answer.isEmpty && t.note.isEmpty { ProgressView().controlSize(.small) }
@@ -445,6 +485,7 @@ struct AssistantPanel: View {
         }
         if !t.note.isEmpty {
           Button("Reuse prompt") {
+            chat.auditSession = t.audit?.session
             chat.refiningID = t.refinedFrom
             chat.excludedImages = t.omittedImages
             chat.request = t.request
@@ -463,9 +504,9 @@ struct AssistantPanel: View {
     } else if !t.hasChange {
       Text("No changes suggested").foregroundStyle(look.subtle)
     } else if !m.canApply(t) {
-      Text("Draft changed. Select the passage again.").foregroundStyle(look.subtle)
+      Text(t.quotes.isEmpty ? "Draft changed. Run the refresh again." : "Draft changed. Select the passage again.").foregroundStyle(look.subtle)
     } else if t.quotes.isEmpty {
-      Button("Review edit") { review = t }.foregroundStyle(look.accent)
+      Button("Review changes") { review = t }.buttonStyle(.foldSecondary).foregroundStyle(look.accent)
     } else {
       Button { m.accept(t) } label: {
         Text("Approve").fixedSize().fontWeight(.semibold).foregroundStyle(look.canvas)
@@ -500,7 +541,7 @@ struct AssistantPanel: View {
     }.buttonStyle(.foldSecondary).padding(24).frame(width: 650, height: 480)
   }
   var scope: PassageContext { chat.contextOverride ?? m.settings.passageContext }
-  var full: Bool { scope == .full }
+  var full: Bool { scope == .full && !chat.refreshing }
   var nearby: Bool { scope == .nearby && (chat.rewrite || chat.evalsEnabled) && !chat.quotes.isEmpty }
   var voice: Bool {
     chat.voiceOverride == true
@@ -552,6 +593,10 @@ struct AssistantPanel: View {
           }.actionPointer().disabled(preparing || chat.active != nil || !m.canApply(prior))
             .help("Send a new request for the entire selection using your enabled voice context")
         }
+      } else if chat.refreshing {
+        Text(chat.previousAudit == nil ? "Audit the full post first. Add your goals or sources below."
+          : "Open the audit to answer questions and prepare edits.")
+          .foregroundStyle(look.subtle).fixedSize(horizontal: false, vertical: true)
       } else if chat.evalsEnabled || chat.rewrite {
         HStack {
           Text(chat.quotes.isEmpty ? (chat.evalsEnabled ? "Highlight a passage to compare rewrites" : "Rewrite entire post") :
@@ -561,7 +606,7 @@ struct AssistantPanel: View {
         }
       }
       TextField(
-        chat.evalsEnabled ? "Describe the rewrite or use the default…" : chat.refining != nil ? "What should change this time?" : chat.rewrite ? "Describe the edit…" : "Ask a question…", text: $chat.request,
+        chat.refreshing ? "Goals, answers or source material…" : chat.evalsEnabled ? "Describe the rewrite or use the default…" : chat.refining != nil ? "What should change this time?" : chat.rewrite ? "Describe the edit…" : "Ask a question…", text: $chat.request,
         axis: .vertical
       ).lineLimit(3...8).textFieldStyle(.plain).focused($focused).onSubmit {
         sendMessage()
@@ -601,11 +646,14 @@ struct AssistantPanel: View {
       .help("\(provider.rawValue) · Choose a chat provider")
       .popover(isPresented: $showProviders, arrowEdge: .top) { choices(true) }
     Menu {
-      Button("Ask a question") { imageOverride = false; chat.refiningID = nil; chat.rewrite = false }
-      Button(chat.quotes.isEmpty ? "Rewrite entire post" : "Edit selection") { imageOverride = false; chat.rewrite = true }
+      if chat.quotes.isEmpty {
+        Button("Refresh post…") { chat.startAudit() }
+      }
+      Button("Ask a question") { chat.auditSession = nil; imageOverride = false; chat.refiningID = nil; chat.rewrite = false }
+      Button(chat.quotes.isEmpty ? "Rewrite entire post" : "Edit selection") { chat.auditSession = nil; imageOverride = false; chat.rewrite = true }
         .disabled(chat.quotes.first?.range.location == NSNotFound)
     } label: {
-      Text(chat.rewrite ? "Rewrite" : "Ask")
+      Text(chat.refreshing ? "Refresh" : chat.rewrite ? "Rewrite" : "Ask")
     }
     .menuStyle(.borderlessButton).fixedSize().help("Ask or rewrite")
     Spacer()
@@ -615,6 +663,9 @@ struct AssistantPanel: View {
       } label: {
         Image(systemName: "stop.circle.fill").font(.title2)
       }.actionPointer().help("Stop response")
+    } else if chat.refreshing {
+      Button(chat.previousAudit == nil ? "Audit post" : "Open audit") { sendMessage() }
+        .buttonStyle(.foldPrimary).keyboardShortcut(.return, modifiers: .command)
     } else {
       HStack(spacing: 2) {
         Group {
@@ -664,8 +715,12 @@ struct ContextPicker: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
       Text("Include with each message").font(.headline)
-      PassagePicker(scope: Binding(get: { chat.contextOverride ?? m.settings.passageContext },
-        set: { chat.contextOverride = $0 }))
+      if chat.refreshing {
+        Text("Refresh uses the full post. Add reference posts below.")
+      } else {
+        PassagePicker(scope: Binding(get: { chat.contextOverride ?? m.settings.passageContext },
+          set: { chat.contextOverride = $0 }))
+      }
       Toggle(
         "Voice examples",
         isOn: Binding(

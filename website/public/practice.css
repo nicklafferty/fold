@@ -96,3 +96,12 @@
 .practice button[data-step]:hover { outline: 1px solid var(--focus); }
 .restart-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
 .restart-actions button[data-step="4"] { background: var(--focus); color: var(--rail); }
+.refresh-pair {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:1em}
+.refresh-pair>* {background:var(--rail);padding:1em;border-radius:10px;min-width:0}
+.refresh-pair label {display:block;font-weight:600}
+.refresh-pair p,.refresh-pair :is(input,textarea) {margin:.6em 0 0;font:400 1em/1.55 var(--writing);color:var(--ink)}
+.refresh-pair :is(input,textarea) {display:block;width:100%;box-sizing:border-box;background:var(--page);border:1px solid var(--edge-ui);border-radius:7px;padding:.5em;resize:vertical}
+.refresh-pair :is(input,textarea):focus {outline:2px solid var(--focus)}
+[data-result] {white-space:pre-wrap}
+.practice:has(.refresh-pair) [data-step]:last-child:not([data-step="0"]) {background:var(--focus);color:var(--page);justify-self:end}
+.practice:has(.refresh-pair) .sample-row {flex-wrap:wrap}

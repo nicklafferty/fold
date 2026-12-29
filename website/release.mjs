@@ -33,7 +33,7 @@ function gallery(v, shots) {
   if (v.localeCompare('0.6.4','en',{numeric:true}) < 0 || shots === 'no-ui') return ''
   if (shots === 'updates') return manualUpdate
   if (shots === 'one-click') return oneClick
-  if (shots === 'editor-tabs' || shots === 'search-console' || shots === 'site-maintenance' || shots === 'maintenance-chat') return scenes[shots]
+  if (shots === 'rewrite-post' || shots === 'editor-tabs' || shots === 'search-console' || shots === 'site-maintenance' || shots === 'maintenance-chat') return scenes[shots]
   if (shots === 'restart') return scenes['install-fold']
   if (shots === 'insert-embed') return scenes.commands
   if (shots === 'embeds') return scenes['preview-embeds']
@@ -85,6 +85,7 @@ const update = (file, content) => {
   else writeFileSync(file,content)
 }
 const home = read('public/index.html').replace(/Fold [\d.]+ changelog/,'Fold '+version+' changelog')
+  .replace(/<!-- refresh -->[\s\S]*?<!-- \/refresh -->/, '<!-- refresh -->'+scenes['rewrite-post']+'<!-- /refresh -->')
   .replace(/<!-- maintenance -->[\s\S]*?<!-- \/maintenance -->/, '<!-- maintenance -->'+scenes['site-maintenance']+'<!-- /maintenance -->')
   .replace(/<!-- onboarding -->[\s\S]*?<!-- \/onboarding -->/, '<!-- onboarding -->'+onboarding+'<!-- /onboarding -->')
   .replace(/\?v=\d+/g,'?v='+version.replaceAll('.',''))

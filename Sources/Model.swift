@@ -245,13 +245,24 @@ enum Mode: String, CaseIterable {
     let body = post.body
     return turn.snapshot.utf8.elementsEqual(body.utf8) && target.matches(body)
   }
+  func applyRefresh(_ turn: Turn, body: String) -> Bool {
+    guard turn.quotes.isEmpty, turn.target?.text == turn.snapshot,
+      !body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, body != turn.snapshot
+    else { return false }
+    return applyTurn(turn, replacement: body)
+  }
   func accept(_ turn: Turn) {
+    _ = applyTurn(turn, replacement: turn.replacement)
+  }
+  private func applyTurn(_ turn: Turn, replacement: String) -> Bool {
     guard canApply(turn), let q = turn.target, save(true)
-    else { return }
+    else { return false }
     prefix = post.meta
     scope = q.range
     if mode != .split && mode != .source { mode = .write }
-    if applyAI(turn.replacement) { chat.decide(turn, .applied) }
+    guard applyAI(replacement) else { return false }
+    chat.decide(turn, .applied)
+    return true
   }
   @discardableResult func applyAI(_ replacement: String) -> Bool {
     let old = draft.text

@@ -6,17 +6,17 @@
 <title>Fold | A Markdown editor for Mac and GitHub</title>
 <meta name="description" content="Write Markdown on your Mac, preview your site, and send several posts in one GitHub pull request. Teach Fold your voice with edits you approve.">
 <link rel="canonical" href="https://writewithfold.com/">
-<meta property="og:image" content="https://writewithfold.com/fold-editor.png?v=083&retina=1&focus=1">
+<meta property="og:image" content="https://writewithfold.com/fold-editor.png?v=084&retina=1&focus=1">
 <link rel="icon" href="/fold.png">
-<link rel="stylesheet" href="/style.css?v=083&tour=css1">
-<script defer src="/theme.js?v=083"></script>
-<script defer src="/site.js?v=083&docs=1"></script>
-<link rel="stylesheet" href="/preview-colors.css?v=083">
-<link rel="stylesheet" href="/previews.css?v=083">
-<link rel="stylesheet" href="/demos.css?v=083&logos=1">
-<script defer src="/demos.js?v=083&docs=1"></script>
-<link rel="stylesheet" href="/practice.css?v=083">
-<script defer src="/practice.js?v=083"></script>
+<link rel="stylesheet" href="/style.css?v=084&tour=css1">
+<script defer src="/theme.js?v=084"></script>
+<script defer src="/site.js?v=084&docs=1"></script>
+<link rel="stylesheet" href="/preview-colors.css?v=084">
+<link rel="stylesheet" href="/previews.css?v=084">
+<link rel="stylesheet" href="/demos.css?v=084&logos=1">
+<script defer src="/demos.js?v=084&docs=1"></script>
+<link rel="stylesheet" href="/practice.css?v=084">
+<script defer src="/practice.js?v=084"></script>
 </head>
 <body>
 <header><a class="logo" href="/"><img src="/fold.png" alt="" width="36" height="36">Fold</a>
@@ -31,7 +31,7 @@
 <h1>Write in <em>your voice.</em></h1>
 <p>A Markdown editor for Mac that learns how you write. Use AI to edit individual lines and compare the outputs of multiple models to pick the most natural sounding one. Then publish straight to GitHub.</p>
 <a class="cta" id="get" href="https://github.com/nicklafferty/fold/releases/latest/download/Fold.zip">Download for Mac <span>↓</span></a>
-<small id="status"><strong>3.8 MB</strong><span>macOS 26+ · Apple silicon</span></small>
+<small id="status"><strong>3.9 MB</strong><span>macOS 26+ · Apple silicon</span></small>
 <div class="hero-models" role="group" aria-label="Supported AI tools">
   <span class="provider"><img src="/claude-color.svg" alt="">Claude</span>
   <span class="provider"><img src="/openai.svg" alt="">Codex</span>
@@ -53,6 +53,7 @@
 <div class="phases"><button>Write</button><button>Edit</button><button>Compare</button><button>Publish</button></div>
 <div class="controls" hidden>
 <button aria-pressed="true" data-view="inline-diff"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M3 7h7m-3.5-3.5v7M14 7h7M3 17h7m4 0h7"/></svg>Inline diff</button>
+<button aria-pressed="false" data-view="refresh"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M20 11a8 8 0 1 0-2 7M20 4v7h-7"/></svg>Refresh post</button>
 <button aria-pressed="false" data-view="evals"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M9 4v16m6-16v16"/></svg>Evals</button>
 <button aria-pressed="false" data-view="live-astro"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2ZM12 4v16"/></svg>Split</button>
 <button aria-pressed="false" data-view="tabs"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M3 7h18v13H3zM5 7V3h6v4M3 11h18"/></svg>Tabs</button>
@@ -70,6 +71,9 @@
     <div class="change remove"><span>−</span><div><del>Out of the</del> 40 marketers I surveyed, <del>a total of</del> 37 <del>said they</del> use AI to build tools, automations, or agents.</div></div>
     <div class="change add"><span>+</span><div><ins>Of the</ins> 40 marketers I surveyed, 37 use AI to build tools, automations, or agents.</div></div>
     <div class="bar"><span class="muted">Suggested edit</span><span class="accent">Refine</span> Reject <span class="primary">Accept</span></div>
+  </div>
+  <div data-preview="refresh" hidden>
+    <!-- refresh --><div class="fold-ui practice"><div class="practice-head"><strong>Refresh post</strong><div role="group" aria-label="Refresh post"><button type="button" aria-pressed="true">Audit</button><button type="button" aria-pressed="false">Review</button><button type="button" aria-pressed="false">Draft</button></div></div><div aria-live="polite"><div class="sample-body"><div class="refresh-pair"><div><strong>Update first</strong><p>“Most marketers” hides the most interesting part of your survey. Give readers the count and the sample size.</p></div><div><label>How many of the 40 marketers built tools with AI?<input data-count type="number" min="0" max="40" required value="37"></label></div></div><button data-step="1">Prepare edits</button></div><div class="sample-body" hidden><div class="refresh-pair"><div><strong>Original</strong><p>Most marketers I surveyed use AI to build tools.</p></div><label>Suggested<textarea data-wording rows="4" required></textarea></label></div><div class="sample-row"><button data-original data-step="2">Keep original</button><button data-step="2">Save &amp; accept</button></div></div><div class="sample-body" hidden><strong>How marketers use AI</strong><div class="sample-page" data-result></div><button data-step="0">Try again</button></div></div></div><!-- /refresh -->
   </div>
   <div data-preview="evals" hidden>
     <div class="bar"><strong>Compare rewrites</strong><span class="accent">▥　All versions</span></div>
@@ -197,12 +201,13 @@
 <details><summary>How does Fold handle long drafts?</summary><p>You can scroll through a draft while AI replies. Fold adds new text to the answer without redrawing the editor for every chunk. In a 12,000-word draft on an M4 Mac, the first character after a save took 7.85 ms to process and draw, down from 14.34 ms at the median. <a href="/docs#autosave">How saving works</a>.</p></details>
 <details><summary>Can I preview X posts and YouTube videos?</summary><p>Yes. Open Split or Preview, choose Embeds and select a post or video. On supported Hugo sites, press <kbd>⌘K</kbd> and search for “embed” to insert one from a link. Fold opens it in a separate viewer. <a href="/docs#preview-embeds">Try the example</a>.</p></details>
 <details><summary>How do I update Fold?</summary><p>Click the site name with the colored dot in the sidebar and choose Update Available. Keep writing while Fold downloads the update. Choose Restart Now when you’re ready, or Later to return to your draft. On 0.7.7, the toolbar dot downloads and restarts in one step. <a href="/docs#install-fold">See update instructions for your version</a></p></details>
-<details><summary>What’s in the 3.8 MB download?</summary><p>The 3.8 MB download contains just the Fold app. AI models and command-line tools are separate, optional downloads. For example, Decider runs locally and downloads about 5.8 GB of model data.</p></details>
+<details><summary>What’s in the 3.9 MB download?</summary><p>The 3.9 MB download contains just the Fold app. AI models and command-line tools are separate, optional downloads. For example, Decider runs locally and downloads about 5.8 GB of model data.</p></details>
+<details><summary>Can I update an entire post?</summary><p>Yes. Choose <a href="/docs#rewrite-post">Refresh post</a> in chat to send the full draft to your selected model. Answer questions, paste sources and review each section before applying edits. Fold doesn’t browse for fresh data.</p></details>
 <details><summary>Which AI models does Fold support?</summary><p>Fold supports OpenAI models through Codex, Claude models through Claude Code and Gemini models through Antigravity. Your account and installed tools determine which models appear. Open Settings → Models to connect a provider. Choose View guide for setup help, then click the model name in chat to see your choices. <a href="/docs#supported-models">See model options</a>.</p></details>
 <details><summary>Can I use my existing AI subscription?</summary><p>Yes, if your plan includes access to your provider’s command-line tool. Open Settings → Models to connect Claude, Codex or Gemini (via Antigravity). Comparing three models sends three requests.</p></details>
 <details><summary>How much of my draft does AI see?</summary><p>Maintenance chat sends up to 40 result summaries and three prior exchanges. Bulk AI edits send the full bodies of up to 10 selected posts, one at a time. By default, AI sees your selection plus up to 500 characters on each side for inline edits and Evals. Fold also includes a nearby heading when available. Choose Selection or Full post in chat to change that. Only the selected text gets replaced.</p></details>
 <details><summary>Can I review a draft offline?</summary><p>Yes. Fold can check your writing and suggest internal links on your Mac. For suggestions based on your past edits, install <a href="https://docs.perplexity.ai/docs/decisions/decider-for-mac">Decider for Mac</a> and enable it in Settings → Optional tools.</p></details>
 </section>
 </main>
-<footer><span>Made by <a href="https://nicklafferty.com/">Nick Lafferty</a></span><a href="/changelog">Fold 0.8.3 changelog →</a></footer>
+<footer><span>Made by <a href="https://nicklafferty.com/">Nick Lafferty</a></span><a href="/changelog">Fold 0.8.4 changelog →</a></footer>
 </body></html>

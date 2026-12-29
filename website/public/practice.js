@@ -12,6 +12,41 @@ for (const scene of document.querySelectorAll('.practice')) {
       tab.focus({preventScroll: true})
     }
   }
+  const count = scene.querySelector('[data-count]')
+  if (count) {
+    const wording = scene.querySelector('[data-wording]')
+    const result = scene.querySelector('[data-result]')
+    const original = scene.querySelector('.refresh-pair p')
+    let previous
+    function update() {
+      if (count.value !== previous) {
+        wording.value = count.value + ' of the 40 marketers I surveyed ' + (count.valueAsNumber === 1 ? 'uses' : 'use') + ' AI to build tools.'
+        previous = count.value
+      }
+      result.textContent = wording.value
+    }
+    update()
+    scene.addEventListener('click', event => {
+      const button = event.target.closest('button')
+      if (!button) return
+      const step = Number(button.dataset.step ?? controls.indexOf(button))
+      if (step === 0 && button.hasAttribute("data-step")) { count.value = count.defaultValue; previous = undefined; update() }
+      if (step < 1) return
+      if (!count.checkValidity()) {
+        controls[0].click()
+        count.reportValidity()
+        event.stopPropagation()
+        return
+      }
+      update()
+      if (button.hasAttribute('data-original')) result.textContent = original.textContent
+      else if (step === 2 && !wording.value.trim()) {
+        controls[1].click()
+        wording.focus()
+        event.stopPropagation()
+      }
+    }, true)
+  }
   controls.forEach(
     (button, i) =>
       (button.onclick = () => {

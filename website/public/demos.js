@@ -33,7 +33,7 @@ if (document.querySelector('.picks')) {
   };
   const groups = [
     ['write-highlights', 'live-astro', 'tabs', 'library'],
-    ['inline-diff', 'history'],
+    ['refresh', 'inline-diff', 'history'],
     ['evals'],
     ['maintenance', 'push'],
   ];

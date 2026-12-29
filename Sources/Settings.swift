@@ -111,6 +111,17 @@ struct WritingSettings: View {
   @Environment(\.dismiss) var dismiss
   @AppStorage("provider") var provider = Provider.codex
   @AppStorage("folioLook") var look = Look.midnight
+  private enum PromptPage: String, CaseIterable {
+    case general = "General", audit = "Audit", refresh = "Refresh edits"
+  }
+  @State private var promptPage = PromptPage.general
+  private var promptText: Binding<String> {
+    switch promptPage {
+    case .general: return $draft.system
+    case .audit: return Binding(get: { draft.auditPrompt ?? PostAudit.auditPrompt }, set: { draft.auditPrompt = $0 })
+    case .refresh: return Binding(get: { draft.refreshPrompt ?? PostAudit.editPrompt }, set: { draft.refreshPrompt = $0 })
+    }
+  }
   @State var draft: PromptSettings
   @State var tab = WritingTab.highlights
   @State private var lastPage: [SettingsGroup: WritingTab] = [:]
@@ -205,14 +216,25 @@ struct WritingSettings: View {
         }
         switch tab {
         case .prompt:
-          hint(
-            "These instructions guide every chat across all sites. Leave the default in place unless you want to change how the AI responds."
-          )
-          editor($draft.system)
+          Picker("System prompt", selection: $promptPage) {
+            ForEach(PromptPage.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+          }.foldMenu()
+          switch promptPage {
+          case .general: hint("These instructions guide every chat across all sites.")
+          case .audit: hint("What to check and ask before refreshing a post. Applies across all sites.")
+          case .refresh: hint("How to turn the audit and your answers into suggested edits across all sites.")
+          }
+          editor(promptText).id(promptPage)
           HStack {
-            Button("Restore default prompt") { draft.system = PromptSettings.original }
+            Button("Restore default prompt") {
+              switch promptPage {
+              case .general: draft.system = PromptSettings.original
+              case .audit: draft.auditPrompt = nil
+              case .refresh: draft.refreshPrompt = nil
+              }
+            }
             Spacer()
-            Text("\(draft.system.count) characters").foregroundStyle(look.subtle)
+            Text("\(promptText.wrappedValue.count) characters").foregroundStyle(look.subtle)
           }
         case .site:
           hint(
@@ -563,6 +585,11 @@ struct WritingSettings: View {
   }
   func save() {
     do {
+      for text in [draft.auditPrompt, draft.refreshPrompt].compactMap({ $0 }) {
+        if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+          throw Failure("Enter a prompt or restore the default before saving.")
+        }
+      }
       if draft != m.settings {
         _ = try draft.plan(m.site, task: m.chat.task, request: m.chat.request)
       }

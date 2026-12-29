@@ -1,4 +1,9 @@
 [
+  ["0.8.4", "2026-12-29", "Refresh a post one section at a time", [
+    "Choose Refresh post in chat to audit your draft. Review dated claims, quotes and structure, then answer questions or add a source alongside the findings.",
+    "Compare the original and suggested sections side by side. Edit a suggestion, keep the original or review individual lines. Only the edits you accept go into your draft.",
+    "Customize the audit and rewrite instructions in Settings under AI chat."
+  ], "rewrite-post", ["rewrite-post", "instructions"]],
   ["0.8.3", "2026-12-29", "Pick up where you left off", [
     "Fold reopens your last site and active post. Each site remembers its tabs in order and skips files that are gone. Press ⌘T to open another post.",
     "Sign in to Google once for all your repos. In Search Console, choose Add property, select the property and its destination repo, then click Connect property. Repeat for another repo without switching sites."

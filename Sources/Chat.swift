@@ -37,6 +37,7 @@ struct Turn: Identifiable {
   var allowShorter = false
   var refinedFrom: UUID?
   var omittedImages: Set<String> = []
+  var audit: PostAudit?
   static func paragraphs(_ text: String) -> Int {
     let lines = text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
     var count = 0, blank = true
@@ -112,19 +113,22 @@ struct Turn: Identifiable {
   @Published var contextOverride: PassageContext?
   @Published var voiceOverride: Bool?
   @Published var forcedTask: WritingTask?
+  @Published var auditAnswers = [Int: String]()
+  @Published var auditSession: UUID?
   @Published var rewrite = false
   @Published private(set) var active: StreamJob?
   @Published var notice = ""
   @Published var focus = UUID()
   var isPristine: Bool {
     turns.isEmpty && active == nil && evaluation == nil && !evalsEnabled && request.isEmpty
-      && quotes.isEmpty && refs.isEmpty && !rewrite && refiningID == nil && notice.isEmpty
+      && quotes.isEmpty && refs.isEmpty && auditSession == nil && !rewrite && refiningID == nil && notice.isEmpty
       && contextOverride == nil && voiceOverride == nil && forcedTask == nil && excludedImages.isEmpty
   }
   var canSend: Bool {
-    active == nil && evaluation?.pending != true && !request.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    active == nil && evaluation?.pending != true && (refreshing || !request.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
   }
   func add(_ q: Quote) {
+    auditSession = nil
     if !quotes.contains(where: { $0.range == q.range && $0.text == q.text }) { quotes.append(q) }
     focus = UUID()
   }
@@ -191,7 +195,11 @@ struct Turn: Identifiable {
       return
     }
     let packet: WritingRequest
-    do { packet = try build(provider, m, m.settings) } catch {
+    let audit: PostAudit?
+    do {
+      packet = try build(provider, m, m.settings)
+      audit = refreshing && !rewrite ? try auditInput(provider, body: post.body) : nil
+    } catch {
       notice = error.localizedDescription
       return
     }
@@ -201,10 +209,11 @@ struct Turn: Identifiable {
     let labels = packet.labels
     turns.append(
       Turn(
-        provider: provider, choice: choice, request: request, quotes: quotes, sources: labels,
+        provider: provider, choice: choice, request: refreshing && request.isEmpty ? (rewrite ? "Prepare edits" : "Audit this post") : request, quotes: quotes, sources: labels,
         target: target,
-        snapshot: rewrite ? post.body : "", threadID: id, imageNames: names,
-        refinedFrom: refining?.id, omittedImages: excludedImages))
+        snapshot: rewrite || refreshing ? post.body : "", threadID: id, imageNames: names,
+        refinedFrom: refining?.id, omittedImages: excludedImages, audit: audit))
+    auditSession = audit?.session
     refiningID = nil
     request = ""
     forcedTask = nil

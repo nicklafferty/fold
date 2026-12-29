@@ -119,6 +119,88 @@ import Synchronization
     second.chat.add(q)
     second.chat.add(Quote(text: "Hello", range: (second.post.body as NSString).range(of: "Hello")))
     precondition(second.chat.quotes.count == 2)
+    do {
+      let plan = RefreshPlan(before: "A\nB\nC\nD\nE\n", after: "A\nOne\nTwo\nD\nE\nAdded\n")
+      precondition(plan.changes.count == 3)
+      precondition(plan.result([]) == "A\nB\nC\nD\nE\n")
+      precondition(plan.result([plan.changes[1]]) == "A\nB\nTwo\nD\nE\n")
+      precondition(plan.result(Set(plan.changes)) == "A\nOne\nTwo\nD\nE\nAdded\n")
+      let custom = plan.result([plan.changes[0]], edits: [plan.changes[0]: "My line 🐈", plan.changes[1]: "Ignored"])
+      precondition(custom == "A\nMy line 🐈\nC\nD\nE\n")
+      let original = "## First\n\nIntro\n\nOld quote\n\n![Art](art.gif)\n\n## Second\n\nOld ending"
+      let proposed = "## First\n\nIntro\n\n## Second\n\nNew ending"
+      let grouped = RefreshPlan(before: original, after: proposed)
+      precondition(grouped.sections.map(\.title) == ["First", "Second"])
+      precondition(grouped.sections.flatMap(\.changes) == grouped.changes)
+      precondition(grouped.result(Set(grouped.sections[0].changes)) == proposed.replacingOccurrences(of: "New ending", with: "Old ending"))
+      precondition(grouped.result(Set(grouped.changes)) == proposed)
+      let acceptedSection = Set(grouped.sections[0].changes)
+      let myVersion = "## First\n\nMy wording 🐈\n\nOne more line.\n"
+      precondition(grouped.result(acceptedSection, passages: [0: myVersion]) == myVersion + "\n## Second\n\nOld ending")
+      precondition(grouped.result([], passages: [0: myVersion]) == original)
+      precondition(grouped.suggestion(grouped.sections[0], kept: acceptedSection, edits: [:]) == "## First\n\nIntro\n\nOld quote\n\n![Art](art.gif)\n")
+      precondition(grouped.result(Set(grouped.changes), passages: [0: myVersion]) == myVersion + "\n## Second\n\nNew ending")
+      let spacingOnly = RefreshPlan(before: "A\n\nB", after: "A\nB")
+      precondition(spacingOnly.sections.count == 1 && spacingOnly.sections[0].changes == spacingOnly.changes)
+      let fenced = RefreshPlan(before: "## Example\n```\n# old\n```\nEnd", after: "## Example\n```\n# new\n```\nDone")
+      precondition(fenced.sections.map(\.title) == ["Example"])
+      let long = RefreshPlan(before: String(repeating: "old\n", count: 400), after: String(repeating: "new\n", count: 400))
+      precondition(long.sections.count == 2 && long.sections.flatMap(\.changes) == long.changes)
+      let windows = RefreshPlan(before: "A\r\n🐈\r\nB\r\n", after: "A\nB\n")
+      precondition(windows.result(Set(windows.changes), passages: [0: "My\nwords\n"]) == "My\r\nwords\r\n")
+      precondition(windows.result(Set(windows.changes)) == "A\r\nB\r\n")
+      let refresh = Model()
+      refresh.store = m.store
+      refresh.open(Post("content/blog/refresh.md", "---\ntitle: Test\n---\nA\nB\nC"))
+      let body = refresh.post.body
+      let conversation = refresh.chat
+      conversation.startAudit()
+      conversation.request = "Keep my story"
+      let report = AuditReport("**Structure**\nMove this section.\n**Questions for me**\n1. Which year?\n2. Any examples?")
+      precondition(report.findings == ["**Structure**", "Move this section."])
+      precondition(report.questions == ["Which year?", "Any examples?"])
+      precondition(report.response([0: "2024"], notes: "Source") == "Which year?\n2024\n\nSource")
+      precondition(AuditReport("## Questions for me\n- Why?").questions == ["Why?"])
+      let audit = try conversation.auditInput(.codex, body: body)
+      let packet = try conversation.build(.codex, refresh, refresh.settings)
+      precondition(packet.message.contains("Audit the post") && packet.message.contains(body))
+      conversation.turns.append(Turn(provider: .codex, choice: EngineChoice(), request: conversation.request,
+        quotes: [], sources: [], target: nil, snapshot: body, answer: "Which year?", complete: true, audit: audit))
+      conversation.request = "2024"
+      conversation.rewrite = true
+      var settings = refresh.settings
+      settings.history = 0
+      settings.auditPrompt = "Audit my citations"
+      settings.refreshPrompt = "Keep every heading"
+      let saved = try JSONDecoder().decode(PromptSettings.self, from: JSONEncoder().encode(settings))
+      precondition(saved.refreshInstructions(drafting: false) == "Audit my citations")
+      let planPrompt = try conversation.build(.codex, refresh, saved)
+      precondition(planPrompt.system.contains("Keep every heading") && !planPrompt.system.contains("Audit my citations"))
+      for value in ["2024", "Keep my story", "Which year?", "Return only replacement Markdown"] {
+        precondition(planPrompt.message.contains(value))
+      }
+      do {
+        _ = try conversation.auditInput(.codex, body: body + "!")
+        preconditionFailure("Stale audit")
+      } catch is Failure {}
+      conversation.startAudit()
+      precondition(conversation.previousAudit == nil)
+      conversation.auditSession = nil
+      conversation.request = ""
+      let whole = Quote(text: body, range: NSRange(location: 0, length: body.utf16.count))
+      let t = Turn(provider: .codex, choice: EngineChoice(), request: "Refresh", quotes: [],
+        sources: [], target: whole, snapshot: body, answer: "First\nSecond\nC", complete: true,
+        threadID: refresh.chat.id)
+      refresh.chat.turns.append(t)
+      let edits = RefreshPlan(before: body, after: t.replacement)
+      let partial = edits.result([edits.changes[0]])
+      refresh.edit(refresh.post.text + "!")
+      precondition(!refresh.applyRefresh(t, body: partial))
+      refresh.edit(refresh.post.meta + body)
+      precondition(refresh.applyRefresh(t, body: partial))
+      precondition(refresh.post.text == "---\ntitle: Test\n---\nFirst\nB\nC")
+      precondition(refresh.chat.turns.last?.decision == .applied)
+    }
     let proposal = Turn(
       provider: .codex, choice: EngineChoice(), request: "Tighten", quotes: second.chat.quotes,
       sources: [], target: q, snapshot: second.post.body, answer: "good", complete: true)
