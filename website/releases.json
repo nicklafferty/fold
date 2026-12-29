@@ -1,0 +1,40 @@
+[
+  ["0.6.2", "2026-12-29", "Compare rewrites in your draft", [
+    "Select a passage, press ⌘K and describe your edit. Open Evals to try several models at once. Compare their changes inline, then pick one to apply or keep your original. Each model uses a separate request.",
+    "Turn on Blind comparison to hide model names until you choose. Your scorecard keeps separate totals for blind and named comparisons.",
+    "Ask about a chart without hunting for the file. Select the passage that contains it and Fold finds up to four images in your repository. Uncheck any you want to leave out.",
+    "Open Settings → Models to install a provider’s command-line tool, sign in, or switch providers. The model menu shows the default by name when the provider reports it.",
+    "Select several paragraphs together for one rewrite. If fewer come back, you can review the shorter version or try again. Expand any shortened chat message to see the full text you sent."
+  ]],
+  ["0.6.1", "2026-12-29", "Review rewrites in your draft", [
+    "See removed words in red and additions in green. Accept or reject the suggestion right below the passage, even with chat closed."
+  ]],
+  ["0.6.0", "2026-12-29", "Rewrite just the words you select", [
+    "Select text and press ⌘K to ask for a rewrite. Fold checks that the draft still matches before replacing anything.",
+    "Browse saved versions, compare changes line by line, and restore the wording you liked. The footer shows how much memory Decider uses and when it will quit."
+  ]],
+  ["0.5.2", "2026-12-28", "Free up memory sooner", [
+    "With automatic quitting enabled, Decider closes after one idle minute when memory runs low and five minutes otherwise. Review starts it again when needed."
+  ]],
+  ["0.5.1", "2026-12-28", "Keep writing when your Mac gets busy", [
+    "Fold slows down local AI checks during memory warnings and switches to built-in rules if memory gets too tight."
+  ]],
+  ["0.5.0", "2026-12-28", "Teach Review what you’d keep", [
+    "Fold tracks which suggestions you accept and reject. Review uses Decider first when you’ve enabled it for the site."
+  ]],
+  ["0.4.0", "2026-12-28", "Catch weak claims and missing links", [
+    "Review & Polish flags filler, points out claims that need sources, and finds places to link new and older posts to each other."
+  ]],
+  ["0.3.1", "2026-12-28", "Find posts across all your sites", [
+    "Press ⌘0 to browse every connected site in one library. Switch sites with ⌘1 through ⌘9 without losing your draft."
+  ]],
+  ["0.3.0", "2026-12-28", "Send several posts in one pull request", [
+    "Choose the posts you want to publish, review each change, and write the pull request in Fold."
+  ]],
+  ["0.2.0", "2026-12-28", "Get a second read on your Mac", [
+    "Use eight optional local checks to find a stronger opening, spot repetition, and catch rewrites that change your meaning."
+  ]],
+  ["0.1.0", "2026-12-27", "The first version of Fold", [
+    "Connect a GitHub repository, write Markdown locally, preview your site beside the draft, and quote a passage in chat with ⌘K."
+  ]]
+]

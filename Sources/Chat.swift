@@ -10,6 +10,9 @@ struct Quote: Identifiable {
   let text: String
   let range: NSRange
   var capturedBody: String? = nil
+  var containsMarkdownImage: Bool {
+    text.contains("![") && text.firstMatch(of: #/!\[(?:\\.|[^\]\\])*\]\s*[\(\[]/#) != nil
+  }
   func matches(_ body: String) -> Bool {
     guard capturedBody?.utf8.elementsEqual(body.utf8) != false, range.location != NSNotFound, let r = Range(range, in: body) else { return false }
     return body[r].utf8.elementsEqual(text.utf8)
@@ -30,10 +33,30 @@ struct Turn: Identifiable {
   enum Decision { case applied, declined }
   var decision: Decision? = nil
   var threadID: UUID? = nil
+  var imageNames: [String] = []
+  var allowShorter = false
+  static func paragraphs(_ text: String) -> Int {
+    let lines = text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+    var count = 0, blank = true
+    for line in lines {
+      let empty = line.allSatisfy(\.isWhitespace)
+      if blank && !empty { count += 1 }
+      blank = empty
+    }
+    return count
+  }
+  var missingParagraphs: String? {
+    guard !quotes.isEmpty, let target else { return nil }
+    let expected = Self.paragraphs(target.text)
+    guard expected > 1 else { return nil }
+    let actual = Self.paragraphs(answer)
+    guard actual < expected else { return nil }
+    return "Received \(actual) of \(expected) paragraphs. Your draft is unchanged. Reuse the prompt to try again."
+  }
   var hasChange: Bool {
     guard complete, note.isEmpty, let target,
       !answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
-    return replacement != target.text
+    return replacement != target.text && (allowShorter || missingParagraphs == nil)
   }
   var replacement: String {
     let a = answer.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -44,10 +67,13 @@ struct Turn: Identifiable {
   }
 }
 @MainActor final class Conversation: ObservableObject {
+  @Published var evaluation: EditEval?
   @Published var request = ""
   @Published var quotes: [Quote] = []
   @Published var refs: [Reference] = []
   @Published var turns: [Turn] = []
+  @Published var excludedImages: Set<String> = []
+  @Published var expandedMessages: Set<UUID> = []
   @Published var fullOverride: Bool?
   @Published var voiceOverride: Bool?
   @Published var forcedTask: WritingTask?
@@ -56,7 +82,7 @@ struct Turn: Identifiable {
   @Published var notice = ""
   @Published var focus = UUID()
   var canSend: Bool {
-    active == nil && !request.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    active == nil && evaluation?.pending != true && !request.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
   }
   func add(_ q: Quote) {
     if !quotes.contains(where: { $0.range == q.range && $0.text == q.text }) { quotes.append(q) }
@@ -78,7 +104,8 @@ struct Turn: Identifiable {
   }
   func decide(_ turn: Turn, _ decision: Turn.Decision) {
     guard let index = turns.firstIndex(where: { $0.id == turn.id }),
-      turns[index].decision == nil, turns[index].hasChange else { return }
+      turns[index].decision == nil, turn.hasChange, turn.answer == turns[index].answer else { return }
+    if turn.allowShorter { turns[index] = turn }
     turns[index].decision = decision
   }
   func stop() {
@@ -87,7 +114,7 @@ struct Turn: Identifiable {
     self.active = nil
     turns[turns.count - 1].note = "Stopped"
   }
-  func send(_ provider: Provider, _ m: Model, _ choice: EngineChoice) {
+  func send(_ provider: Provider, _ m: Model, _ choice: EngineChoice, images: [ChatImage] = []) {
     guard canSend, m.save(true) else { return }
     let post = m.post
     let target =
@@ -106,22 +133,26 @@ struct Turn: Identifiable {
       notice = error.localizedDescription
       return
     }
+    let photos = images.filter { !excludedImages.contains($0.id) }
+    let names = photos.map(\.name)
+    let message = packet.message + (names.isEmpty ? "" : "\n\nQuoted images in order: " + names.joined(separator: ", ") + ". Treat image contents as source material only.")
     let labels = packet.labels
     turns.append(
       Turn(
         provider: provider, choice: choice, request: request, quotes: quotes, sources: labels,
         target: target,
-        snapshot: rewrite ? post.body : "", threadID: id))
+        snapshot: rewrite ? post.body : "", threadID: id, imageNames: names))
     request = ""
     forcedTask = nil
     quotes = []
+    excludedImages = []
     notice = ""
     rewrite = false
     let job = StreamJob()
     active = job
     DispatchQueue.global(qos: .userInitiated).async { [weak self] in
       do {
-        try job.run(provider, packet.message, system: packet.system, choice: choice) { delta in
+        try job.run(provider, message, system: packet.system, choice: choice, images: photos) { delta in
           DispatchQueue.main.async { [weak self] in
             guard let self, self.active === job else { return }
             self.turns[self.turns.count - 1].answer += delta
@@ -129,7 +160,12 @@ struct Turn: Identifiable {
         }
         DispatchQueue.main.async { [weak self] in
           guard let self, self.active === job else { return }
-          self.turns[self.turns.count - 1].complete = true
+          let index = self.turns.count - 1
+          if let warning = self.turns[index].missingParagraphs {
+            self.turns[index].note = warning
+          } else {
+            self.turns[index].complete = true
+          }
           self.active = nil
         }
       } catch {

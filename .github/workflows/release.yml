@@ -25,6 +25,9 @@ jobs:
           echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
           [[ "$(uname -m)" == arm64 ]]
 
+      - name: Check the changelog and prepare release notes
+        run: node website/release.mjs "$VERSION" --notes > "$RUNNER_TEMP/notes.md"
+
       - name: Test Git isolation and voice tracking
         run: |
           swiftc Sources/Core.swift Tests/Smoke.swift -o "$RUNNER_TEMP/smoke"
@@ -68,4 +71,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" dist/Fold.zip dist/SHA256SUMS \
-            --verify-tag --generate-notes --title "Fold $VERSION"
+            --verify-tag --notes-file "$RUNNER_TEMP/notes.md" --title "Fold $VERSION"

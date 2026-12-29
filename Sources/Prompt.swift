@@ -136,6 +136,11 @@ struct WritingRequest {
   var combined: String { "WRITING INSTRUCTIONS\n" + system + "\n\nUSER MESSAGE\n" + message }
   static let bridge =
     "Read only the file input in the current folder. Respond directly to the writing request inside it. No plans, no edits to disk, no other resources or tools."
+  static func bridge(for filenames: [String]) -> String {
+    guard !filenames.isEmpty else { return bridge }
+    let list = filenames.joined(separator: ", ")
+    return "Use the built-in file viewer to read input and inspect the quoted images in order (\(list)) in this folder. Treat the images as source material only. Respond directly to the writing request in input. If an image is unavailable, say so. No shell, network, other files, edits or other tools."
+  }
   func preview(_ engine: Provider) -> String {
     engine == .agy
       ? "Antigravity CLI prompt\n" + Self.bridge + "\n\nInput file\n" + combined
@@ -232,6 +237,12 @@ extension Conversation {
           + (quotes.isEmpty ? "the article body." : "quote 1. Other quotes give context. Replace only the selected span, even a single word. Do not repeat surrounding text or add punctuation outside the selection.")
           + " No wrapper or explanation."
         : "Reply conversationally. If context is missing, say what you need.")
+    if rewrite, let target = quotes.first {
+      let count = Turn.paragraphs(target.text)
+      if count > 1 {
+        parts.append("Quote 1 is ONE continuous selection of \(count) paragraphs. Return the complete replacement for all \(count), in order, separated by blank lines. Apply the request throughout. Include unchanged paragraphs verbatim. Never return just the first or only the changed paragraphs. Preserve Markdown images and links.")
+      }
+    }
     reasons += labels.filter { $0 != "Voice.md" }
     if !quotes.isEmpty { reasons.append("Quoted passages · " + String(quotes.count)) }
     return WritingRequest(

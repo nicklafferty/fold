@@ -163,6 +163,35 @@ import Foundation
       model.accept(multiline)
       precondition(model.inlineProposal(in: chat) == nil)
       precondition(model.post.body == "nice 🍎 clear.\n\nOne line here.")
+      let initial = model.post.body
+      let target = Quote.rendered("One line", body: initial)!
+      let choices = [Provider.codex, .claude].map { provider in
+        Turn(provider:provider, choice:EngineChoice(), request:"Shorten", quotes:[target], sources:[],
+          target:target, snapshot:initial, answer:provider == .codex ? "One" : "A line", complete:true, threadID:chat.id)
+      }
+      for blind in [true,false] {
+        var round = EditEval(blind:blind, total:2, request:"Shorten")
+        round.entries = choices
+        precondition(!round.ready)
+        round.finished = 2
+        precondition(round.name(0).contains("Codex") != blind)
+        chat.evaluation = round
+        model.pickEval(choices[1])
+        precondition(model.post.body == initial)
+        chat.skipEval()
+        precondition(chat.evaluation!.name(0).contains("Codex") && model.post.body == initial)
+        var scores = EvalScores()
+        scores.record(chat.evaluation!, winner:choices[0])
+        precondition(scores.blind.isEmpty && scores.named.isEmpty)
+        scores.record(round, winner:choices[0])
+        let table = blind ? scores.blind : scores.named
+        precondition(table[choices[0].modelLabel]?.wins == 1 && table[choices[1].modelLabel]?.wins == 0)
+        precondition((blind ? scores.named : scores.blind).isEmpty)
+        chat.evaluation = round
+      }
+      model.pickEval(choices[0])
+      precondition(model.post.body == initial.replacingOccurrences(of:"One line",with:"One"))
+      precondition(!model.canApply(choices[0]))
     }
     let other = Post("content/blog/xyz.md", "---\ncategory: Writing\n---\n[hello](/blog/abc/)")
     second.open(other)
@@ -171,6 +200,62 @@ import Foundation
     precondition(index.links[other.path] == [file.path] && index.edges.count == 1)
     print("Multiple quotes, safe rewrite, article isolation and topic edges passed")
     var cfg = PromptSettings()
+    do {
+      let chat = Conversation()
+      let excerpt = "Opening\n\n![" + String(repeating: "Long chart description ", count: 24)
+        + "](/images/chart.png)\n\nLast line after the chart."
+      let quote = Quote(text: excerpt, range: NSRange(location: NSNotFound, length: 0))
+      precondition(quote.containsMarkdownImage)
+      precondition(!Quote(text: "[link](url)", range: quote.range).containsMarkdownImage)
+      chat.add(quote)
+      chat.request = "What does this say?"
+      for provider in Provider.allCases {
+        let packet = try chat.build(provider, second, cfg)
+        precondition(packet.message.contains("Quote 1\n" + excerpt))
+      }
+    }
+    do {
+      let repo = dir.appendingPathComponent("image-fixture")
+      let site = Site(name: "Fixture", folder: "fixture", slug: "example/fixture",
+        branch: "main", root: "content/", location: repo.path)
+      let git = Git(site)
+      let fm = FileManager.default
+      let images = repo.appendingPathComponent("static/charts")
+      try fm.createDirectory(at: images, withIntermediateDirectories: true)
+      let sample = URL(fileURLWithPath: fm.currentDirectoryPath).appendingPathComponent("Resources/FolioMark.png")
+      try fm.copyItem(at: sample, to: images.appendingPathComponent("chart 1.png"))
+      try fm.createSymbolicLink(at: images.appendingPathComponent("linked.png"), withDestinationURL: sample)
+      try git.run(["init","-q"])
+      try git.run(["add","static"])
+      let tree = try git.run(["write-tree"]).trimmingCharacters(in: .whitespacesAndNewlines)
+      try git.run(["update-ref", git.ref, tree])
+      try fm.removeItem(at: images.appendingPathComponent("chart 1.png"))
+      let text = """
+        Intro
+
+        ![A](/charts/chart%201.png?v=2)
+        ![B](/charts/chart%201.png)
+        ![Outside](https://example.org/unrelated.png)
+        ![Symlink](/charts/linked.png)
+        ![Traversal](../../private.png)
+        \u{60}![Example](/ignored.png)\u{60}
+        """
+      let q = Quote.rendered(text, body: text)!
+      precondition(WritingRequest.bridge(for: []) == WritingRequest.bridge)
+      let imageBridge = WritingRequest.bridge(for: ["quote-1.png", "quote-2.png"])
+      precondition(imageBridge.contains("quote-1.png, quote-2.png") && imageBridge.contains("viewer"))
+      let imagesFound = ChatAttachments.prepare([q], site: site, post: "content/blog/post.md")
+      precondition(imagesFound.photos.map(\.name) == ["chart 1.png"] && imagesFound.skipped == 3)
+      precondition(NSImage(data: imagesFound.photos[0].data) != nil)
+      let original = "First.\r\n \r\nSecond.\r\n\r\nLast."
+      let target = Quote.rendered(original, body: original)!
+      var shortened = Turn(provider: .codex, choice: EngineChoice(), request: "Tighten",
+        quotes: [target], sources: [], target: target, snapshot: original, answer: "First!", complete: true)
+      precondition(Turn.paragraphs(original) == 3 && shortened.missingParagraphs != nil && !shortened.hasChange)
+      shortened.answer = "First!\n\nSecond!\n\nLast!"
+      precondition(shortened.missingParagraphs == nil && shortened.hasChange)
+      print("Quoted images, Git-only resolution, deduplication and partial edit protection passed")
+    }
     let initial = try second.chat.build(.codex, second, cfg)
     precondition(initial.system.count < 1200 && !initial.system.contains("Nick"))
     for (prompt, task) in [

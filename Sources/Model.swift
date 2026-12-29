@@ -166,7 +166,7 @@ enum Mode: String, CaseIterable {
   func canApply(_ turn: Turn) -> Bool {
     guard turn.decision == nil, turn.hasChange, let target = turn.target else { return false }
     if let id = turn.threadID {
-      guard chat.id == id, chat.turns.contains(where: { $0.id == turn.id && $0.decision == nil })
+      guard chat.id == id, chat.evaluation?.current?.id == turn.id || chat.turns.contains(where: { $0.id == turn.id && $0.decision == nil })
       else { return false }
     }
     let body = post.body

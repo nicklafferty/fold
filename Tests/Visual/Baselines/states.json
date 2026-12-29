@@ -271,8 +271,33 @@
   },
   {
     "flow" : "Ask AI",
+    "id" : "chat-providers",
+    "title" : "Switch provider"
+  },
+  {
+    "flow" : "Ask AI",
+    "id" : "chat-models",
+    "title" : "Choose a model"
+  },
+  {
+    "flow" : "Ask AI",
     "id" : "chat-quote",
     "title" : "Quote a passage without sending"
+  },
+  {
+    "flow" : "Ask AI",
+    "id" : "chat-eval-start",
+    "title" : "Choose models for a comparison"
+  },
+  {
+    "flow" : "Ask AI",
+    "id" : "chat-eval-blind",
+    "title" : "Compare rewrites inline"
+  },
+  {
+    "flow" : "Ask AI",
+    "id" : "chat-eval-named",
+    "title" : "Compare rewrites inline"
   },
   {
     "flow" : "Ask AI",
@@ -288,6 +313,16 @@
     "flow" : "Ask AI",
     "id" : "chat-rewrite",
     "title" : "Choose the rewrite target"
+  },
+  {
+    "flow" : "Ask AI",
+    "id" : "chat-message-compact",
+    "title" : "Read a shortened image quote"
+  },
+  {
+    "flow" : "Ask AI",
+    "id" : "chat-message-full",
+    "title" : "Inspect the full sent Markdown"
   },
   {
     "flow" : "Ask AI",
@@ -508,6 +543,11 @@
     "flow" : "Local review",
     "id" : "local-agreement",
     "title" : "Compare predictions with author votes"
+  },
+  {
+    "flow" : "Configure writing",
+    "id" : "settings-models",
+    "title" : "Models"
   },
   {
     "flow" : "Configure writing",

@@ -3,7 +3,7 @@ set -eu
 cd "$(dirname "$0")/../.."
 out=.build/visual
 mkdir -p "$out"
-cp Resources/marked.min.js "$out/"
+cp Resources/*.svg Resources/marked.min.js "$out/"
 sed '/^@main/,$d' Sources/App.swift > "$out/Desk.swift"
 sources=()
 for f in Sources/*.swift; do

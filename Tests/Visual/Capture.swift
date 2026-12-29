@@ -394,11 +394,36 @@ import WebKit
     let chat = m.chat
     m.assistant = true
     try await desk("chat-empty", "Start a conversation")
+    let sampleModels = ["GPT-6.3-Astra","GPT-6.2-Astra","GPT-6.2-Sol","GPT-6.1 Terra","GPT-6.1-Sol"].enumerated().map {
+      EngineInfo(id: $0.element, title: $0.element, efforts: [], isDefault: $0.offset == 0)
+    }
+    for providers in [true, false] {
+      let menu = ModelMenu(look: .paper, provider: .codex, engines: sampleModels,
+        choice: EngineChoice(), providers: providers, selectProvider: { _ in }, selectModel: { _ in }, more: {})
+      try await render(providers ? "chat-providers" : "chat-models", providers ? "Switch provider" : "Choose a model",
+                       menu, providers ? 224 : 260, providers ? 244 : 300, look: .paper)
+    }
     let passage = "That was a pretty good sign I had a problem."
     let q = Quote(text: passage, range: (p.body as NSString).range(of: passage))
     chat.select(q, in: p.body)
     chat.request = "Can you tighten this sentence?"
     try await desk("chat-quote", "Quote a passage without sending")
+    let candidates = [EvalModel(provider:.codex,choice:EngineChoice(model:"gpt",title:"GPT-6.3-Astra")),
+                      EvalModel(provider:.claude,choice:EngineChoice(model:"opus",title:"Opus 5.6")),
+                      EvalModel(provider:.agy,choice:EngineChoice(title:"Automatic"))]
+    try await render("chat-eval-start","Choose models for a comparison", EvalSetup(m:m, chat:chat, look:.midnight,
+      images:[],options:candidates,chosen:Set(candidates.map(\.id)),loading:false),470,476)
+    for blind in [true,false] {
+      var round = EditEval(blind:blind,total:3,request:chat.request)
+      round.finished = 3
+      round.entries = candidates.enumerated().map { i,c in
+        Turn(provider:c.provider,choice:c.choice,request:chat.request,quotes:[q],sources:[],target:q,snapshot:p.body,
+             answer:["That’s when I knew I had a problem.","I knew I had a problem.","That was my first clue."][i],complete:true,threadID:chat.id)
+      }
+      chat.evaluation = round
+      try await desk(blind ? "chat-eval-blind" : "chat-eval-named","Compare rewrites inline")
+      chat.evaluation = nil
+    }
     chat.add(Quote.rendered("![Traffic chart](/images/chart.png)", body: p.body)!)
     try await desk("chat-image", "Include an image reference")
     let refs = list.dropFirst().prefix(6).map { Reference(site: site, post: $0) }
@@ -416,6 +441,19 @@ import WebKit
     chat.refs = []
     chat.request = ""
     chat.rewrite = false
+    let imageQuote = Quote(text: """
+      ![The chart compares the median time to process five screenshots in one request with the time to process text alone, one slide at a time, and two screenshots together.](/images/request-times.png)
+
+      The results look similar across all four runs.
+      """, range: NSRange(location: NSNotFound, length: 0))
+    let question = Turn(provider: .codex, choice: EngineChoice(),
+      request: "Are these differences meaningful?", quotes: [imageQuote], sources: ["Voice.md"],
+      target: nil, snapshot: "", answer: "What was the range for each run?", complete: true)
+    chat.turns = [question]
+    try await desk("chat-message-compact", "Read a shortened image quote", .paper)
+    chat.expandedMessages.insert(question.id)
+    try await desk("chat-message-full", "Inspect the full sent Markdown", .paper)
+    chat.expandedMessages.removeAll()
     chat.turns = [turn]
     try await desk("chat-stream", "Read a partial response")
     turn.answer = "I had a problem."

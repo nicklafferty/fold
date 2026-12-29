@@ -2,6 +2,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 enum WritingTab: String, CaseIterable {
+  case models = "Models"
   case prompt = "System prompt"
   case site = "Site profile"
   case voice = "Voice profile"
@@ -15,6 +16,7 @@ enum WritingTab: String, CaseIterable {
   case shortcuts = "Keyboard shortcuts"
   var group: SettingsGroup {
     switch self {
+    case .models: return .models
     case .shortcuts: return .shortcuts
     case .highlights: return .highlights
     case .site, .voice, .learned: return .voice
@@ -24,6 +26,7 @@ enum WritingTab: String, CaseIterable {
   }
   var label: String {
     switch self {
+    case .models: return rawValue
     case .site: return "Audience"
     case .voice: return "Style"
     case .learned: return "Rules"
@@ -41,11 +44,13 @@ enum WritingTab: String, CaseIterable {
 enum SettingsGroup: String, CaseIterable {
   case highlights = "Highlights"
   case voice = "Your voice"
+  case models = "Models"
   case assistant = "AI chat"
   case tools = "Optional tools"
   case shortcuts = "Shortcuts"
   var pages: [WritingTab] {
     switch self {
+    case .models: return [.models]
     case .shortcuts: return [.shortcuts]
     case .highlights: return [.highlights]
     case .voice: return [.site, .voice, .learned]
@@ -55,6 +60,7 @@ enum SettingsGroup: String, CaseIterable {
   }
   var icon: String {
     switch self {
+    case .models: return "cpu"
     case .shortcuts: return "keyboard"
     case .highlights: return "highlighter"
     case .voice: return "waveform"
@@ -64,6 +70,7 @@ enum SettingsGroup: String, CaseIterable {
   }
   var detail: String {
     switch self {
+    case .models: return "Install and sign in"
     case .shortcuts: return "Keyboard commands"
     case .highlights: return "Colors and checks"
     case .voice: return "How you write"
@@ -221,6 +228,7 @@ struct WritingSettings: View {
               }
             }.disabled((rules.learned ?? "").isEmpty)
           }
+        case .models: ModelSetupPage(look: look, selected: $provider)
         case .shortcuts: ShortcutList(look: look, sites: m.sites)
         case .highlights:
           HighlightSettings(style: $m.highlightStyle, look: look)

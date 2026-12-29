@@ -1,7 +1,116 @@
 import SwiftUI
 
+private struct ImageContextNote: View {
+  let look: Look
+  var label = "Markdown only · No image attached"
+  var body: some View {
+    Label(label, systemImage: "photo")
+      .font(.caption).foregroundStyle(look.subtle)
+      .help("Chat includes the image description and path. The model can’t see the image itself.")
+  }
+}
+
+private struct MessageOverflow: PreferenceKey {
+  static let defaultValue = false
+  static func reduce(value: inout Bool, nextValue: () -> Bool) {
+    value = nextValue() || value
+  }
+}
+
+private struct SentMessage: View {
+  let turn: Turn
+  let look: Look
+  let expanded: Bool
+  let toggle: () -> Void
+  @State private var clipped = false
+
+  // Compare the actual line-limited layout with the full text at the same width.
+  private func passage(_ value: String, lines: Int, caption: Bool = true) -> some View {
+    let text = Text(verbatim: value).font(caption ? .caption : .system(size: 13))
+      .lineSpacing(caption ? 0 : 3)
+    return text.lineLimit(expanded ? nil : lines).fixedSize(horizontal: false, vertical: true)
+      .foregroundStyle(caption ? look.subtle : look.text).textSelection(.enabled)
+      .background {
+        if !expanded {
+          GeometryReader { visible in
+            text.lineLimit(nil).fixedSize(horizontal: false, vertical: true)
+              .background {
+                GeometryReader { full in
+                  Color.clear.preference(key: MessageOverflow.self,
+                    value: full.size.height > visible.size.height + 0.5)
+                }
+              }.hidden().accessibilityHidden(true)
+          }
+        }
+      }
+  }
+
+  var body: some View {
+    VStack(alignment: .trailing, spacing: 6) {
+      if clipped || expanded {
+        Button(action: toggle) {
+          HStack(spacing: 4) {
+            Text(expanded ? "Collapse" : "Expand")
+            Image(systemName: expanded ? "chevron.up" : "chevron.down")
+          }.font(.caption.weight(.semibold)).foregroundStyle(look.accent)
+            .padding(.vertical, 3).contentShape(Rectangle())
+        }.accessibilityLabel(expanded ? "Collapse message" : "Expand message")
+      }
+      ForEach(turn.quotes) { quote in passage(quote.text, lines: 3) }
+      if !turn.imageNames.isEmpty {
+        Label(turn.imageNames.joined(separator: ", "), systemImage: "photo")
+          .font(.caption).foregroundStyle(look.subtle).textSelection(.enabled)
+          .fixedSize(horizontal: false, vertical: true)
+      } else if turn.quotes.contains(where: \.containsMarkdownImage) { ImageContextNote(look: look) }
+      if !turn.sources.isEmpty { passage(turn.sources.joined(separator: " · "), lines: 2) }
+      passage(turn.request, lines: 5, caption: false)
+    }.onPreferenceChange(MessageOverflow.self) { clipped = $0 }
+      .padding(12).background(look.selection, in: RoundedRectangle(cornerRadius: 13))
+      .frame(maxWidth: .infinity, alignment: .trailing)
+  }
+}
+
 struct AssistantPanel: View {
+  @State private var showEval = false
+  @State private var showBoard = false
   @State private var checkMeaning = false
+  @State private var attachments = ChatAttachments()
+  private var imageQuotes: [Quote] { chat.quotes.filter(\.containsMarkdownImage) }
+  private var imageIDs: [UUID] { imageQuotes.map(\.id) }
+  private var preparing: Bool { !imageIDs.isEmpty && imageIDs != attachments.ids }
+  private func sendMessage() {
+    guard !preparing else { return }
+    chat.send(provider, m, choice, images: imageIDs.isEmpty ? [] : attachments.photos)
+  }
+  @ViewBuilder private var imageContext: some View {
+    if !imageQuotes.isEmpty {
+      if preparing {
+        Text("Checking quoted images…").font(.caption).foregroundStyle(look.subtle)
+      } else {
+        ForEach(attachments.photos) { photo in
+          let excluded = chat.excludedImages.contains(photo.id)
+          Button {
+            if excluded { chat.excludedImages.remove(photo.id) }
+            else { chat.excludedImages.insert(photo.id) }
+          } label: {
+            HStack {
+              Image(systemName: excluded ? "circle" : "checkmark.circle.fill").foregroundStyle(look.accent)
+              if let image = NSImage(data: photo.data) {
+                Image(nsImage: image).resizable().scaledToFit().frame(width: 34,height: 26)
+              }
+              Text(photo.name).lineLimit(1).truncationMode(.middle)
+              Spacer()
+            }.contentShape(Rectangle()).font(.caption)
+          }.help((excluded ? "Attach " : "Exclude ") + photo.id)
+            .accessibilityValue(excluded ? "Excluded" : "Attached")
+        }
+        if attachments.photos.isEmpty { ImageContextNote(look: look) }
+        else if attachments.skipped > 0 {
+          Text("\(attachments.skipped) more · Markdown only").font(.caption).foregroundStyle(look.subtle)
+        }
+      }
+    }
+  }
   @ObservedObject var m: Model
   @ObservedObject var chat: Conversation
   let look: Look
@@ -12,6 +121,9 @@ struct AssistantPanel: View {
   @State var catalogError = ""
   @State var reload = UUID()
   var current: EngineInfo? {
+    if choice.model.isEmpty, let item = engines.first(where: { $0.isDefault }) {
+      return EngineInfo(id: "", title: item.title, efforts: item.efforts)
+    }
     if choice.model.isEmpty && provider != .agy && !engines.isEmpty {
       let common = engines[0].efforts.filter { level in
         engines.allSatisfy { $0.efforts.contains(level) }
@@ -24,18 +136,31 @@ struct AssistantPanel: View {
     choice = value
     value.save(provider)
   }
+  @State private var showProviders = false
+  @State private var showModels = false
+  private func choices(_ providers: Bool) -> some View {
+    ModelMenu(look: look, provider: provider, engines: engines, choice: choice, providers: providers,
+      selectProvider: { provider = $0 }, selectModel: choose, more: {
+        if providers { m.settingsTab = .models; m.showSettings = true }
+        else { reload = UUID() }
+      })
+  }
+  private var modelTitle: String {
+    if !choice.model.isEmpty { return choice.title }
+    return engines.first(where: { $0.isDefault })?.title ?? "Automatic"
+  }
   var enginePicker: some View {
     HStack(spacing: 8) {
-      Menu {
-        Button("Provider default") { choose(EngineChoice()) }
-        ForEach(engines) { e in Button(e.title) { choose(e.choice()) } }
-        Divider()
-        Button("Refresh models") { reload = UUID() }
-      } label: {
-        Text(choice.model.isEmpty ? "Default model" : choice.title).lineLimit(1)
-      }
-      .menuStyle(.borderlessButton).fixedSize()
-      Spacer()
+      Button { showModels.toggle() } label: {
+        HStack(spacing: 5) {
+          Text(modelTitle).lineLimit(1).truncationMode(.middle)
+          if choice.model.isEmpty && modelTitle != "Automatic" {
+            Text("Default").font(.caption).foregroundStyle(look.subtle)
+          }
+          Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold))
+        }.foregroundStyle(look.text).contentShape(Rectangle())
+      }.help("Choose a model").popover(isPresented: $showModels, arrowEdge: .top) { choices(false) }
+      Spacer(minLength: 0)
       if let engine = current, !engine.efforts.isEmpty {
         Menu {
           if engine.variants.isEmpty { Button("Default effort") { choose(engine.choice()) } }
@@ -87,7 +212,11 @@ struct AssistantPanel: View {
           Image(systemName: "gearshape")
         }.help("Writing settings · ⌘,")
         Button {
+          chat.skipEval()
+          chat.evaluation = nil
           chat.turns = []
+          chat.expandedMessages = []
+          chat.excludedImages = []
           chat.quotes = []
           chat.refs = []
           chat.fullOverride = nil
@@ -109,7 +238,7 @@ struct AssistantPanel: View {
       ScrollViewReader { proxy in
         ScrollView {
           LazyVStack(alignment: .leading, spacing: 19) {
-            if chat.turns.isEmpty {
+            if chat.turns.isEmpty && chat.evaluation == nil {
               VStack(alignment: .leading, spacing: 12) {
                 Text(chat.rewrite ? "Edit your selection" : "Ask about this draft").font(.system(size: 19, weight: .semibold))
                 Text(chat.rewrite ? "Describe the change. You’ll see the new wording before you approve it." : "Select text and press ⌘K to edit it here. Choose Ask to discuss it instead.")
@@ -153,18 +282,9 @@ struct AssistantPanel: View {
               }.padding(.top, 16)
             }
             ForEach(chat.turns) { t in
-              VStack(alignment: .trailing, spacing: 6) {
-                ForEach(t.quotes) { q in
-                  Text(q.text).lineLimit(3).font(.caption).foregroundStyle(look.subtle)
-                }
-                if !t.sources.isEmpty {
-                  Text(t.sources.joined(separator: " · ")).font(.caption).foregroundStyle(
-                    look.subtle
-                  ).lineLimit(2)
-                }
-                Text(t.request).textSelection(.enabled).lineSpacing(3)
-              }.padding(12).background(look.selection, in: RoundedRectangle(cornerRadius: 13))
-                .frame(maxWidth: .infinity, alignment: .trailing)
+              SentMessage(turn: t, look: look, expanded: chat.expandedMessages.contains(t.id)) {
+                if !chat.expandedMessages.insert(t.id).inserted { chat.expandedMessages.remove(t.id) }
+              }
               VStack(alignment: .leading, spacing: 9) {
                 Text(t.provider.rawValue + (t.choice.model.isEmpty ? "" : " · " + t.choice.label))
                   .font(.system(size: 12, weight: .semibold))
@@ -185,6 +305,15 @@ struct AssistantPanel: View {
                       Image(systemName: "doc.on.doc")
                     }.help("Copy response")
                   }
+                  if !t.complete, t.note == t.missingParagraphs, !t.answer.isEmpty {
+                    Button("Review shorter edit") {
+                      var proposal = t
+                      proposal.complete = true
+                      proposal.note = ""
+                      proposal.allowShorter = true
+                      review = proposal
+                    }.foregroundStyle(look.accent)
+                  }
                   if !t.note.isEmpty {
                     Button("Reuse prompt") {
                       chat.request = t.request
@@ -195,16 +324,32 @@ struct AssistantPanel: View {
                 }
               }
             }
+            if let round = chat.evaluation {
+              EvalStatus(m:m,chat:chat,round:round,look:look) { showBoard = true; showEval = true }
+            }
             Color.clear.frame(height: 2).id("end")
           }.padding(17).frame(maxWidth: .infinity, alignment: .leading)
         }.onChange(of: chat.turns.last?.answer) { proxy.scrollTo("end", anchor: .bottom) }
+          .onChange(of: chat.evaluation?.id) { proxy.scrollTo("end", anchor:.bottom) }
           .onChange(of: chat.turns.last?.complete) { proxy.scrollTo("end", anchor: .bottom) }
           .onAppear { proxy.scrollTo("end", anchor: .bottom) }
       }
-      composer
+      composer.disabled(chat.evaluation?.pending == true)
     }.font(.system(size: 13)).buttonStyle(.plain).background(look.rail)
+      .task(id: imageIDs) {
+        let ids = imageIDs, quotes = imageQuotes, site = m.site, post = m.post.path
+        guard !ids.isEmpty else { attachments = ChatAttachments(); return }
+        let result = await Task.detached { ChatAttachments.prepare(quotes, site: site, post: post) }.value
+        if !Task.isCancelled { attachments = result }
+      }
+      .onChange(of: m.showSettings) { if !m.showSettings { reload = UUID() } }
       .onAppear { focused = true }
       .onChange(of: chat.focus) { focused = true }
+      .sheet(isPresented: $showEval) {
+        EvalSetup(m:m, chat:chat, look:look,
+          images: imageIDs == attachments.ids ? attachments.photos.filter { !chat.excludedImages.contains($0.id) } : [],
+          board: showBoard)
+      }
       .sheet(item: $review) { t in rewriteReview(t) }
   }
   @ViewBuilder func editActions(_ t: Turn) -> some View {
@@ -239,7 +384,7 @@ struct AssistantPanel: View {
         Button("Cancel") { review = nil }.keyboardShortcut(.cancelAction)
         Spacer()
         if m.canApply(t) {
-          Button("Apply edit") {
+          Button(t.allowShorter ? "Replace with shorter edit" : "Apply edit") {
             m.accept(t)
             review = nil
           }.keyboardShortcut(.defaultAction)
@@ -280,17 +425,25 @@ struct AssistantPanel: View {
               chat.quotes.count + chat.refs.count + (full ? 1 : 0) + (voice ? 1 : 0)) * 35
           ))
       }
+      imageContext
       if chat.rewrite {
-        Text(
-          chat.quotes.isEmpty
-            ? "Rewrite entire post" : (chat.quotes.count == 1 ? "Only your selection will change" : "Only the first quote will change")
-        ).foregroundStyle(look.accent).font(.caption)
+        HStack {
+          Text(chat.quotes.isEmpty ? "Rewrite entire post" :
+            (chat.quotes.count == 1 ? "Only your selection will change" : "Only the first quote will change"))
+            .foregroundStyle(look.accent).font(.caption)
+          Spacer()
+          if !chat.quotes.isEmpty {
+            Button("Evals…") { showBoard = false; showEval = true }
+              .font(.system(size:12,weight:.semibold)).foregroundStyle(look.accent)
+              .disabled(preparing || chat.evaluation?.pending == true || chat.active != nil)
+          }
+        }
       }
       TextField(
         chat.rewrite ? "Describe the edit…" : "Ask a question…", text: $chat.request,
         axis: .vertical
       ).lineLimit(3...8).textFieldStyle(.plain).focused($focused).onSubmit {
-        chat.send(provider, m, choice)
+        sendMessage()
       }
       if !catalogError.isEmpty { Text(catalogError).font(.caption).lineLimit(2) }
       enginePicker
@@ -301,10 +454,18 @@ struct AssistantPanel: View {
         } label: {
           Image(systemName: "plus.circle").font(.system(size: 17))
         }.help("Add context").popover(isPresented: $context) { ContextPicker(m: m, chat: chat) }
-        Picker("Provider", selection: $provider) {
-          ForEach(Provider.allCases, id: \.self) { Text($0.rawValue) }
-        }.labelsHidden().pickerStyle(.menu).fixedSize().buttonStyle(.automatic).controlSize(.small)
+        Button { showProviders.toggle() } label: {
+          HStack(spacing: 6) {
+            ProviderMark(provider: provider, size: 15)
+            Text(provider.rawValue).font(.system(size: 12, weight: .medium))
+            Image(systemName: "chevron.down").font(.system(size: 9, weight: .semibold))
+          }.padding(.horizontal, 8).frame(height: 26)
+            .background(look.selection, in: RoundedRectangle(cornerRadius: 7))
+        }.help("Choose a chat provider").popover(isPresented: $showProviders, arrowEdge: .top) { choices(true) }
         Menu {
+          Button("Evals…") { showBoard = false; showEval = true }.disabled(preparing)
+          Button("Scorecard…") { showBoard = true; showEval = true }
+          Divider()
           Button("Ask a question") { chat.rewrite = false }
           Button(chat.quotes.isEmpty ? "Rewrite entire post" : "Edit selection") { chat.rewrite = true }
             .disabled(chat.quotes.first?.range.location == NSNotFound)
@@ -321,11 +482,11 @@ struct AssistantPanel: View {
           }.help("Stop response")
         } else {
           Button {
-            chat.send(provider, m, choice)
+            sendMessage()
           } label: {
             Image(systemName: "arrow.up.circle.fill").font(.system(size: 25)).foregroundStyle(
-              chat.canSend ? look.accent : look.subtle)
-          }.disabled(!chat.canSend).keyboardShortcut(.return, modifiers: .command).help(
+              chat.canSend && !preparing ? look.accent : look.subtle)
+          }.disabled(!chat.canSend || preparing).keyboardShortcut(.return, modifiers: .command).help(
             "Send ⌘Return")
         }
       }

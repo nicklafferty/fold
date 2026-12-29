@@ -3,6 +3,10 @@ import SwiftUI
 extension Model {
   func inlineProposal(in conversation: Conversation) -> Turn? {
     guard conversation === chat else { return nil }
+    if let eval = conversation.evaluation, eval.pending {
+      guard let t = eval.current, canApply(t) else { return nil }
+      return t
+    }
     return conversation.turns.last { turn in
       !turn.quotes.isEmpty && turn.quotes.first?.id == turn.target?.id && canApply(turn)
     }
@@ -12,6 +16,9 @@ extension Model {
 private struct InlineEdit: View {
   let change: RevisionDiff.Block
   let look: Look
+  let alternatives: [String]
+  let index: Int
+  let select: (Int) -> Void
   let accept: () -> Void
   let reject: () -> Void
 
@@ -39,16 +46,34 @@ private struct InlineEdit: View {
   }
   var body: some View {
     VStack(spacing: 0) {
+      if !alternatives.isEmpty {
+        HStack {
+          Button { select((index + alternatives.count - 1) % alternatives.count) } label: {
+            Image(systemName:"chevron.left")
+          }.help("Previous rewrite")
+          Spacer()
+          Menu {
+            ForEach(alternatives.indices, id: \.self) { i in Button(alternatives[i]) { select(i) } }
+          } label: {
+            Text(alternatives[index] + "  ·  " + String(index + 1) + " of " + String(alternatives.count)).lineLimit(1)
+          }.menuStyle(.borderlessButton).fixedSize(horizontal:false,vertical:true)
+          Spacer()
+          Button { select((index + 1) % alternatives.count) } label: {
+            Image(systemName:"chevron.right")
+          }.help("Next rewrite")
+        }.buttonStyle(.plain).font(.system(size:13,weight:.semibold)).foregroundStyle(look.accent)
+          .padding(10).layoutPriority(2)
+      }
       ViewThatFits(in: .vertical) {
         rows
         ScrollView { rows }
       }
       HStack(spacing: 14) {
-        Text("Suggested edit").foregroundStyle(look.subtle).lineLimit(1)
+        if alternatives.isEmpty { Text("Suggested edit").foregroundStyle(look.subtle).lineLimit(1) }
         Spacer(minLength: 0)
-        Button("Reject", action: reject).foregroundStyle(look.text)
+        Button(alternatives.isEmpty ? "Reject" : "Skip", action: reject).foregroundStyle(look.text)
         Button(action: accept) {
-          Text("Accept").fontWeight(.semibold).foregroundStyle(look.canvas)
+          Text(alternatives.isEmpty ? "Accept" : "Pick & apply").fontWeight(.semibold).foregroundStyle(look.canvas)
             .padding(.horizontal, 12).padding(.vertical, 5)
             .background(look.accent, in: RoundedRectangle(cornerRadius: 6))
         }
@@ -115,11 +140,18 @@ private struct InlineEdit: View {
       .init(old: 1, new: nil, text: target.text),
       .init(old: nil, new: 1, text: turn.replacement)
     ])
-    let card = InlineEdit(change: block, look: look, accept: { [weak model] in
-      model?.accept(turn)
-    }, reject: { [weak chat = model.chat] in
-      chat?.decide(turn, .declined)
-    })
+    let round = model.chat.evaluation
+    let comparing = round?.current?.id == turn.id
+    let names = comparing ? round!.entries.indices.map { round!.name($0) } : []
+    let card = InlineEdit(change: block, look: look, alternatives: names, index: round?.index ?? 0,
+      select: { [weak chat = model.chat] index in
+        guard chat?.evaluation?.current?.id == turn.id else { return }
+        chat?.evaluation?.index = index
+      }, accept: { [weak model] in
+        if comparing { model?.pickEval(turn) } else { model?.accept(turn) }
+      }, reject: { [weak chat = model.chat] in
+        if comparing { chat?.skipEval() } else { chat?.decide(turn, .declined) }
+      })
     let ideal = NSHostingView(rootView: card.frame(width: width).fixedSize(horizontal: false, vertical: true))
     let h = min(height, ceil(ideal.intrinsicContentSize.height))
     let panel = NSHostingView(rootView: card.frame(width: width, height: h))

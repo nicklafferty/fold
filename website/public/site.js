@@ -1,6 +1,7 @@
 const controls = document.querySelector('.controls')
 const screenImage = document.querySelector('#screen')
 const captions = {
+  'chat-images': 'Check whether a chart supports your claim by sharing it with AI alongside the passage you wrote.',
   'live-astro': 'Catch formatting issues before you publish with a live preview of your site as you type.',
   'write-highlights': 'Spot adverbs, long sentences, and passive voice so you can tighten up your writing.',
   'inline-diff': document.querySelector('figcaption').textContent,
@@ -23,7 +24,7 @@ fetch('https://api.github.com/repos/nicklafferty/fold/releases/latest', {referre
   .then(response => response.ok ? response.json() : null)
   .then(release => {
     if (!release || !/^v\d+\.\d+\.\d+$/.test(release.tag_name)) return
-    if (release.tag_name.localeCompare('v0.6.1', 'en', {numeric:true}) < 0) return
+    if (release.tag_name.localeCompare('v0.6.2', 'en', {numeric:true}) < 0) return
     const zip = release.assets.find(asset => asset.name === 'Fold.zip' && asset.state === 'uploaded')
     if (!zip) return
     const link = document.querySelector('#get')

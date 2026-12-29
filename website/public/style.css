@@ -75,3 +75,6 @@ summary::marker{color:#7053b0}
 @media(max-width:860px){#faq{padding-inline:6%}}
 @media(max-width:480px){nav a:first-child{font-size:0}nav a:first-child:after{content:"Review";font-size:13px}}
 .polish{display:block;margin-top:22px;width:100%;max-width:570px;height:auto;border-radius:14px}
+
+@media(max-width:570px){header:not(.loghead) nav{gap:12px;font-size:13px}header:not(.loghead) nav a:last-child{display:none}}
+@media(max-width:395px){header:not(.loghead) nav a:first-child{display:none}}

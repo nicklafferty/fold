@@ -29,6 +29,7 @@ struct EngineInfo: Identifiable {
   let title: String
   var efforts: [String]
   var variants: [String: String] = [:]
+  var isDefault = false
   func choice(_ effort: String = "") -> EngineChoice {
     let key =
       effort.isEmpty && !variants.isEmpty
@@ -36,17 +37,24 @@ struct EngineInfo: Identifiable {
     return EngineChoice(model: variants[key] ?? id, effort: key, title: title)
   }
   static func list(_ provider: Provider) throws -> [EngineInfo] {
-    if provider == .claude {
-      return ["Fable", "Opus", "Sonnet"].map {
-        EngineInfo(
-          id: $0.lowercased(), title: $0, efforts: ["low", "medium", "high", "xhigh", "max"])
-      }
-    }
     var result: [EngineInfo] = []
     let job = StreamJob()
     defer { withExtendedLifetime(job) {} }
     try job.run(provider, "", catalog: true) { line in
-      if provider == .codex {
+      if provider == .claude {
+        guard let models = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [Object]
+        else { return }
+        let resolved = models.first { $0["value"] as? String == "default" }?["resolvedModel"] as? String
+        for m in models {
+          guard let id = m["value"] as? String, id != "default", let title = m["displayName"] as? String else { continue }
+          let match = resolved != nil && (m["resolvedModel"] as? String) == resolved
+          result.append(EngineInfo(id: id, title: title, efforts: m["supportedEffortLevels"] as? [String] ?? [],
+            isDefault: match && !result.contains(where: { $0.isDefault })))
+        }
+        if let resolved, !result.contains(where: { $0.isDefault }) {
+          result.insert(EngineInfo(id: resolved, title: resolved, efforts: [], isDefault: true), at: 0)
+        }
+      } else if provider == .codex {
         guard let models = try? JSONSerialization.jsonObject(with: Data(line.utf8)) as? [Object]
         else { return }
         for m in models {
@@ -56,7 +64,7 @@ struct EngineInfo: Identifiable {
           let efforts = (m["supportedReasoningEfforts"] as? [Object] ?? []).compactMap {
             $0["reasoningEffort"] as? String
           }
-          result.append(EngineInfo(id: id, title: name, efforts: efforts))
+          result.append(EngineInfo(id: id, title: name, efforts: efforts, isDefault: m["isDefault"] as? Bool == true))
         }
       } else {
         let fields = line.split(separator: "\t")

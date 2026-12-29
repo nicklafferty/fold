@@ -33,27 +33,18 @@ final class StreamJob: @unchecked Sendable {
     _ engine: Provider, _ prompt: String,
     system: String = "You are a writing editor. Respond with text only.",
     choice: EngineChoice = EngineChoice(),
-    catalog: Bool = false, imageReferences: [URL]? = nil, receive: (String) -> Void
+    catalog: Bool = false, images: [ChatImage] = [], imageReferences: [URL]? = nil, receive: (String) -> Void
   ) throws {
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
     try FileManager.default.createDirectory(
       at: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
     defer { try? FileManager.default.removeItem(at: dir) }
     process.currentDirectoryURL = dir
-    let commands = [home.path + "/.local/bin", "/opt/homebrew/bin", "/usr/local/bin"].map {
-      $0 + "/" + engine.command
+    guard let executable = engine.executable else {
+      throw Failure("Open Settings → Models to install " + engine.rawValue + " and sign in.")
     }
-    guard
-      let executable = commands.first(where: { FileManager.default.isExecutableFile(atPath: $0) })
-    else { throw Failure("Install and sign in to the " + engine.rawValue + " CLI to continue.") }
     process.executableURL = URL(fileURLWithPath: executable)
-    var env = ProcessInfo.processInfo.environment.filter { !$0.key.hasSuffix("_API_KEY") }
-    env["PATH"] =
-      home.path + "/.local/bin:/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin"
-    for key in ["OPENAI_API_KEY", "ANTHROPIC_API_KEY", "GEMINI_API_KEY", "ANTHROPIC_AUTH_TOKEN"] {
-      env[key] = nil
-    }
-    process.environment = env
+    process.environment = Provider.environment
     let input = dir.appendingPathComponent("input")
     let err = dir.appendingPathComponent("err")
     let pipe = Pipe()
@@ -61,6 +52,14 @@ final class StreamJob: @unchecked Sendable {
     try Data().write(to: err)
     process.standardError = try FileHandle(forWritingTo: err)
     process.standardOutput = pipe
+    var attachments = [URL]()
+    if engine == .codex || engine == .agy {
+      for (i, image) in images.enumerated() {
+        let url = dir.appendingPathComponent("quote-\(i + 1).png")
+        try image.data.write(to: url)
+        attachments.append(url)
+      }
+    }
     switch engine {
     case .codex:
       process.arguments = ["app-server", "--stdio"]
@@ -68,7 +67,17 @@ final class StreamJob: @unchecked Sendable {
     case .claude:
       let instructions = dir.appendingPathComponent("system.txt")
       try Data(system.utf8).write(to: instructions)
-      try Data(prompt.utf8).write(to: input)
+      if images.isEmpty {
+        try Data(prompt.utf8).write(to: input)
+      } else {
+        var content: [Object] = [["type": "text", "text": prompt]]
+        for image in images {
+          content.append(["type": "image", "source": ["type": "base64", "media_type": "image/png",
+            "data": image.data.base64EncodedString()]])
+        }
+        let event: Object = ["type": "user", "message": ["role": "user", "content": content]]
+        try (JSONSerialization.data(withJSONObject: event) + Data([10])).write(to: input)
+      }
       process.standardInput = try FileHandle(forReadingFrom: input)
       process.arguments = [
         "-p", "--system-prompt-file", instructions.path, "--no-session-persistence",
@@ -82,13 +91,20 @@ final class StreamJob: @unchecked Sendable {
       process.arguments = [
         "--sandbox", "--no-server", "--disable-slash-commands", "--output-format", "stream-json",
         "--print-timeout", "180s", "-p",
-        WritingRequest.bridge,
+        WritingRequest.bridge(for: attachments.map(\.lastPathComponent)),
       ]
     }
-    if engine == .agy && catalog {
+    if engine == .claude && catalog {
+      let request = #"{"type":"control_request","request_id":"catalog","request":{"subtype":"initialize"}}"#
+      try Data((request + "\n").utf8).write(to: input)
+      process.standardInput = try FileHandle(forReadingFrom: input)
+      process.arguments = ["-p", "--input-format", "stream-json", "--output-format", "stream-json",
+        "--verbose", "--no-session-persistence", "--strict-mcp-config", "--tools", ""]
+    } else if engine == .agy && catalog {
       process.arguments = ["models"]
     } else if engine != .codex {
       var args: [String] = []
+      if engine == .claude && !images.isEmpty { args += ["--input-format","stream-json"] }
       if !choice.model.isEmpty { args += ["--model", choice.model] }
       if !choice.effort.isEmpty && engine == .claude { args += ["--effort", choice.effort] }
       process.arguments = args + (process.arguments ?? [])
@@ -115,6 +131,7 @@ final class StreamJob: @unchecked Sendable {
         "params": ["clientInfo": ["name": "folio", "version": "1.0", "title": "Fold"]],
       ])
     }
+    var configuredModel: String?
     var standardSpeed = false
     func startThread() throws {
       var options: Object = [
@@ -145,6 +162,13 @@ final class StreamJob: @unchecked Sendable {
         var delta: String?
         switch engine {
         case .claude:
+          if catalog {
+            guard let envelope = obj["response"] as? Object,
+              let result = envelope["response"] as? Object, let models = result["models"] as? [Object]
+            else { continue }
+            receive(String(decoding: try JSONSerialization.data(withJSONObject: models), as: UTF8.self))
+            return
+          }
           let event = obj["event"] as? Object
           delta = (event?["delta"] as? Object)?["text"] as? String
           if obj["type"] as? String == "result" {
@@ -166,6 +190,12 @@ final class StreamJob: @unchecked Sendable {
             if !emitted { delta = result["response"] as? String }
           }
         case .codex:
+          if catalog, obj["id"] as? Int == 4 {
+            let config = (obj["result"] as? Object)?["config"] as? Object
+            configuredModel = config?["model"] as? String
+            try send(["id": 2, "method": "model/list", "params": Object()])
+            continue
+          }
           if let error = obj["error"] as? Object {
             throw Failure(error["message"] as? String ?? "Codex failed.")
           }
@@ -196,21 +226,29 @@ final class StreamJob: @unchecked Sendable {
           } else if obj["id"] as? Int == 1 {
             try send(["method": "initialized"])
             if catalog {
-              try send(["id": 2, "method": "model/list", "params": Object()])
+              try send(["id": 4, "method": "config/read", "params": ["includeLayers": false]])
               continue
             }
             try startThread()
           } else if catalog, obj["id"] as? Int == 2, let result = obj["result"] as? Object,
             let data = result["data"] as? [Object]
           {
-            receive(
-              String(decoding: try JSONSerialization.data(withJSONObject: data), as: UTF8.self))
+            var models = data
+            if let configuredModel, !configuredModel.isEmpty {
+              for i in models.indices {
+                models[i]["isDefault"] = (models[i]["model"] as? String) == configuredModel
+              }
+              if !models.contains(where: { $0["isDefault"] as? Bool == true }) {
+                models.append(["model": configuredModel, "displayName": configuredModel, "isDefault": true])
+              }
+            }
+            receive(String(decoding: try JSONSerialization.data(withJSONObject: models), as: UTF8.self))
             return
           } else if obj["id"] as? Int == 2, let result = obj["result"] as? Object,
             let thread = result["thread"] as? Object, let id = thread["id"] as? String
           {
             var inputs: [Object] = [["type": "text", "text": prompt]]
-            for ref in imageReferences ?? [] { inputs.append(["type": "localImage", "path": ref.path]) }
+            for ref in (imageReferences ?? []) + attachments { inputs.append(["type": "localImage", "path": ref.path]) }
             var turn: Object = ["threadId": id, "input": inputs]
             if standardSpeed { turn["serviceTier"] = NSNull() }
             if !choice.effort.isEmpty { turn["effort"] = choice.effort }

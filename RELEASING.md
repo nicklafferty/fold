@@ -2,12 +2,16 @@
 
 Fold builds for Apple silicon on macOS 26. The tag sets both bundle versions. The app keeps its original bundle identifier, Keychain service and support folder.
 
+## Update the timeline for every release
+
+Set the default version in build.sh and prepend one dated entry to website/releases.json. Run `node website/release.mjs 0.6.2` with the new version and commit the generated website along with the app. The release check rejects stale pages and uses the same text for GitHub. After publishing from either workflow, deploy with website/publish.sh from the tagged checkout.
+
 ## Local release using the existing Developer ID
 
 Use a clean main checkout on the signing Mac. Run `./test.sh` and `./visual-tests.sh` first. Choose the SHA-1 fingerprint for your Developer ID Application identity from `security find-identity -v -p codesigning`. Set SIGN_IDENTITY to that fingerprint and NOTARY_PROFILE to your saved notarytool profile. Keep the repository variable FOLD_SIGN_IN_CI unset for local releases.
 
 ```sh
-export VERSION=0.2.0 # replace with the next version
+export VERSION=0.6.2 # replace with the next version
 : "${SIGN_IDENTITY:?select a Developer ID}" "${NOTARY_PROFILE:?select a Keychain profile}"
 export SIGN_IDENTITY NOTARY_PROFILE
 ./build.sh && ./notarize.sh
@@ -17,9 +21,11 @@ After Gatekeeper accepts the stapled app, verify the zip and publish from the sa
 
 ```sh
 (cd dist && shasum -a 256 -c SHA256SUMS)
+node website/release.mjs "$VERSION" --notes > dist/notes.md
 git tag -a "v$VERSION" -m "Fold $VERSION"
 git push origin "v$VERSION"
-gh release create "v$VERSION" dist/Fold.zip dist/SHA256SUMS --verify-tag --generate-notes --title "Fold $VERSION"
+gh release create "v$VERSION" dist/Fold.zip dist/SHA256SUMS --verify-tag --notes-file dist/notes.md --title "Fold $VERSION"
+website/publish.sh
 ```
 
 ## Optional GitHub Actions setup
@@ -42,6 +48,7 @@ Review the changes since the last tag. From a clean, pushed main checkout, run t
 
 ```sh
 ./test.sh && ./visual-tests.sh
+node website/release.mjs "$VERSION" --notes > dist/notes.md
 git tag -a v0.2.0 -m 'Fold 0.2.0'
 git push origin v0.2.0
 ```

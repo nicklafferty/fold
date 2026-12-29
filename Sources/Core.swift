@@ -98,6 +98,13 @@ struct Git {
   }
   @discardableResult
   func run(_ args: [String], input: String? = nil, index: String? = nil, binary: Data? = nil) throws -> String {
+    let data = try bytes(args, input: input, index: index, binary: binary)
+    guard let output = String(data: data, encoding: .utf8) else {
+      throw Failure("Expected UTF-8 Markdown.")
+    }
+    return output
+  }
+  func bytes(_ args: [String], input: String? = nil, index: String? = nil, binary: Data? = nil) throws -> Data {
     let p = Process()
     let pipe = Pipe()
     p.executableURL = URL(fileURLWithPath: "/usr/bin/git")
@@ -133,10 +140,7 @@ struct Git {
     guard p.terminationStatus == 0 else {
       throw Failure(try String(contentsOf: err, encoding: .utf8))
     }
-    guard let output = String(data: data, encoding: .utf8) else {
-      throw Failure("Expected UTF-8 Markdown.")
-    }
-    return output
+    return data
   }
   var ref: String { "refs/remotes/origin/" + site.branch }
   func fetch() throws {
