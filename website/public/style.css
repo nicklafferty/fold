@@ -96,6 +96,21 @@ summary::marker{color:#7053b0}
 .themes [aria-pressed=true]{color:var(--ink);background:white}
 .themes [data-look=midnight][aria-pressed=true]{color:#44326f}
 .themes button:hover{color:var(--accent,#543989)}
+@media(min-width:831px){
+  header:has(> nav + .themes){
+    display:grid;
+    grid-template-columns:1fr auto 1fr;
+    column-gap:16px;
+    padding-inline:min(5%,59px);
+  }
+  header:has(> nav + .themes) .logo{justify-self:start}
+  header > nav + .themes{justify-self:end}
+}
+@media(min-width:831px) and (max-width:980px){
+  header:has(> nav + .themes){padding-inline:4%}
+  header:has(> nav + .themes) nav{gap:16px}
+  header > nav + .themes button{padding-inline:6px}
+}
 @media(max-width:830px){
   header:has(.themes){display:grid;grid-template-columns:auto 1fr;row-gap:18px}
   .themes{grid-column:1/-1;justify-self:center}
