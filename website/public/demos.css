@@ -529,3 +529,20 @@
     gap: 4px;
   }
 }
+
+.hero-models {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: clamp(14px, 5vw, 30px);
+  margin-top: 22px;
+  font-size: clamp(13px, 3.6vw, 15px);
+}
+.hero-models .provider {
+  gap: 6px;
+  color: var(--muted, #565462);
+}
+.hero-models img {
+  width: 1.35em;
+  height: 1.35em;
+}

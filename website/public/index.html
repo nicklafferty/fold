@@ -12,7 +12,7 @@
 <script defer src="/site.js?v=071&tour=css1"></script>
 <link rel="stylesheet" href="/preview-colors.css?v=071">
 <link rel="stylesheet" href="/previews.css?v=071">
-<link rel="stylesheet" href="/demos.css?v=071">
+<link rel="stylesheet" href="/demos.css?v=071&logos=1">
 <script defer src="/demos.js?v=071"></script>
 </head>
 <body>
@@ -29,6 +29,11 @@
 <p>A Markdown editor for Mac that learns how you write. Use AI to edit individual lines and compare the outputs of multiple models to pick the most natural sounding one. Then publish straight to GitHub.</p>
 <a class="cta" id="get" href="https://github.com/nicklafferty/fold/releases/latest/download/Fold.zip">Download for Mac <span>↓</span></a>
 <small id="status"><strong>4.5 MB</strong><span>macOS 26+ · Apple silicon</span></small>
+<div class="hero-models" role="group" aria-label="Supported AI tools">
+  <span class="provider"><img src="/claude-color.svg" alt="">Claude</span>
+  <span class="provider"><img src="/openai.svg" alt="">Codex</span>
+  <span class="provider"><img src="/gemini-color.svg" alt="">Gemini</span>
+</div>
 </section>
 <section id="trial"><div class="fold-ui contest">
 <div class="intro"><strong>Which line would you keep?</strong><span class="muted">Sample Eval　·　⌘E</span></div>
@@ -186,10 +191,10 @@
 </section>
 <section id="faq" class="review-notes" aria-labelledby="faq-title">
 <h2 id="faq-title">Frequently asked <em>questions.</em></h2>
-<details><summary>Do I need GitHub or an AI account?</summary><p>No. Start with a blank page or open a local Markdown folder. Connect GitHub when you want to publish. Sign in with GitHub CLI to create pull requests in Fold, or finish them in your browser.</p></details>
-<details><summary>What’s in the 4.5 MB download?</summary><p>The Fold app. AI models and command-line tools are separate, optional downloads. For example, Decider runs locally and downloads about 5.8 GB of model data.</p></details>
-<details><summary>Can I use my existing AI subscription?</summary><p>Open Settings → Models to connect Codex, Claude or Antigravity. Your plan needs to cover the provider’s command-line tool. Comparing three models sends three requests.</p></details>
-<details><summary>How much of my draft does AI see?</summary><p>For rewrites and Evals, Fold includes your selection, a nearby heading when available and up to 500 characters on each side. Choose Selection or Full post in chat to change that. Only the selected text gets replaced.</p></details>
+<details><summary>Do I need GitHub or an AI account?</summary><p>No. You can write and save drafts on your Mac without either account. Connect GitHub when you want to publish. Sign in with GitHub CLI to create pull requests in Fold, or finish them in your browser.</p></details>
+<details><summary>What’s in the 4.5 MB download?</summary><p>The 4.5 MB download contains just the Fold app. AI models and command-line tools are separate, optional downloads. For example, Decider runs locally and downloads about 5.8 GB of model data.</p></details>
+<details><summary>Can I use my existing AI subscription?</summary><p>Yes, if your plan includes access to your provider’s command-line tool. Open Settings → Models to connect Claude, Codex or Gemini (via Antigravity). Comparing three models sends three requests.</p></details>
+<details><summary>How much of my draft does AI see?</summary><p>By default, AI sees your selection plus up to 500 characters on each side for inline edits and Evals. Fold also includes a nearby heading when available. Choose Selection or Full post in chat to change that. Only the selected text gets replaced.</p></details>
 <details><summary>Can I review a draft offline?</summary><p>Yes. Fold can check your writing and suggest internal links on your Mac. For suggestions based on your past edits, install <a href="https://docs.perplexity.ai/docs/decisions/decider-for-mac">Decider for Mac</a> and enable it in Settings → Optional tools.</p></details>
 </section>
 </main>
