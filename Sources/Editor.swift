@@ -156,12 +156,29 @@ struct Manuscript: NSViewRepresentable {
   @Binding var text: String
   let source: Bool
   let model: Model
+  @ObservedObject var chat: Conversation
   let look: Look
   let highlight: Bool
   let style: HighlightStyle
   let stats: Analysis
   let analyzed: String
   @MainActor class Delegate: NSObject, NSTextViewDelegate {
+    private let inline = InlinePlacement()
+    private var placed: UUID?
+    @objc func resized(_ note: Notification) {
+      guard let scroll = note.object as? NSScrollView, let view = scroll.documentView as? NSTextView else { return }
+      place(view)
+    }
+    func place(_ view: NSTextView) {
+      let m = owner.model
+      let turn = m.inlineProposal(in: owner.chat)
+      if turn?.id != placed {
+        placed = turn?.id
+        mapped = nil
+      }
+      inline.update(view, turn: turn, model: m, look: owner.look,
+                    offset: owner.source ? m.post.meta.utf16.count : 0)
+    }
     var lastLook: Look?
     var lastStyled: String?
     var lastHighlight: Bool?
@@ -284,6 +301,9 @@ struct Manuscript: NSViewRepresentable {
     NotificationCenter.default.addObserver(
       context.coordinator, selector: #selector(Delegate.scrolled(_:)),
       name: NSView.boundsDidChangeNotification, object: scroll.contentView)
+    scroll.postsFrameChangedNotifications = true
+    NotificationCenter.default.addObserver(context.coordinator, selector: #selector(Delegate.resized(_:)),
+      name: NSView.frameDidChangeNotification, object: scroll)
     model.editor = view
     return scroll
   }
@@ -318,6 +338,7 @@ struct Manuscript: NSViewRepresentable {
       view.string = text
       view.undoManager?.removeAllActions()
     }
+    defer { context.coordinator.place(view) }
     guard !source, analyzed == text, let layout = view.layoutManager else { return }
     let delegate = context.coordinator
     let ids = model.reviewMarks.map(\.id)

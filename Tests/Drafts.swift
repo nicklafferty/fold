@@ -138,11 +138,16 @@ import Foundation
         quotes: chat.quotes, sources: [], target: chat.quotes.first, snapshot: draft.body,
         answer: "clear", threadID: chat.id)
       chat.turns = [edit]
-      precondition(!model.canApply(edit))
+      precondition(!model.canApply(edit) && model.inlineProposal(in: chat) == nil)
       edit.complete = true
       chat.turns = [edit]
-      precondition(model.canApply(edit))
+      precondition(model.canApply(edit) && model.inlineProposal(in: chat)?.id == edit.id)
+      precondition(model.inlineProposal(in: Conversation()) == nil)
+      model.draft.text += "!"
+      precondition(model.inlineProposal(in: chat) == nil)
+      model.draft.text = draft.text
       chat.decide(edit, .declined)
+      precondition(model.inlineProposal(in: chat) == nil)
       model.accept(edit)
       precondition(model.post.text == draft.text && chat.turns[0].decision == .declined)
       chat.turns = [edit]
@@ -154,7 +159,9 @@ import Foundation
         quotes: [block], sources: [], target: block, snapshot: model.post.body,
         answer: " One line\n", complete: true, threadID: chat.id)
       chat.turns.append(multiline)
+      precondition(model.inlineProposal(in: chat)?.id == multiline.id)
       model.accept(multiline)
+      precondition(model.inlineProposal(in: chat) == nil)
       precondition(model.post.body == "nice 🍎 clear.\n\nOne line here.")
     }
     let other = Post("content/blog/xyz.md", "---\ncategory: Writing\n---\n[hello](/blog/abc/)")

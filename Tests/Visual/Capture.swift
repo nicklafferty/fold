@@ -422,6 +422,17 @@ import WebKit
     turn.complete = true
     chat.turns = [turn]
     try await desk("chat-response", "Review a completed response")
+    m.assistant = false
+    var longEdit = turn
+    longEdit.answer = """
+      I knew I had a problem when Google could find my post faster than I could. How would someone reading my newest article ever find the older one?
+
+      I pulled up a list of every post on the site and checked which ones had links pointing to them. A few were still getting search traffic every week, even though you couldn’t reach them from another article.
+      """
+    chat.turns = [longEdit]
+    try await desk("chat-inline-long", "Review a long suggestion with chat closed", .paper, 1060, 620)
+    chat.turns = [turn]
+    m.assistant = true
     chat.decide(turn, .declined)
     try await desk("chat-declined", "Keep the original selection")
     var stopped = turn

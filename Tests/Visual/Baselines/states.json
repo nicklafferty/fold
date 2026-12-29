@@ -301,6 +301,11 @@
   },
   {
     "flow" : "Ask AI",
+    "id" : "chat-inline-long",
+    "title" : "Review a long suggestion with chat closed"
+  },
+  {
+    "flow" : "Ask AI",
     "id" : "chat-declined",
     "title" : "Keep the original selection"
   },

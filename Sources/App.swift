@@ -248,7 +248,7 @@ struct Desk: View {
             text: Binding(
               get: { source ? m.draft.text : String(m.draft.text.dropFirst(m.prefix.count)) },
               set: { m.edit((source ? "" : m.prefix) + $0) }), source: source,
-            model: m, look: look, highlight: m.highlights, style: m.highlightStyle, stats: m.stats, analyzed: m.analyzed
+            model: m, chat: m.chat, look: look, highlight: m.highlights, style: m.highlightStyle, stats: m.stats, analyzed: m.analyzed
           )
           .id(m.site.slug + p.path + (source ? "source" : "write"))
         }.frame(maxWidth: source ? .infinity : look == .paper ? 666 : look == .studio ? 700 : 780)
