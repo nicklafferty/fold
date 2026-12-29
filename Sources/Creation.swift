@@ -103,7 +103,7 @@ extension Model {
       try FileManager.default.removeItem(
         at: store.root.appendingPathComponent(site.folder + "/" + p.path + ".json"))
       threads.removeValue(forKey: site.name + "/" + p.path)?.stop()
-      tabsBySite[site]?.removeAll { $0 == p.path }
+      removeTab(p.path)
       selected = nil
       posts.removeAll { $0.path == p.path }
       pendingReviews[site]?.removeValue(forKey: p.path)

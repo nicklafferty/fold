@@ -6,17 +6,17 @@
 <title>Fold | A Markdown editor for Mac and GitHub</title>
 <meta name="description" content="Write Markdown on your Mac, preview your site, and send several posts in one GitHub pull request. Teach Fold your voice with edits you approve.">
 <link rel="canonical" href="https://writewithfold.com/">
-<meta property="og:image" content="https://writewithfold.com/fold-editor.png?v=082&retina=1&focus=1">
+<meta property="og:image" content="https://writewithfold.com/fold-editor.png?v=083&retina=1&focus=1">
 <link rel="icon" href="/fold.png">
-<link rel="stylesheet" href="/style.css?v=082&tour=css1">
-<script defer src="/theme.js?v=082"></script>
-<script defer src="/site.js?v=082&docs=1"></script>
-<link rel="stylesheet" href="/preview-colors.css?v=082">
-<link rel="stylesheet" href="/previews.css?v=082">
-<link rel="stylesheet" href="/demos.css?v=082&logos=1">
-<script defer src="/demos.js?v=082&docs=1"></script>
-<link rel="stylesheet" href="/practice.css?v=082">
-<script defer src="/practice.js?v=082"></script>
+<link rel="stylesheet" href="/style.css?v=083&tour=css1">
+<script defer src="/theme.js?v=083"></script>
+<script defer src="/site.js?v=083&docs=1"></script>
+<link rel="stylesheet" href="/preview-colors.css?v=083">
+<link rel="stylesheet" href="/previews.css?v=083">
+<link rel="stylesheet" href="/demos.css?v=083&logos=1">
+<script defer src="/demos.js?v=083&docs=1"></script>
+<link rel="stylesheet" href="/practice.css?v=083">
+<script defer src="/practice.js?v=083"></script>
 </head>
 <body>
 <header><a class="logo" href="/"><img src="/fold.png" alt="" width="36" height="36">Fold</a>
@@ -55,6 +55,7 @@
 <button aria-pressed="true" data-view="inline-diff"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M3 7h7m-3.5-3.5v7M14 7h7M3 17h7m4 0h7"/></svg>Inline diff</button>
 <button aria-pressed="false" data-view="evals"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M9 4v16m6-16v16"/></svg>Evals</button>
 <button aria-pressed="false" data-view="live-astro"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2ZM12 4v16"/></svg>Split</button>
+<button aria-pressed="false" data-view="tabs"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M3 7h18v13H3zM5 7V3h6v4M3 11h18"/></svg>Tabs</button>
 <button aria-pressed="false" data-view="library"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M4 4v16M9 4v16M14 5l3-1 4 15-3 1Z"/></svg>Library</button>
 <button aria-pressed="false" data-view="write-highlights"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M3 21l1-5L17 3a3 3 0 0 1 4 4L8 20ZM14 6l4 4"/></svg>Write</button>
 <button aria-pressed="false" data-view="history"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M3 5v5h5M3 10a9 9 0 1 1 2 8M12 7v5l3 2"/></svg>History</button>
@@ -83,6 +84,14 @@
     <div class="columns">
       <div><strong class="heading">How AI is splitting marketers into builders and tastemakers</strong><div class="prose">37 of the 40 marketers I surveyed build tools, automations, or agents with AI.<br><br>## How often do the agents run?<br><br>**60%** have agents running on a schedule.</div></div>
       <div class="webpage"><strong class="heading">How AI is splitting marketers into builders and tastemakers</strong>37 of the 40 marketers I surveyed build tools, automations, or agents with AI.<strong class="heading">How often do the agents run?</strong><div><strong>60%</strong> have agents running on a schedule.</div></div>
+    </div>
+  </div>
+  <div data-preview="tabs" hidden>
+    <div class="post-strip" role="group" aria-label="Open posts"></div>
+    <div class="pad" aria-live="polite">
+      <div class="post-page"><strong class="heading">How marketers use AI</strong><div class="prose">Of the 40 marketers I surveyed, 37 use AI to build tools, automations, or agents.</div></div>
+      <div class="post-page" hidden><strong class="heading">Survey methods</strong><div class="prose">I asked each marketer to walk me through the last thing they built. Then I grouped their answers by task.</div></div>
+      <div class="post-page" hidden><strong class="heading">Interview notes</strong><div class="prose">One question kept coming up in the interviews. Who takes over when the automation breaks?</div></div>
     </div>
   </div>
   <div data-preview="library" hidden>
@@ -182,8 +191,8 @@
 <section id="faq" class="review-notes" aria-labelledby="faq-title">
 <h2 id="faq-title">Frequently asked <em>questions.</em></h2>
 <details><summary>Do I need GitHub or an AI account?</summary><p>No. You can write and save drafts on your Mac without either account. Connect GitHub when you want to publish. Sign in with GitHub CLI to create pull requests in Fold, or finish them in your browser.</p></details>
-<details><summary>Can I keep several posts open?</summary><p>Yes. Press <kbd>⌘T</kbd> and search by title or URL, or hold ⌘ and click a post in the sidebar to <a href="/docs#editor-tabs">open a new tab</a>. Each site keeps its tabs while Fold is open.</p></details>
-<details><summary>Can one repo use several Search Console properties?</summary><p>Yes. In <a href="/docs#search-console">Search Console</a>, choose Add property. Open Repo connections to see which property is active for each site. Fold uses one report at a time to avoid counting the same clicks twice.</p></details>
+<details><summary>Can I keep several posts open?</summary><p>Yes. Press <kbd>⌘T</kbd> and search by title or URL, or hold ⌘ and click a post in the sidebar to <a href="/docs#editor-tabs">open a new tab</a>. When you reopen Fold, your last site, tabs and active post are right where you left them.</p></details>
+<details><summary>Can I use one Google login for several repos?</summary><p>Yes. In <a href="/docs#search-console">Search Console</a>, choose Add property, pick a property and a repo, then click Connect property. Repeat for each site or add several properties to one repo. Open Repo connections to see which property is active for each site. Fold uses one report at a time to avoid counting the same clicks twice.</p></details>
 <details><summary>Which posts should I update first?</summary><p>Start with posts that have lost clicks or have no incoming links. Click your site name and choose <a href="/docs#site-maintenance">Site maintenance</a> for a ranked shortlist. Connect <a href="/docs#search-console">Google Search Console</a> to include traffic. After asking AI about the results, choose <a href="/docs#maintenance-chat">Prepare edits</a> and review each draft before saving.</p></details>
 <details><summary>How does Fold handle long drafts?</summary><p>You can scroll through a draft while AI replies. Fold adds new text to the answer without redrawing the editor for every chunk. In a 12,000-word draft on an M4 Mac, the first character after a save took 7.85 ms to process and draw, down from 14.34 ms at the median. <a href="/docs#autosave">How saving works</a>.</p></details>
 <details><summary>Can I preview X posts and YouTube videos?</summary><p>Yes. Open Split or Preview, choose Embeds and select a post or video. On supported Hugo sites, press <kbd>⌘K</kbd> and search for “embed” to insert one from a link. Fold opens it in a separate viewer. <a href="/docs#preview-embeds">Try the example</a>.</p></details>
@@ -195,5 +204,5 @@
 <details><summary>Can I review a draft offline?</summary><p>Yes. Fold can check your writing and suggest internal links on your Mac. For suggestions based on your past edits, install <a href="https://docs.perplexity.ai/docs/decisions/decider-for-mac">Decider for Mac</a> and enable it in Settings → Optional tools.</p></details>
 </section>
 </main>
-<footer><span>Made by <a href="https://nicklafferty.com/">Nick Lafferty</a></span><a href="/changelog">Fold 0.8.2 changelog →</a></footer>
+<footer><span>Made by <a href="https://nicklafferty.com/">Nick Lafferty</a></span><a href="/changelog">Fold 0.8.3 changelog →</a></footer>
 </body></html>

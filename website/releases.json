@@ -1,4 +1,8 @@
 [
+  ["0.8.3", "2026-12-29", "Pick up where you left off", [
+    "Fold reopens your last site and active post. Each site remembers its tabs in order and skips files that are gone. Press ⌘T to open another post.",
+    "Sign in to Google once for all your repos. In Search Console, choose Add property, select the property and its destination repo, then click Connect property. Repeat for another repo without switching sites."
+  ], "editor-tabs", ["editor-tabs", "search-console"]],
   ["0.8.2", "2026-12-29", "Keep drafts open and see which pages lost clicks", [
     "Press ⌘T to search by title or URL and open a post in a new tab. You can also Command-click a post in the sidebar. Switch between drafts without losing your place in the library.",
     "Open Site maintenance and start with What to fix. Review up to five posts, find a phrase across drafts and undo the last batch of edits. Future dates now live under Review by issue.",

@@ -41,6 +41,39 @@ enum MaintenanceTests {
     precondition(tabs.tabPaths == [p.path])
     tabs.site = Site.all[1]
     precondition(tabs.tabPaths.isEmpty)
+    let suite = UUID().uuidString
+    let defaults = UserDefaults(suiteName: suite)!
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let connections = RepositoryList(defaults: defaults)
+    try connections.save([site, .notebook])
+    let storage = Store(root: root.appendingPathComponent("restore"))
+    try storage.save(["pins": ["A.md"], "recent": ["A.md"]], Shelf.file(.notebook))
+    for file in ["A.md", "B.md", "C.md"] {
+      try storage.save(Draft(base: "", text: file, isNew: true), Site.notebook.folder + "/" + file + ".json")
+    }
+    @MainActor func launch() async throws -> Model {
+      let app = Model()
+      app.connections = connections
+      app.store = storage
+      app.start()
+      while app.busy { try await Task.sleep(for: .milliseconds(5)) }
+      precondition(app.error == nil && app.site == .notebook && app.shelf.pins == ["A.md"])
+      return app
+    }
+    defaults.set(Site.notebook.folder, forKey: "fold.lastSite")
+    let first = try await launch()
+    precondition(first.tabPaths == ["A.md"])
+    for file in ["C.md", "B.md", "C.md"] {
+      first.open(first.posts.first { $0.path == file }!, inNewTab: true)
+    }
+    let reopened = try await launch()
+    precondition(reopened.tabPaths == ["A.md", "C.md", "B.md"] && reopened.selected?.path == "C.md")
+    reopened.closeTab("A.md")
+    let third = try await launch()
+    precondition(third.tabPaths == ["C.md", "B.md"])
+    try FileManager.default.removeItem(at: storage.root.appendingPathComponent(Site.notebook.folder + "/C.md.json"))
+    let last = try await launch()
+    precondition(last.tabPaths == ["B.md"] && last.selected?.path == "B.md")
     let a = try SiteAudit([p, q], site: site, folder: folder)
     precondition(a.updates == 2 && a.flags[0].isSuperset(of: [.old, .claims, .broken]))
     precondition(
@@ -232,6 +265,24 @@ enum MaintenanceTests {
     let limited = AuditContext(report, pages: Array(repeating: report.pages[0], count: 50))
     precondition(limited.count == 50 && limited.records.count == 40)
     state.audit = a
+    let remoteFolder = AuditDB.folder(m.store, Site.all[1])
+    let bytes = try JSONEncoder().encode(report)
+    var savedKey = ""
+    let linkedPrefs = try MaintenanceState.assign(report, data: bytes, folder: remoteFolder, editorial: false) {
+      savedKey = $0
+    }
+    let multiple = RepoConnections.load(Site.all, store: m.store)
+    precondition(PerformanceView.reusableLogin(Site.all, multiple) == savedKey)
+    precondition(savedKey == MaintenanceState.service(remoteFolder, report.property))
+    precondition(linkedPrefs.property == report.property && MaintenancePrefs.load(folder).connections == prefs.connections)
+    let cachedReportData = try Data(contentsOf: MaintenancePrefs.cache(remoteFolder, report.property))
+    precondition(cachedReportData == bytes)
+    do {
+      _ = try MaintenanceState.assign(report, data: bytes, folder: remoteFolder, editorial: false) { _ in
+        preconditionFailure("Duplicate connection overwrote login")
+      }
+      preconditionFailure("Duplicate assignment accepted")
+    } catch is Failure {}
     var traffic = report
     traffic.pages = [
       .init(path: "https://nicklafferty.com/blog/tips/", previous: 110),

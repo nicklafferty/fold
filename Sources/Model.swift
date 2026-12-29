@@ -25,7 +25,7 @@ enum Mode: String, CaseIterable {
 @MainActor final class Model: ObservableObject {
   let repositories = RepositoryCache()
   let catalog = ProviderCatalog()
-  @Published var site = Site.all[0]
+  @Published var site = Site.all[0] { didSet { if oldValue != site { shelf = Shelf() } } }
   @Published var sites: [Site] = [] { didSet {
     articleIndex.removeAll()
     if !Set(oldValue).isSubset(of:Set(sites)) { Task { await repositories.clear() } }
@@ -87,7 +87,8 @@ enum Mode: String, CaseIterable {
     warmEnabled = true
     siteNames = connections.defaults.dictionary(forKey: "fold.siteNames") as? [String: String] ?? [:]
     sites = connections.read()
-    site = sites.first ?? .empty
+    let lastSite = connections.defaults.string(forKey: "fold.lastSite")
+    site = sites.first { $0.folder == lastSite } ?? sites.first ?? .empty
     if sites.isEmpty { setup() } else { load(site) }
   }
   func connectSite(_ target: Site, initialPath: String? = nil) throws {
@@ -345,19 +346,28 @@ enum Mode: String, CaseIterable {
         if let path, !list.contains(where: { $0.path == path }) {
           throw Failure("This file is no longer available. Refresh the repository and try again.")
         }
-        shelf = try Shelf.read(store, target)
+        let restored = try Shelf.read(store, target)
         site = target
         if refresh { siteIcons[target] = nil; missingSiteIcons.remove(target) }
         embedCatalog = snapshot.embeds
         posts = list
         let available = Set(list.map(\.path))
-        tabsBySite[target] = tabPaths.filter(available.contains)
+        var seen = Set<String>()
+        shelf = restored
+        if let tabs = restored.tabs {
+          var pruned = restored
+          pruned.tabs = tabs.filter { available.contains($0) && seen.insert($0).inserted }
+          updateShelf(pruned)
+        }
+        if started { connections.defaults.set(target.folder, forKey: "fold.lastSite") }
         pendingReviews[target] = changes.reviews
         dirty = changes.dirty
         unpushed[target] = changes.unpushed
         selected = nil
         query = ""
-        let preferred = last ?? shelf.recent.first
+        let preferred = last.flatMap { available.contains($0) ? $0 : nil }
+          ?? shelf.recent.first.flatMap { tabPaths.contains($0) ? $0 : nil }
+          ?? tabPaths.first ?? shelf.recent.first
         if let p = list.first(where: { $0.path == preferred }) ?? filtered.first ?? list.first {
           if !target.isArticle(p.path) { blogs = false }
           open(p)
@@ -373,8 +383,7 @@ enum Mode: String, CaseIterable {
       }
     }
   }
-  @Published var tabsBySite = [Site: [String]]()
-  var tabPaths: [String] { tabsBySite[site] ?? [] }
+  var tabPaths: [String] { shelf.tabs ?? [] }
 
   func closeTab(_ path: String) {
     guard !busy, tabPaths.count > 1, let i = tabPaths.firstIndex(of: path) else { return }
@@ -384,7 +393,13 @@ enum Mode: String, CaseIterable {
       open(next)
       guard selected?.path == neighbor else { return }
     }
-    tabsBySite[site]?.removeAll { $0 == path }
+    removeTab(path)
+  }
+
+  func removeTab(_ path: String) {
+    var next = shelf
+    next.tabs = tabPaths.filter { $0 != path }
+    updateShelf(next)
   }
 
   func open(_ p: Post) { open(p, inNewTab: false) }
@@ -418,9 +433,10 @@ enum Mode: String, CaseIterable {
           paths[i] = p.path
         } else { paths.append(p.path) }
       }
-      if paths != tabPaths { tabsBySite[site] = paths }
+      var next = shelf.opening(p.path)
+      next.tabs = paths
       selected = p
-      updateShelf(shelf.opening(p.path))
+      updateShelf(next)
       draft = d
       prepared.artwork = pendingArtwork.mapValues(store.artURL)
       lastSavedText = d.text

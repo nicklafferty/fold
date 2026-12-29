@@ -99,6 +99,7 @@ const links = {
   split: 'live-astro',
   "site-maintenance": "maintenance",
   'working-set': 'library',
+  'editor-tabs': 'tabs',
   highlights: 'write-highlights',
   'revision-history': 'history',
   'inline-diff': 'inline-diff',
@@ -141,7 +142,7 @@ demo['shortcut-tour'] = extract(
   '<div class="fold-ui lessons">',
   '<!-- /onboarding -->',
 )
-Object.assign(demo, scenes)
+Object.assign(demo, scenes, { "editor-tabs": views.get("tabs") })
 for (const id of Object.keys(demo))
   assert(
     articles.some((a) => a.id === id),

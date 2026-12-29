@@ -388,7 +388,8 @@ set('bulk-edits', 'Find & replace', {
 })
 set('search-console', 'Search Console', {
   'Repo connections': line('team/blog', 'sc-domain:example.com · Active') + line('team/blog', 'https://example.com/blog/') + line('team/docs', 'No property connected') + '<button data-step="1">Add property</button>',
-  Property: line('team/blog', 'https://example.com/news/') + '<button data-step="2">Load report</button>',
+  Property: line('Google property', 'https://example.com/docs/') + line('Repository', 'team/docs') + '<button data-step="2">Connect property</button>',
+  Connected: line('team/docs', 'https://example.com/docs/ · Active') + '<button data-step="1">Add property</button>',
   'Lost clicks': line('How marketers use AI', '820 → 410 clicks') + line('Change', '410 fewer clicks') + line('Impressions', '28,650') + line('CTR', '1.4%'),
   'Low CTR': line('Building internal links', '12 clicks from 1,200 impressions') + writing('Review the page title and description.'),
 })

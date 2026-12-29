@@ -32,7 +32,7 @@ if (document.querySelector('.picks')) {
     choices[0].focus();
   };
   const groups = [
-    ['write-highlights', 'live-astro', 'library'],
+    ['write-highlights', 'live-astro', 'tabs', 'library'],
     ['inline-diff', 'history'],
     ['evals'],
     ['maintenance', 'push'],
@@ -429,6 +429,39 @@ if (document.querySelector('.picks')) {
         preview.append(block);
       }
     };
+  });
+  demo(panel('tabs'), (el) => {
+    const strip = one(el, '.post-strip');
+    const pages = all(el, '.post-page');
+    const open = [...pages];
+    const closed = [];
+    function render(active, focus = false) {
+      strip.replaceChildren();
+      for (const page of pages) page.hidden = page !== active;
+      for (const [i, page] of open.entries()) {
+        const title = one(page, 'strong').textContent;
+        const item = document.createElement('div');
+        const select = btn(title, () => render(page, true));
+        select.setAttribute('aria-pressed', page === active);
+        item.append(select);
+        if (open.length > 1) {
+          const close = btn('×', () => {
+            closed.push(open.splice(i, 1)[0]);
+            render(page === active ? open[i] || open[i - 1] : active, true);
+          });
+          close.setAttribute('aria-label', 'Close ' + title);
+          item.append(close);
+        }
+        strip.append(item);
+        if (focus && page === active) select.focus({preventScroll: true});
+      }
+      if (closed.length) strip.append(btn('Reopen tab', () => {
+        const page = closed.pop();
+        open.push(page);
+        render(page, true);
+      }));
+    }
+    render(open[0]);
   });
   demo(panel('library'), (el) => {
     const rail = one(el, '.rail'),

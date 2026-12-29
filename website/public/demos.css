@@ -554,3 +554,27 @@
 .sites section .row span { margin-left:auto }
 .sites section .entry { width:100%; min-width:0; box-sizing:border-box; flex-basis:100% }
 .sites section .rename { font-size:18px; padding:4px 7px }
+.post-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  background: var(--rail);
+  padding: 10px 14px;
+}
+.post-strip > div {
+  display: flex;
+  background: var(--page);
+  border-radius: 7px;
+}
+.post-strip > div:has([aria-pressed=true]) {
+  color: var(--focus);
+  background: var(--picked);
+}
+.fold-ui .post-strip .act {
+  color: inherit;
+  background: transparent;
+  padding: 8px 10px;
+  font-size: 14px;
+}
+.fold-ui .post-strip .act:hover { text-decoration: underline; }
+.post-page[hidden] { display: none; }

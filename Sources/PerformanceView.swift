@@ -95,13 +95,8 @@ extension MaintenanceState {
         pendingService =
           client == nil && (reuse ?? SearchPerformance.editorial) == SearchPerformance.editorial
           ? SearchPerformance.editorial : SearchPerformance.own + "." + folder.lastPathComponent
-        properties = values.filter { prefs.connections[$0] == nil }
-        if properties.isEmpty {
-          clearLogin()
-          googleStatus = "All properties on this account are connected. Try another Google account."
-        } else {
-          googleStatus = ""
-        }
+        properties = values
+        googleStatus = ""
       } catch { if !Task.isCancelled { googleStatus = error.localizedDescription } }
       if !Task.isCancelled {
         signInLink = nil
@@ -109,35 +104,61 @@ extension MaintenanceState {
       }
     }
   }
-  func fetch(_ input: String, _ service: String) {
+  func connect(_ property: String, to site: Site, store: Store, name: String) {
+    guard !syncing, let credentials = pendingGoogle, properties.contains(property) else { return }
+    let folder = AuditDB.folder(store, site)
+    let editorial = pendingService == SearchPerformance.editorial
+    syncTask?.cancel()
+    syncing = true
+    googleStatus = "Connecting \(property) to \(name)…"
+    syncTask = Task {
+      defer { if !Task.isCancelled { syncing = false } }
+      do {
+        let value = try await SearchPerformance.query(
+          property: property, c: credentials, now: Date(), transport: SearchPerformance.send)
+        let data = try await Task.detached { try JSONEncoder().encode(value) }.value
+        try Task.checkCancellation()
+        let next = try Self.assign(value, data: data, folder: folder, editorial: editorial) { key in
+          try SearchPerformance.store(credentials, service: key)
+        }
+        if folder == audit?.folder {
+          prefs = next
+          report = value
+        }
+        googleStatus = "Connected \(property) to \(name)."
+      } catch { if !Task.isCancelled { googleStatus = error.localizedDescription } }
+    }
+  }
+
+  // Save a separate Keychain entry per assignment so removing one never breaks another.
+  static func assign(_ value: SearchReport, data: Data, folder: URL, editorial: Bool,
+    saveLogin: (String) throws -> Void) throws -> MaintenancePrefs {
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    let settings = folder.appendingPathComponent("settings.json")
+    var next = MaintenancePrefs()
+    if FileManager.default.fileExists(atPath: settings.path) {
+      next = try JSONDecoder().decode(MaintenancePrefs.self, from: Data(contentsOf: settings))
+    }
+    let property = value.property
+    guard next.connections[property] == nil else { throw Failure("Already connected to this repo.") }
+    let key = editorial ? SearchPerformance.editorial : service(folder, property)
+    try data.write(to: MaintenancePrefs.cache(folder, property), options: .atomic)
+    if !editorial { try saveLogin(key) }
+    next.activate(property, key)
+    try next.write(folder)
+    return next
+  }
+
+  func fetch(_ property: String, _ service: String) {
     guard let folder = audit?.folder, !syncing else { return }
-    let property = input.trimmingCharacters(in: .whitespacesAndNewlines)
     syncTask?.cancel()
     syncing = true
     googleStatus = "Connecting to Google…"
     syncTask = Task {
       do {
-        var destination = service
-        let value: SearchReport
-        if let credentials = pendingGoogle {
-          guard properties.contains(property), service == pendingService else {
-            throw Failure("Choose a property again.")
-          }
-          value = try await SearchPerformance.query(
-            property: property, c: credentials, now: Date(), transport: SearchPerformance.send)
-          try Task.checkCancellation()
-          if service != SearchPerformance.editorial {
-            destination = Self.service(folder, property)
-            try SearchPerformance.store(credentials, service: destination)
-          }
-          clearLogin()
-        } else {
-          value = try await SearchPerformance.read(property: property, service: service)
-        }
+        let value = try await SearchPerformance.read(property: property, service: service)
         try Task.checkCancellation()
         report = value
-        prefs.activate(property, destination)
-        savePrefs()
         let data = try await Task.detached { try JSONEncoder().encode(value) }.value
         try Task.checkCancellation()
         try data.write(to: MaintenancePrefs.cache(folder, property), options: .atomic)
@@ -155,6 +176,7 @@ struct RepoConnections: View {
   let model: Model
   let look: Look
   @Environment(\.dismiss) private var dismiss
+  var addProperty: (() -> Void)? = nil
   @State private var assignments: [Site: MaintenancePrefs] = [:]
   nonisolated static func load(_ sites: [Site], store: Store) -> [Site: MaintenancePrefs] {
     var result = [Site: MaintenancePrefs]()
@@ -166,10 +188,16 @@ struct RepoConnections: View {
       HStack {
         Text("Repo connections").font(.title2.bold())
         Spacer()
+        if let addProperty {
+          Button("Add property") {
+            dismiss()
+            addProperty()
+          }.buttonStyle(.foldPrimary)
+        }
         Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
       }
       Text(
-        "Each site uses one active property to rank posts. Switch sites in the sidebar to manage another repo."
+        "Each site uses one active property to rank posts. One Google login can serve all your repos."
       ).foregroundStyle(look.subtle).fixedSize(horizontal: false, vertical: true)
       ScrollView {
         VStack(alignment: .leading, spacing: 12) {
@@ -219,6 +247,17 @@ struct PerformanceView: View {
   let look: Look
   let open: (Int) -> Void
   @State var property = ""
+  @State private var target: Site?
+  @State private var assignments = [Site: MaintenancePrefs]()
+  var savedLogin: String? {
+    if !state.prefs.service.isEmpty { return state.prefs.service }
+    return Self.reusableLogin(model.sites, assignments)
+  }
+  static func reusableLogin(_ sites: [Site], _ assignments: [Site: MaintenancePrefs]) -> String? {
+    let keys = sites.compactMap { assignments[$0]?.service }
+    return keys.first { $0.hasPrefix(SearchPerformance.own + ".") }
+      ?? keys.first { $0 == SearchPerformance.editorial }
+  }
   @State private var advanced = false
   func login(replace: Bool = false) {
     property = ""
@@ -274,7 +313,11 @@ struct PerformanceView: View {
         }
         Spacer()
         Button("Repo connections") { connections = true }
-          .sheet(isPresented: $connections) { RepoConnections(model: model, look: look) }
+          .sheet(isPresented: $connections) {
+            RepoConnections(model: model, look: look, addProperty: state.properties.isEmpty ? {
+              if let savedLogin { state.signIn(reuse: savedLogin) } else { login() }
+            } : nil)
+          }.disabled(state.syncing)
         if state.prefs.property.isEmpty {
           Link("Setup guide ↗", destination: FoldHelp.url("search-console"))
         }
@@ -299,28 +342,55 @@ struct PerformanceView: View {
           }
         }
       } else if !state.properties.isEmpty {
-        Text(
-          "Choose the property for this site. Fold reads web search data for the last two 90-day periods."
-        )
-        Picker("Property", selection: $property) {
-          Text("Choose a property").tag("")
-          ForEach(state.properties, id: \.self) { Text($0).tag($0) }
+        Text("Which repo should use this property?").font(.headline)
+        Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 12) {
+          GridRow {
+            Text("Google property")
+            Picker("Google property", selection: $property) {
+              Text("Choose a property").tag("")
+              ForEach(state.properties, id: \.self) { Text($0).tag($0) }
+            }.labelsHidden()
+          }
+          GridRow {
+            Text("Repository")
+            Picker("Repository", selection: $target) {
+              Text("Choose a repository").tag(nil as Site?)
+              ForEach(model.sites, id: \.self) { site in
+                Text(model.displayName(site) + " · " + site.slug).tag(Optional(site))
+              }
+            }.labelsHidden()
+          }
+        }.frame(maxWidth: 580)
+        if let target, let previous = assignments[target]?.property, !previous.isEmpty {
+          Text(assignments[target]?.connections[property] != nil
+            ? "Already connected to this repo."
+            : "Currently using " + previous + ". The new report will become active.").foregroundStyle(look.subtle)
         }
-        .onAppear { property = Self.suggested(state.properties, host: host) }
         HStack {
-          Button("Load report") { state.fetch(property, state.pendingService) }
-            .buttonStyle(.foldPrimary).disabled(!state.properties.contains(property))
-          Button("Back") {
+          Button("Connect property") {
+            guard let target else { return }
+            state.connect(property, to: target, store: model.store, name: model.displayName(target))
+          }.buttonStyle(.foldPrimary)
+            .disabled(!state.properties.contains(property) || target == nil ||
+              target.flatMap { assignments[$0]?.connections[property] } != nil)
+          Button("Finish") {
             state.clearLogin()
             property = ""
+            target = nil
             state.googleStatus = ""
           }
         }
+        Text("Connect another repo here with the same Google login.").foregroundStyle(look.subtle)
       } else if state.prefs.property.isEmpty {
         Text(
           "See which pages lost clicks and which searches brought readers to your site. Fold requests read-only access."
         )
-        Button("Sign in with Google") { login() }.buttonStyle(.foldPrimary)
+        if let savedLogin {
+          Button("Add property") { state.signIn(reuse: savedLogin) }.buttonStyle(.foldPrimary)
+          Button("Sign in with another Google account") { login() }
+        } else {
+          Button("Sign in with Google") { login() }.buttonStyle(.foldPrimary)
+        }
         DisclosureGroup("Other sign-in options", isExpanded: $advanced) {
           HStack {
             Button("Import Google client…") { login(replace: true) }
@@ -376,6 +446,17 @@ struct PerformanceView: View {
           TrafficResults(state: state, report: report, look: look, open: open).id(report.property)
         }
       }
+    }
+    .onChange(of: state.properties) { _, values in
+      property = Self.suggested(values, host: host)
+      target = nil
+    }
+    .onChange(of: property) { target = nil }
+    .task(id: state.syncing) {
+      guard !state.syncing else { return }
+      let sites = model.sites, store = model.store
+      let saved = await Task.detached { RepoConnections.load(sites, store: store) }.value
+      if !Task.isCancelled { assignments = saved }
     }
   }
 }

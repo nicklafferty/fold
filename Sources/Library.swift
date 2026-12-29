@@ -3,6 +3,7 @@ import SwiftUI
 struct Shelf: Codable, Equatable {
   var pins: [String] = []
   var recent: [String] = []
+  var tabs: [String]? // Older shelves only stored pins and recents.
 
   static func file(_ site: Site) -> String { "Shelves/" + site.folder + ".json" }
   static func read(_ store: Store, _ site: Site) throws -> Shelf {
@@ -11,10 +12,10 @@ struct Shelf: Codable, Equatable {
     return try JSONDecoder().decode(Self.self, from: Data(contentsOf: url))
   }
   func opening(_ path: String) -> Shelf {
-    Shelf(pins: pins, recent: [path] + recent.filter { $0 != path }.prefix(30))
+    Shelf(pins: pins, recent: [path] + recent.filter { $0 != path }.prefix(30), tabs: tabs)
   }
   func toggling(_ path: String) -> Shelf {
-    Shelf(pins: pins.contains(path) ? pins.filter { $0 != path } : [path] + pins, recent: recent)
+    Shelf(pins: pins.contains(path) ? pins.filter { $0 != path } : [path] + pins, recent: recent, tabs: tabs)
   }
 }
 

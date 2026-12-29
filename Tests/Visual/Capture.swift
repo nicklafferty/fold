@@ -426,6 +426,8 @@ import WebKit
       try await render("new-" + key, title, NewPost.fixture(m, seed, start), 570, 590)
     }
     m.site = site
+    // Direct site changes above bypass Model.load and its per-site shelf restoration.
+    m.shelf = try Shelf.read(m.store, site)
     m.sidebar = false
     flow = "Write and revise"
     m.highlights = false
