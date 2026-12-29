@@ -19,4 +19,4 @@ The command palette finds actions and articles across your connected sites.
 
 ## Why it’s helpful
 
-You can switch posts or open a tool without reaching for the mouse.
+You can switch posts or open a tool without reaching for the mouse. During the shortcut tour, you can practice with the same menu. Return advances the tour without running the highlighted command.

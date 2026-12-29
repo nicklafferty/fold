@@ -95,7 +95,10 @@ struct Onboarding: View {
             if waitingForShortcut {
               practicePrompt.transition(lessonTransition)
             } else if stage == .practice {
-              tourPalette.transition(lessonTransition)
+              // Scaling during focus can leave the native search field and
+              // scroll view at fractional offsets after the transition ends.
+              tourPalette.transition(
+                reduceMotion ? .opacity : .opacity.combined(with: .offset(y: 10)))
             } else {
               WelcomeExamples(look: look, eval: stage == .evals).transition(lessonTransition)
             }

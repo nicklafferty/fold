@@ -117,7 +117,7 @@ if (document.querySelector('.picks')) {
     [
       'Find a command',
       'K',
-      '<div class="palette"><div>Search commands…</div><div class="picked">Open Split　⌘]</div></div>',
+      '<div class="palette"><div>Search commands…</div><div class="picked">Model scorecard　↵</div></div>',
     ],
     [
       'Rewrite a selection',

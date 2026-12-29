@@ -23,7 +23,7 @@ const onboarding = `<div class="fold-ui lessons">
     <button aria-pressed="true">Commands</button><button aria-pressed="false">Edit a line</button><button aria-pressed="false">Evals</button>
   </div>
   <div aria-live="polite">
-    <div><strong>Find any command</strong><span>Search commands, post titles and URLs.</span><div><kbd>⌘</kbd><kbd>K</kbd></div></div>
+    <div><strong>Find any command</strong><span>Use ↑ and ↓ to explore commands. Press Return to continue the tour.</span><div><kbd>⌘</kbd><kbd>K</kbd></div></div>
     <div hidden><strong>Edit a single line</strong><span>Select a line and ask AI for a rewrite.</span><div><kbd>⌘</kbd><kbd>K</kbd></div></div>
     <div hidden><strong>Compare AI rewrites</strong><span>Compare three responses and pick your favorite.</span><div><kbd>⌘</kbd><kbd>E</kbd></div></div>
   </div>
