@@ -480,6 +480,8 @@ import WebKit
       }
       chat.evaluation = round
       try await desk(blind ? "chat-eval-blind" : "chat-eval-named","Compare rewrites inline")
+      try await desk(blind ? "chat-eval-blind-compact" : "chat-eval-named-compact",
+                     "Compare with chat open at minimum width",.midnight,1000,640)
       chat.evaluation?.showAll = true
       try await desk(blind ? "chat-eval-all-blind" : "chat-eval-all-named","Read all versions together",.paper,1420,820)
       chat.evaluation = nil

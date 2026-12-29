@@ -1,7 +1,7 @@
 #!/bin/bash
 set -eu
 cd "$(dirname "$0")"
-VERSION=${VERSION:-0.6.6}
+VERSION=${VERSION:-0.6.7}
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
 export MACOSX_DEPLOYMENT_TARGET=26.0
 app=Fold.app/Contents

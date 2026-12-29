@@ -40,29 +40,92 @@ private struct EvalReader: View {
     select(i)
     model.pickEval(round.entries[i])
   }
-  private var options: some View {
-    HStack(spacing: 3) {
-      Button("Original") { original = true }
-        .foregroundStyle(original ? look.accent : look.subtle)
-        .padding(.horizontal,9).padding(.vertical,6)
-        .background(original ? look.canvas : Color.clear,in:RoundedRectangle(cornerRadius:6))
-      if round.entries.count <= (round.blind ? 6 : 3) {
-        ForEach(round.entries.indices,id:\.self) { i in
-          let active = !original && round.index == i
-          Button { select(i) } label: {
-            Text(round.name(i)).lineLimit(1).truncationMode(.middle)
-              .foregroundStyle(active ? look.accent : look.text)
-              .padding(.horizontal,10).padding(.vertical,6)
-              .background(active ? look.canvas : Color.clear,in:RoundedRectangle(cornerRadius:6))
-          }.help(round.name(i))
+  private var activeIndex: Int { original ? -1 : round.index }
+  private func version(_ i: Int, compact: Bool) -> some View {
+    let active = activeIndex == i
+    let name = i < 0 ? "Original" : round.name(i)
+    let shape = RoundedRectangle(cornerRadius:7)
+    return Button {
+      if i < 0 { original = true } else { select(i) }
+    } label: {
+      VStack(spacing:2) {
+        if compact && !round.blind && i >= 0 {
+          Text(round.letter(i) + " · " + round.entries[i].provider.rawValue)
+          Text(round.entries[i].choice.label).font(.system(size:12,weight:.medium))
+        } else {
+          Text(name)
         }
-      } else {
-        Menu(round.name(round.index)) {
-          ForEach(round.entries.indices,id:\.self) { i in Button(round.name(i)) { select(i) } }
-        }.menuStyle(.borderlessButton).frame(maxWidth:300)
+      }.font(.system(size:14,weight:.semibold))
+        .padding(.horizontal,21).frame(minWidth:56,minHeight:compact && !round.blind ? 46 : 34)
+        .overlay(alignment:.leading) {
+          if active {
+            Image(systemName:"checkmark").font(.system(size:10,weight:.bold))
+              .padding(.leading,6).accessibilityHidden(true)
+          }
+        }
+        .foregroundStyle(active ? look.canvas : look.text)
+        .background(active ? look.accent : look.canvas,in:shape)
+        .overlay(shape.strokeBorder(look.accent.opacity(active ? 0 : 0.46)))
+        .contentShape(Rectangle())
+    }.actionPointer().accessibilityAddTraits(active ? .isSelected : [])
+      .accessibilityLabel(i < 0 ? name : "Version " + name)
+      .help(name).fixedSize().id(i)
+  }
+  private func options(compact: Bool = false) -> some View {
+    HStack(spacing:6) {
+      version(-1,compact:compact)
+      ForEach(round.entries.indices,id:\.self) { version($0,compact:compact) }
+    }.fixedSize()
+  }
+  private var heading: some View {
+    Label(round.blind ? "Blind eval" : "Model eval",systemImage:"rectangle.split.3x1")
+      .font(.system(size:13,weight:.semibold)).foregroundStyle(look.accent).fixedSize()
+  }
+  private var actions: some View {
+    HStack(spacing:12) {
+      Button(all ? "Single view" : "All versions") {
+        chat.evaluation?.showAll.toggle()
+        original = false
+      }.buttonStyle(.foldSecondary)
+      if all {
+        Button(original ? "Hide original" : "Show original") { original.toggle() }
+          .foregroundStyle(look.accent)
       }
-    }.buttonStyle(.plain).fontWeight(.medium).padding(3)
-      .background(look.rail,in:RoundedRectangle(cornerRadius:9))
+      Button("Skip") { chat.skipEval() }
+      if !all { pick(round.index).disabled(original) }
+    }.fixedSize()
+  }
+  private var header: some View {
+    ViewThatFits(in:.horizontal) {
+      HStack(spacing:14) {
+        heading
+        Spacer(minLength:0)
+        if !all { options() }
+        Spacer(minLength:0)
+        actions
+      }
+      VStack(spacing:10) {
+        ViewThatFits(in:.horizontal) {
+          HStack { heading; Spacer(); actions }
+          VStack(spacing:8) { heading; actions }
+        }
+        if !all {
+          ViewThatFits(in:.horizontal) {
+            options()
+            options(compact:true)
+            ScrollViewReader { proxy in
+              ScrollView(.horizontal) { options(compact:true).padding(.bottom,4) }
+                .frame(height:round.blind ? 42 : 54)
+                .onAppear { proxy.scrollTo(activeIndex,anchor:.center) }
+                .onChange(of:activeIndex) { proxy.scrollTo(activeIndex,anchor:.center) }
+            }
+          }
+        }
+      }
+    }.buttonStyle(.plain).font(.system(size:13))
+      .padding(.horizontal,16).padding(.vertical,11)
+      .frame(maxWidth:.infinity).background(look.accent.opacity(0.10))
+      .overlay(alignment:.bottom) { Rectangle().fill(look.accent.opacity(0.34)).frame(height:1) }
   }
   private func pick(_ i:Int) -> some View {
     Button(all ? "Pick " + round.letter(i) : "Pick & apply") {
@@ -90,25 +153,7 @@ private struct EvalReader: View {
   }
   var body: some View {
     VStack(spacing:0) {
-      HStack(spacing:14) {
-        Button {
-          chat.evaluation?.showAll.toggle()
-          original = false
-        } label: {
-          Label("All versions",systemImage:"rectangle.split.3x1")
-            .padding(.horizontal,9).padding(.vertical,7)
-            .background(all ? look.selection : Color.clear,in:RoundedRectangle(cornerRadius:7))
-        }.foregroundStyle(all ? look.accent : look.text).accessibilityValue(all ? "On" : "Off")
-        Spacer(minLength:0)
-        if all {
-          Button(original ? "Hide original" : "Show original") { original.toggle() }
-            .foregroundStyle(look.accent)
-        } else { options }
-        Spacer(minLength:0)
-        Button("Skip") { chat.skipEval() }
-        if !all { pick(round.index).disabled(original) }
-      }.buttonStyle(.plain).font(.system(size:13)).padding(.horizontal,18).frame(height:53)
-      Divider()
+      header
       ScrollViewReader { proxy in
         ScrollView {
           VStack(alignment:.leading,spacing:0) {

@@ -311,6 +311,11 @@
   },
   {
     "flow" : "Ask AI",
+    "id" : "chat-eval-blind-compact",
+    "title" : "Compare with chat open at minimum width"
+  },
+  {
+    "flow" : "Ask AI",
     "id" : "chat-eval-all-blind",
     "title" : "Read all versions together"
   },
@@ -318,6 +323,11 @@
     "flow" : "Ask AI",
     "id" : "chat-eval-named",
     "title" : "Compare rewrites inline"
+  },
+  {
+    "flow" : "Ask AI",
+    "id" : "chat-eval-named-compact",
+    "title" : "Compare with chat open at minimum width"
   },
   {
     "flow" : "Ask AI",

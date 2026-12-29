@@ -284,8 +284,6 @@ struct EvalSetup: View {
       if board {
         Text(blind ? "Picks with model names hidden" : "Picks with model names visible").font(.headline)
         ScrollView { Scorecard(scores:blind ? scores.blind : scores.named,look:look) }
-        Text("Wins out of comparisons with a pick. Skips and incomplete replies don’t count. Only the totals are saved on this Mac.")
-          .foregroundStyle(look.subtle)
       } else {
         Text(blind ? "Pick your favorite before seeing the model names." : "See each model’s name as you compare its rewrite.")
           .foregroundStyle(look.subtle)
@@ -374,7 +372,9 @@ struct EvalStatus: View {
         ProgressView(value: Double(round.finished),total:Double(round.total)).tint(look.accent)
         Text("\(round.finished) of \(round.total) replies").foregroundStyle(look.subtle)
       } else if let t = round.current, m.canApply(t) {
-        Text("Open Write to compare the rewrites. Pick one to apply it or skip to keep the original.").foregroundStyle(look.subtle)
+        Text(m.mode.writing || m.mode == .source
+          ? "Pick a rewrite to apply it, or skip to keep your original."
+          : "Open Write to compare the rewrites.").foregroundStyle(look.subtle)
         if round.entries.count < round.total {
           Text("\(round.total - round.entries.count) unavailable, unchanged or incomplete.").font(.caption)
         }

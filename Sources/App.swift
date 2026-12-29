@@ -346,12 +346,13 @@ struct Desk: View {
         if m.selected != nil {
           HStack(spacing: 0) {
             content.frame(maxWidth: .infinity, maxHeight: .infinity)
+              .modifier(EvalLayer(model:m,chat:m.chat,look:look))
             if m.assistant && m.mode != .topics {
               Divider()
               AssistantPanel(m: m, chat: m.chat, look: look).id(m.site.name + m.post.path).frame(
                 width: 348)
             }
-          }.modifier(EvalLayer(model:m,chat:m.chat,look:look))
+          }
         } else {
           Spacer()
           if !m.busy { Button("Connect GitHub repository…") { m.setup() }.controlSize(.large) }

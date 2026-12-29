@@ -1,4 +1,12 @@
 [
+  ["0.6.7", "2026-12-29", "Keep chat open while you compare rewrites", [
+    "Your prompt stays beside the article so you can check each rewrite against what you asked for.",
+    "A checkmark and a solid highlight show which version you’re reading. Choose Original to look back at your draft or All versions to compare rewrites side by side.",
+    "On smaller screens, the comparison controls move to a second row. We also removed the extra explanation below the model scores."
+  ], [
+    ["before", "Fold hides chat and shows a small version picker above the article."],
+    ["after", "Chat stays open beside the article. A lavender button with a checkmark marks version A in a blind comparison."]
+  ]],
   ["0.6.6", "2026-12-29", "Go straight back to chat after a comparison", [
     "Pick a rewrite and Fold switches back to one model for your next message. Your winning pick stays on the scorecard.",
     "Click the provider logo to switch providers. Model, effort and writing guidance now use the same picker, with a checkmark beside your choice.",
