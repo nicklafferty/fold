@@ -1,14 +1,14 @@
 const controls = document.querySelector('.controls')
 const screenImage = document.querySelector('#screen')
 const captions = {
-  'live-astro': 'Select text in the draft to see it highlighted in the live website preview.',
-  'write-highlights': 'Choose from five palettes or pick your own colors for long sentences, passive voice, adverbs and filler.',
+  'live-astro': 'Catch formatting issues before you publish with a live preview of your site as you type.',
+  'write-highlights': 'Spot adverbs, long sentences, and passive voice so you can tighten up your writing.',
   'inline-diff': document.querySelector('figcaption').textContent,
-  'voice-results': 'Compare two anonymous rewrites and pick the one that sounds more like you. These are sample scores.',
-  'library': 'Pin posts in Working Set. Press ⌘0 to see all sites or ⌘1 through ⌘9 to switch between them.',
-  'push': 'Select posts from one repository and create a pull request in Fold using your GitHub CLI sign-in.',
-  'history': 'Click the clock or press ⇧⌘H to compare the exact words you changed in each save.',
-  'history-diff': 'Switch to Git diff to see the lines you added and removed, with the surrounding text.'
+  'voice-results': 'Find out which writing profile sounds more like you with a blind comparison of two rewrites.',
+  'library': 'Find a draft across all your sites and pin it so you can pick up where you left off.',
+  'push': 'Save time by sending updates to several posts in one GitHub pull request.',
+  'history': 'Track your changes line by line across every document and restore an earlier version when you need it.',
+  'history-diff': 'Catch accidental deletions by seeing each removed line alongside the text you kept and added.'
 }
 controls.hidden = false
 for (const button of controls.children) {
