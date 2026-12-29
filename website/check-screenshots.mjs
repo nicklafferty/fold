@@ -9,9 +9,14 @@ const expected = {
 const read = name => readFileSync(new URL('./public/'+name,import.meta.url))
 const html = read('index.html').toString()
 for(const [,name] of html.matchAll(/data-view="([^"]+)"/g)) assert(name in expected,'Add dimensions for '+name)
-for(const [name,[w,h,scale]] of Object.entries(expected)){
-  const bytes = read(name+'.png')
-  assert.equal(bytes.subarray(0,8).toString('hex'),'89504e470d0a1a0a')
-  assert.deepEqual([bytes.readUInt32BE(16),bytes.readUInt32BE(20)],[w*scale,h*scale],name+' needs a fresh native capture')
+for (const folder of ['', 'paper/', 'studio/']) {
+  assert(read(folder+"fold.png").length > 0)
+  for(const [name,[w,h,scale]] of Object.entries(expected)){
+    const bytes = read(folder+name+'.png')
+    if(folder) assert(!bytes.equals(read(name+'.png')),folder+name+' duplicates Midnight')
+    if(folder === "studio/") assert(!bytes.equals(read("paper/"+name+".png")),name+" duplicates Paper")
+    assert.equal(bytes.subarray(0,8).toString('hex'),'89504e470d0a1a0a')
+    assert.deepEqual([bytes.readUInt32BE(16),bytes.readUInt32BE(20)],[w*scale,h*scale],name+' needs a fresh native capture')
+  }
 }
-console.log('Verified '+Object.keys(expected).length+' Retina screenshots')
+console.log('Verified '+3*Object.keys(expected).length+' Retina screenshots')

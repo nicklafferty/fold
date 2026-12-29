@@ -17,16 +17,42 @@ const descriptions = {
   evals: 'Fold comparing rewrites from GPT-6.3-Astra, Opus 5.6 and Gemini Neon side by side'
 }
 const captureVersion = new URL(screenImage.src).search
+const themes = document.querySelector('.themes')
+const themedImages = [...document.querySelectorAll('.logo img, .libraries img, img.polish')]
+  .map(image => [image, image.getAttribute('src')])
+let prefix = ''
+function setTheme(name) {
+  const selected = themes.querySelector('[data-look="' + name + '"]')
+  if (!selected) return
+  document.body.dataset.theme = name
+  prefix = name === 'midnight' ? '' : '/' + name
+  for (const item of themes.children) item.setAttribute('aria-pressed', item === selected)
+  for (const [image, src] of themedImages) image.src = prefix + src
+  document.querySelector('link[rel="icon"]').href = prefix + '/fold.png'
+  controls.querySelector('[aria-pressed="true"]').click()
+}
 controls.hidden = false
 for (const button of controls.children) {
   button.onclick = () => {
     for (const item of controls.children) item.setAttribute('aria-pressed', item === button)
     const view = button.dataset.view
-    screenImage.src = document.querySelector('#zoom').href = '/' + view + '.png' + captureVersion
+    screenImage.src = document.querySelector('#zoom').href = prefix + '/' + view + '.png' + captureVersion
     screenImage.alt = descriptions[view] || 'Fold in ' + button.textContent + ' view'
     document.querySelector('figcaption').textContent = captions[view]
   }
 }
+themes.hidden = false
+for (const button of themes.children) {
+  button.onclick = () => {
+    setTheme(button.dataset.look)
+    try { localStorage.setItem('fold.theme', button.dataset.look) } catch {}
+  }
+}
+try {
+  const saved = localStorage.getItem('fold.theme')
+  if (saved === 'paper' || saved === 'studio') setTheme(saved)
+} catch {}
+
 fetch('https://api.github.com/repos/nicklafferty/fold/releases/latest', {referrerPolicy:'no-referrer'})
   .then(response => response.ok ? response.json() : null)
   .then(release => {
