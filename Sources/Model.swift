@@ -142,6 +142,14 @@ enum Mode: String, CaseIterable {
     return paths.count - (paths.contains(p.path) ? 1 : 0) + (edited ? 1 : 0)
   }
 
+  var canRestartForUpdate: Bool {
+    guard canSwitchSite, editor?.hasMarkedText() != true else { return false }
+    return (Array(threads.values) + [chat]).allSatisfy {
+      $0.active == nil && $0.evaluation?.pending != true &&
+        $0.request.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+    }
+  }
+
   var canSwitchSite: Bool {
     !busy && !creating && !palette && !studio && !onboarding && !showSettings
       && localReview == nil && artworkPanel == nil && !showingHistory && !polishing && !confirm && !discard && error == nil

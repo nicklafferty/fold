@@ -79,7 +79,9 @@ struct Desk: View {
   @ObservedObject var m: Model
   var update: String? = nil
   var installing = false
+  var ready = false
   var install: () -> Void = {}
+  var restart: () -> Void = {}
   @AppStorage("folioLook") var look = Look.midnight
   @State var choosingSite = false
   var muted: Color { look.subtle }
@@ -91,13 +93,21 @@ struct Desk: View {
       } label: {
         HStack(spacing: 10) {
           Bookplate(color: look.accent)
+            .overlay(alignment: .topTrailing) {
+              if update != nil {
+                Circle().fill(look.accent).frame(width: 8, height: 8)
+                  .background(Circle().fill(look.rail).padding(-1.5)).offset(x: 3, y: -2)
+              }
+            }
           Text(m.allSites ? "All sites" : m.displayName(m.site)).lineLimit(1).truncationMode(.middle).font(
             .custom("InterVariable", size: 14).weight(.semibold))
           Spacer()
           Image(systemName: "chevron.up.chevron.down").font(.system(size: 11)).foregroundStyle(
             muted)
         }.contentShape(Rectangle())
-      }.buttonStyle(.plain).actionPointer().popover(isPresented: $choosingSite) {
+      }.buttonStyle(.plain).actionPointer()
+      .accessibilityValue(update == nil ? "" : ready ? "Update ready" : installing ? "Downloading update" : "Update available")
+      .popover(isPresented: $choosingSite, arrowEdge: .bottom) {
         VStack(alignment: .leading, spacing: 6) {
           SiteChoices(m: m) { target in
             choosingSite = false
@@ -111,6 +121,32 @@ struct Desk: View {
             Label("Add new website", systemImage: "plus")
               .frame(maxWidth: .infinity, alignment: .leading).padding(7).contentShape(Rectangle())
           }.buttonStyle(.plain).actionPointer().foregroundStyle(look.accent)
+          if let update {
+            Divider()
+            if ready {
+              VStack(alignment: .leading, spacing: 10) {
+                Text("Fold \(update) is ready").fontWeight(.semibold)
+                Text("Fold will save your draft and restart.").foregroundStyle(look.subtle)
+                  .fixedSize(horizontal: false, vertical: true)
+                HStack {
+                  Spacer()
+                  Button("Later") { choosingSite = false }.buttonStyle(.foldSecondary)
+                  Button("Restart Now") {
+                    choosingSite = false
+                    restart()
+                  }.buttonStyle(.foldPrimary)
+                }
+              }.padding(7)
+            } else {
+              Button(action: install) {
+                HStack {
+                  Label(installing ? "Downloading…" : "Update Available", systemImage: "arrow.down.circle")
+                  Spacer()
+                  Text(update).foregroundStyle(look.subtle)
+                }.padding(7).contentShape(Rectangle())
+              }.buttonStyle(.plain).actionPointer().foregroundStyle(look.accent).disabled(installing)
+            }
+          }
         }.frame(width: 298).padding(10)
       }
       .onChange(of: m.site) { choosingSite = false }
@@ -184,19 +220,6 @@ struct Desk: View {
           more = false
           m.perform(.hero)
         }, update: update)
-      }
-      if let update {
-        Button(action: install) {
-          Group {
-            if installing {
-              ProgressView().controlSize(.small)
-            } else {
-              Circle().fill(look.accent).frame(width: 8, height: 8)
-            }
-          }.frame(width: 22, height: 32).contentShape(Rectangle())
-        }.buttonStyle(.plain).disabled(installing)
-          .accessibilityLabel(installing ? "Updating Fold" : "Install Fold \(update) and restart")
-          .toolbarHint(installing ? "Updating Fold…" : "Install Fold \(update) and restart")
       }
       if m.selected != nil && m.mode != .topics {
         PostTitle(post: m.post, site: m.site, color: muted)
@@ -476,8 +499,11 @@ struct Desk: View {
   @State private var update: String?
   @State private var installing = false
 
+  @State private var staged: (version: String, folder: URL)?
+  @State private var confirmRestart = false
+
   private func install() {
-    guard !installing, let update,
+    guard !installing, staged == nil, let update,
       let installed = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
     else { return }
     let app = Bundle.main.bundleURL
@@ -485,25 +511,32 @@ struct Desk: View {
     Task { @MainActor in
       defer { installing = false }
       do {
-        let stage = try await Task.detached(priority: .utility) {
+        let folder = try await Task.detached(priority: .utility) {
           try FoldInstaller.prepare(app: app, installed: installed, version: update)
         }.value
-        var handedOff = false
-        defer { if !handedOff { try? FileManager.default.removeItem(at: stage) } }
-        guard !model.busy, !model.polishing, !model.creating, !model.onboarding,
-          !model.threads.values.contains(where: { $0.active != nil || $0.evaluation?.pending == true }),
-          model.chat.active == nil, model.chat.evaluation?.pending != true,
-          model.editor?.hasMarkedText() != true else {
-          throw Failure("Finish your current task before updating Fold.")
-        }
-        guard model.save(true) else { return }
-        _ = try FoldInstaller.process(FoldInstaller.restart,
-          [stage.path, app.path, String(ProcessInfo.processInfo.processIdentifier), installed])
-        handedOff = true
-        NSApp.terminate(nil)
+        staged = (update, folder)
       } catch {
         model.error = error.localizedDescription + " You can also download Fold from More views."
       }
+    }
+  }
+
+  private func restart() {
+    guard let staged, !installing,
+      let installed = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+    else { return }
+    guard model.canRestartForUpdate else {
+      model.error = "Finish your current task and send or clear any unsent chat messages before restarting. The update is ready when you are."
+      return
+    }
+    guard model.save(true) else { return }
+    do {
+      _ = try FoldInstaller.process(FoldInstaller.restart,
+        [staged.folder.path, Bundle.main.bundleURL.path, String(ProcessInfo.processInfo.processIdentifier), installed])
+      self.staged = nil
+      NSApp.terminate(nil)
+    } catch {
+      model.error = error.localizedDescription
     }
   }
   @AppStorage("fold.dockIcon") private var dockIcon = FoldIcon.midnight
@@ -514,7 +547,14 @@ struct Desk: View {
   }
   var body: some Scene {
     Window("Fold", id: "folio") {
-      Desk(m: model, update: update, installing: installing, install: install).buttonStyle(.foldSecondary).onAppear { model.start() }
+      Desk(m: model, update: staged?.version ?? update, installing: installing, ready: staged != nil,
+        install: install, restart: restart).buttonStyle(.foldSecondary).onAppear { model.start() }
+        .alert("Restart to update Fold?", isPresented: $confirmRestart) {
+          Button("Later", role: .cancel) {}
+          Button("Restart Now", action: restart)
+        } message: {
+          Text("Fold will save your draft and restart.")
+        }
         .task(priority: .background) {
           guard let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String else { return }
           let releases = FoldUpdates(installed: version, defaults: .standard)
@@ -541,13 +581,19 @@ struct Desk: View {
         }
         .onReceive(
           NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)
-        ) { _ in model.save(true); model.voiceWriter.flush() }
+        ) { _ in
+          if let staged { try? FileManager.default.removeItem(at: staged.folder) }
+          model.save(true)
+          model.voiceWriter.flush()
+        }
         .onDisappear { model.save(true) }
     }.defaultSize(width: 1220, height: 830).commands {
       SiteCommands(m: model)
       CommandGroup(after: .appInfo) {
-        if let update {
-          Button(installing ? "Updating Fold…" : "Install Fold \(update) and Restart", action: install).disabled(installing)
+        if let staged {
+          Button("Restart to Install Fold \(staged.version)…") { confirmRestart = true }
+        } else if let update {
+          Button(installing ? "Downloading Fold…" : "Download Fold \(update)", action: install).disabled(installing)
         }
       }
       CommandGroup(replacing: .newItem) {

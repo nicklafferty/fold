@@ -35,6 +35,18 @@ set('install-fold', 'One-click updates', {
     quote('Try the colored dot beside More views.'),
   Restarted: line('✓ Fold 0.7.7', 'Draft saved') + intro,
 })
+export const oneClick = scenes['install-fold']
+const updateAction = (index, label) =>
+  `<button type="button" data-step="${index}">${label}</button>`
+const switcher = updateAction(1, '<span class="site-mark">●</span> On My Mac　⌄')
+set('install-fold', 'Update Fold', {
+  Sidebar: switcher + quote('Click the site name to see the update.'),
+  Download: line('✓ On My Mac', '⌘1') + line('＋ Add new website') + updateAction(2, '↓ Update Available'),
+  Ready: line('Fold is ready') + quote('Fold will save your draft and restart.') +
+    '<div class="restart-actions">' + updateAction(3, 'Later') + updateAction(4, 'Restart Now') + '</div>',
+  Later: updateAction(2, '<span class="site-mark">●</span> On My Mac　⌄') + writing('Keep writing. Open the switcher again when you’re ready.'),
+  Restarted: line('✓ Fold updated', 'Draft saved') + intro,
+})
 set('local-writing', 'On My Mac', {
   'Get Started': draft,
   'New post': line('New post', '⌘N') + quote(post) + writing('# ' + post),

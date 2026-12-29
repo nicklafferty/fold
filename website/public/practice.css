@@ -82,3 +82,17 @@
   background: var(--focus);
   box-shadow: 0 0 0 2px var(--page);
 }
+
+.practice .site-mark { color: var(--focus); font-size: 12px; }
+.practice button[data-step] {
+  background: var(--picked);
+  color: var(--ink);
+  border-radius: 7px;
+  padding: 8px 12px;
+  font: 550 14px system-ui;
+  text-align: left;
+  cursor: pointer;
+}
+.practice button[data-step]:hover { outline: 1px solid var(--focus); }
+.restart-actions { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+.restart-actions button[data-step="4"] { background: var(--focus); color: var(--rail); }

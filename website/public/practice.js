@@ -5,6 +5,13 @@ for (const scene of document.querySelectorAll('.practice')) {
     controls[1].click()
     controls[1].focus({preventScroll: true})
   })
+  for (const button of scene.querySelectorAll('[data-step]')) {
+    button.onclick = () => {
+      const tab = controls[Number(button.dataset.step)]
+      tab.click()
+      tab.focus({preventScroll: true})
+    }
+  }
   controls.forEach(
     (button, i) =>
       (button.onclick = () => {

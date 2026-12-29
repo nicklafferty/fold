@@ -985,6 +985,22 @@ extension Drafts {
   }
 
   @MainActor static func checkReleaseNotice() async {
+    let model = Model()
+    precondition(model.canRestartForUpdate)
+    model.busy = true
+    precondition(!model.canRestartForUpdate)
+    model.busy = false
+    model.chat.request = "Unsent question"
+    precondition(!model.canRestartForUpdate)
+    model.threads["other"] = model.chat
+    model.chat = Conversation()
+    precondition(!model.canRestartForUpdate)
+    model.threads["other"]?.request = ""
+    precondition(model.canRestartForUpdate)
+    model.threads["other"]?.turns.append(Turn(provider: .codex, choice: EngineChoice(), request: "Explain", quotes: [], sources: [], target: nil, snapshot: ""))
+    model.threads["other"]?.begin(StreamJob())
+    precondition(!model.canRestartForUpdate)
+
     let domain = UUID().uuidString
     let defaults = UserDefaults(suiteName: domain)!
     defer { defaults.removePersistentDomain(forName: domain) }

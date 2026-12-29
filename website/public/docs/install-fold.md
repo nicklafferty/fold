@@ -14,9 +14,11 @@ Fold is a Markdown editor for Apple silicon Macs running macOS 26 or later.
 1. Download Fold.zip from writewithfold.com and open the ZIP.
 2. Drag Fold.app into Applications and open it. Choose Get Started.
 3. Choose Start writing without GitHub for a blank draft, or connect a project to edit existing posts.
-4. Look for a colored dot beside More views (…) in the toolbar. Fold checks writewithfold.com/version.txt once a day without sending drafts or repository details. Offline, it remembers the last version it found.
-5. Finish any active AI requests. Click the dot or choose Install Fold and Restart in the Fold menu. Fold verifies the download, saves your draft and reopens. To read the release notes first, open More views and choose the version.
-6. If you’re on 0.7.6 or earlier, or Fold can’t replace the app, download Fold.zip from writewithfold.com, unzip it, quit Fold and replace Fold.app in Applications. Open the new copy. One-click updates work from 0.7.7 onward.
+4. Fold checks writewithfold.com/version.txt once a day without sending drafts or repository details. When you see a colored dot by the site name, open the site switcher at the top of the sidebar. Press ⌘B if the sidebar is hidden.
+5. Choose Update Available below Add new website. You can keep writing while Fold downloads and verifies the update. To read the release notes first, choose the version in More views (…).
+6. Choose Later to close the switcher. Fold keeps the download ready until you quit. Reopen the switcher and choose Restart Now to save your draft, install and reopen Fold. With the sidebar hidden, you can also use the Fold menu to download and restart.
+7. Finish active tasks and comparisons, including those in other posts. Send unsent chat messages or copy them somewhere safe and clear the chat box before restarting. If Fold can’t save your draft, it stays open.
+8. On 0.7.7, finish your work before clicking the dot beside More views. That version installs and restarts without a second prompt. On 0.7.6 or earlier, or if Fold can’t replace the app, download Fold.zip from writewithfold.com, unzip it, quit Fold and replace Fold.app in Applications.
 
 ## Why it’s helpful
 

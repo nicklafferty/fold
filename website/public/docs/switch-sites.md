@@ -16,6 +16,7 @@ The site picker above the sidebar shows your connected libraries with their icon
 3. Click the pencil beside a site, type a name like “Fold” and press Return or click Save. This changes the label on this Mac. The GitHub name, folder, drafts and revision history stay the same.
 4. Click the pencil again and choose Reset to restore the original name. Cancel leaves the name alone.
 5. Choose Add new website to connect another repository. If an icon changes in GitHub, select the site, press ⌘R and reopen the picker.
+6. A colored dot on the switcher means a Fold update is available. Choose Update Available to download it. Choose Later to keep working or Restart Now to save your draft and install.
 
 ## Why it’s helpful
 
