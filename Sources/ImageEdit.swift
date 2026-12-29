@@ -178,12 +178,12 @@ struct ImageEditPanel: View {
               m.chat.request = ""
               dismiss()
             } catch { problem = error.localizedDescription }
-          }.buttonStyle(.borderedProminent)
+          }.buttonStyle(.foldPrimary)
         } else if job != nil {
           ProgressView().controlSize(.small)
           Text("Editing image…")
         } else {
-          Button("Generate preview",action:generate).buttonStyle(.borderedProminent)
+          Button("Generate preview",action:generate).buttonStyle(.foldPrimary)
             .disabled(instruction.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
         }
       }

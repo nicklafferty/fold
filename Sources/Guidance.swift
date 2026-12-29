@@ -89,7 +89,7 @@ struct GuideSummary: View {
               details = false
               m.settingsTab = .preview
               m.showSettings = true
-            }.buttonStyle(.bordered)
+            }.buttonStyle(.foldSecondary)
           }.padding(18).frame(width: 326)
         }
       }.font(.system(size: 12))

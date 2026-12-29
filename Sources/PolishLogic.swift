@@ -230,18 +230,21 @@ extension Preflight {
     return answer.label == yes
   }
 
-  func linkOptions(_ post: Post, older: [Post], kind: PublishCheck, excluding edits: [PublishEdit])
+  func linkOptions(_ post: Post, older: [Post], kind: PublishCheck, excluding edits: [PublishEdit], index: IncomingTerms? = nil)
     throws -> [PublishEdit]
   {
     let outgoing = kind == .outgoing
     let keywords = Set(
       LinkPlan.words(outgoing ? post.body : post.title).filter(LinkPlan.substantial))
     var ranked = [(Post, Int)]()
-    for other in older where other.id != post.id {
+    for (position, other) in older.enumerated() where other.id != post.id {
       try Task.checkCancellation()
-      let hits = keywords.intersection(LinkPlan.words(outgoing ? other.title : other.body)).count
+      let hits: Int
+      if !outgoing, let index { hits = index.hits(keywords, at:position) }
+      else { hits = keywords.intersection(LinkPlan.words(outgoing ? other.title : other.body)).count }
       if hits >= 2 { ranked.append((other, hits)) }
     }
+    let prepared = outgoing && !ranked.isEmpty ? LinkPlan.passages(post) : nil
     var possible = [(PublishEdit, Int)]()
     for (other, _) in ranked.sorted(by: { $0.1 == $1.1 ? $0.0.id < $1.0.id : $0.1 > $1.1 }).prefix(
       24)
@@ -249,7 +252,7 @@ extension Preflight {
       try Task.checkCancellation()
       let source = outgoing ? post : other
       let target = outgoing ? other : post
-      let plan = LinkPlan(site: site, source: source, target: target)
+      let plan = LinkPlan(site: site, source: source, target: target, prepared: prepared)
       let route = plan.route
       guard (try? plan.check(route)) != nil else { continue }
       for pick in plan.candidates() {

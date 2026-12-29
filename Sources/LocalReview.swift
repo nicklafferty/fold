@@ -569,7 +569,7 @@ struct LocalReviewSheet: View {
           Spacer()
           Button(kind == .lead ? "Move to opening" : "Apply cut") {
             apply(preview, proposed, snapshot)
-          }.buttonStyle(.borderedProminent)
+          }.buttonStyle(.foldPrimary)
         }
       } else if let applied, let snapshot {
         Label("Saved as a local revision", systemImage: "checkmark.circle").foregroundStyle(
@@ -685,8 +685,7 @@ struct LocalReviewSheet: View {
             Button(kind == .lead ? "Preview move" : "Cut") {
               if kind == .lead { preview = f }
               else if let proposed = f.proposed, let snapshot { apply(f, proposed, snapshot) }
-            }.buttonStyle(
-              .borderedProminent)
+            }.buttonStyle(.foldPrimary)
           }
           if f.proposed == nil {
             Button("Show in draft") {

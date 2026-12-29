@@ -469,7 +469,7 @@ struct Topics: View {
           Label("Skyline", systemImage: "chevron.left")
         }.foregroundStyle(look.accent).keyboardShortcut(.cancelAction)
         Spacer()
-        Menu(topic ?? "All topics") {
+        Menu {
           Button("All topics") { topic = nil }
           ForEach(index.names, id: \.self) { name in
             if let first = pool.first(where: { index.topics[$0.id] == name }) {
@@ -479,7 +479,7 @@ struct Topics: View {
               }
             }
           }
-        }.frame(width: 145)
+        } label: { Text(topic ?? "All topics") }.foldMenu()
         controls(list, p, open: true)
       }
       Text("Link paths").font(.custom("InterVariable", size: 27).weight(.semibold))
@@ -557,7 +557,7 @@ struct Topics: View {
                 .minimumScaleFactor(0.68).help(p.title)
               counts(p)
               Spacer(minLength: 0)
-              Button("Open post") { openOriginal(p.id) }.buttonStyle(.bordered)
+              Button("Open post") { openOriginal(p.id) }.buttonStyle(.foldSecondary)
             }.padding(21).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
               .background(look.selection, in: RoundedRectangle(cornerRadius: 11)).overlay(
                 alignment: .leading

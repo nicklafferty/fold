@@ -23,9 +23,12 @@ enum Mode: String, CaseIterable {
   case changes = "Changes"
 }
 @MainActor final class Model: ObservableObject {
+  let repositories = RepositoryCache()
   let catalog = ProviderCatalog()
   @Published var site = Site.all[0]
-  @Published var sites: [Site] = []
+  @Published var sites: [Site] = [] { didSet {
+    if !Set(oldValue).isSubset(of:Set(sites)) { Task { await repositories.clear() } }
+  } }
   @Published var onboarding = false
   @Published var creating = false
   @Published var studio = false
@@ -97,8 +100,12 @@ enum Mode: String, CaseIterable {
       shelf = next
     } catch { self.error = error.localizedDescription }
   }
-  @Published var selected: Post?
-  @Published var draft = Draft(base: "", text: "")
+  @Published var selected: Post? { didSet { parsed = nil } }
+  private var fromEditor = false
+  var draft = Draft(base: "", text: "") {
+    willSet { if !fromEditor { objectWillChange.send() } }
+    didSet { parsed = nil }
+  }
   @Published var dirty: Set<String> = []
   var pendingReviews: [Site: [String: String]] = [:]
   var checkingMerges = false
@@ -157,6 +164,7 @@ enum Mode: String, CaseIterable {
   var scope = NSRange(location: 0, length: 0)
   @Published var chat = Conversation()
   var threads: [String: Conversation] = [:]
+  private var activeThreadKey: String?
   weak var editor: NSTextView?
   weak var previewWeb: WKWebView?
   @Published var palette = false
@@ -188,7 +196,7 @@ enum Mode: String, CaseIterable {
     guard replacementText != old else { return false }
     let new = ModifiedDate.stamp(replacementText, base: draft.base, site: site, path: post.path)
     do {
-      try store.record(
+      try recordCheckpoint(
         Revision(
           time: Date(), site: site.name, path: post.path, before: old, after: new, author: "AI"))
       checkpoint = new
@@ -214,12 +222,25 @@ enum Mode: String, CaseIterable {
       return false
     }
   }
+  let voiceWriter = VoiceWriter()
+  private func recordCheckpoint(_ revision: Revision) throws {
+    try store.appendRevision(revision)
+    if revision.author == nil {
+      voiceWriter.schedule(store) { [weak self] message in self?.error = message }
+    }
+  }
   var pending: Task<Void, Never>?
   var session = UUID()
   var lastSavedText = ""
   var checkpoint = ""
   var prefix = ""
-  var post: Post { Post(selected?.path ?? "", draft.text) }
+  private var parsed: Post?
+  var post: Post {
+    if let parsed { return parsed }
+    let value = Post(selected?.path ?? "", draft.text)
+    parsed = value
+    return value
+  }
   var changed: Bool { draft.text != selected?.text }
   var conflict: Bool {
     (draft.base != selected?.text || (draft.isNew == true && selected?.localOnly != true))
@@ -247,11 +268,8 @@ enum Mode: String, CaseIterable {
         if started && !refresh && pendingReviews[target]?.isEmpty == false { checkForMerges() }
       }
       do {
-        var list = try await Task.detached {
-          let git = Git(target)
-          if refresh { try git.fetch() }
-          return try git.posts()
-        }.value
+        if refresh { try await Task.detached { try Git(target).fetch() }.value }
+        var list = try await repositories.posts(target)
         list.insert(
           contentsOf: try store.localPosts(target, excluding: Set(list.map { $0.path })), at: 0)
         let changes = try store.libraryChanges(target, list, reconcile: true)
@@ -293,8 +311,13 @@ enum Mode: String, CaseIterable {
         d = Draft(base: p.text, text: p.text)
       }
       let key = site.name + "/" + p.path
+      // Never evict a prompt, a comparison, attached context or an active job.
+      if let oldKey = activeThreadKey, oldKey != key, chat.isPristine {
+        if threads[oldKey] === chat { threads.removeValue(forKey: oldKey) }
+      }
       chat = threads[key] ?? Conversation()
       threads[key] = chat
+      activeThreadKey = key
       prepared.queue.stop(clear: true)
       prepared = PreparedPreview()
       reviewKeeps.removeAll()
@@ -314,16 +337,39 @@ enum Mode: String, CaseIterable {
       analyze()
     } catch { self.error = error.localizedDescription }
   }
+  private var analysisTask: Task<Void, Never>?
+  private var analyzing: String?
   func analyze() {
-    let s = post.body
-    stats = Analysis(s)
-    analyzed = s
+    let body = post.body
+    #if VISUAL_TESTS
+    stats = Analysis(body)
+    analyzed = body
+    #else
+    if analyzing?.utf8.elementsEqual(body.utf8) == true { return }
+    analysisTask?.cancel()
+    analyzing = nil
+    guard !analyzed.utf8.elementsEqual(body.utf8) else { return }
+    analyzing = body
+    analysisTask = Task { [weak self] in
+      let result = await Task.detached(priority:.userInitiated) { Analysis(body) }.value
+      guard let self, !Task.isCancelled else { return }
+      analyzing = nil
+      guard post.body.utf8.elementsEqual(body.utf8) else { return }
+      stats = result
+      analyzed = body
+    }
+    #endif
   }
-  func edit(_ text: String) {
+  func edit(_ text: String, typing: Bool = false) {
     if !reviewMarks.isEmpty { reviewMarks = [] }
+    // TextKit already displays each keystroke. Keep the model current for
+    // commands and saves, without rebuilding the whole window per character.
+    fromEditor = typing && mode.writing && status == "Editing" && !assistant
+      && chat.evaluation == nil && chat.turns.isEmpty && changed == (text != selected?.text)
     draft.text = text
-    warm(delay: mode == .split ? .milliseconds(650) : .milliseconds(1350))
-    status = "Editing"
+    fromEditor = false
+    if mode == .split { warm(delay: .milliseconds(360)) }
+    if status != "Editing" { status = "Editing" }
     pending?.cancel()
     pending = Task {
       do { try await Task.sleep(for: .milliseconds(360)) } catch { return }
@@ -334,6 +380,8 @@ enum Mode: String, CaseIterable {
   @discardableResult func save(_ record: Bool) -> Bool {
     guard let p = selected else { return true }
     pending?.cancel()
+    let warmAfterSave = status == "Editing" && mode == .write
+    defer { if warmAfterSave { warm(delay:.milliseconds(950)) } }
     if record && analyzed != post.body { analyze() }
     do {
       if status == "Editing" || record && checkpoint != draft.text {
@@ -359,14 +407,16 @@ enum Mode: String, CaseIterable {
         if p.localOnly, let i = posts.firstIndex(where: { $0.path == p.path }) {
           posts[i] = .placeholder(p.path, draft)
         }
-        if changed { dirty.insert(p.path) } else { dirty.remove(p.path) }
+        if dirty.contains(p.path) != changed {
+          if changed { dirty.insert(p.path) } else { dirty.remove(p.path) }
+        }
         if changed && draft.text != draft.base && draft.text != draft.sent {
           unpushed[site, default: []].insert(p.path)
         } else {
           unpushed[site]?.remove(p.path)
         }
         if record && checkpoint != draft.text {
-          try store.record(revision)
+          try recordCheckpoint(revision)
           checkpoint = draft.text
         }
         status = changed ? "Saved locally" : "On " + site.branch
@@ -388,7 +438,7 @@ enum Mode: String, CaseIterable {
     guard let p = selected, save(true) else { return }
     if text != draft.text {
       do {
-        try store.record(
+        try recordCheckpoint(
           Revision(
             time: Date(), site: site.name, path: p.path, before: draft.text, after: text,
             author: "Restore"))

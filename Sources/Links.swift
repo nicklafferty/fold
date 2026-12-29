@@ -55,21 +55,19 @@ struct LinkPlan: Identifiable {
   static let stop = Set(
     "the and this that with are your how for when what why have from can you about into will who their was our but they not best most more all than its these like here"
       .split(separator: " ").map(String.init))
-  init(site: Site, source: Post, target: Post, limit: Int = 10) {
-    self.site = site
-    self.source = source
-    self.target = target
-    let desc = Self.field("description", target) ?? ""
-    description = String(desc.prefix(400))
-    let terms = Set(Self.words(target.title)).subtracting(Self.stop)
-    let extra = Set(Self.words(desc)).subtracting(Self.stop)
+  struct Passage {
+    let number, offset: Int
+    let text: String
+    let tokens: Set<String>
+  }
+  static func passages(_ source: Post) -> [Passage] {
     let ns = source.body as NSString
     var offset = 0
     var number = source.meta.filter { $0.isNewline }.count
     var fence: String?
     var comment = false
     var html = false
-    var result = [LinkLine]()
+    var result = [Passage]()
     while offset < ns.length {
       let range = ns.lineRange(for: NSRange(location: offset, length: 0))
       defer { offset = NSMaxRange(range) }
@@ -104,8 +102,21 @@ struct LinkPlan: Identifiable {
         !text.contains("://"), !text.contains("www.")
       else { continue }
       let tokens = Set(Self.words(text))
-      let score = terms.intersection(tokens).count * 5 + extra.intersection(tokens).count
-      result.append(LinkLine(id: number, text: text, offset: offset, rank: score))
+      result.append(Passage(number:number,offset:offset,text:text,tokens:tokens))
+    }
+    return result
+  }
+  init(site: Site, source: Post, target: Post, limit: Int = 10, prepared: [Passage]? = nil) {
+    self.site = site
+    self.source = source
+    self.target = target
+    let desc = Self.field("description", target) ?? ""
+    description = String(desc.prefix(400))
+    let terms = Set(Self.words(target.title)).subtracting(Self.stop)
+    let extra = Set(Self.words(desc)).subtracting(Self.stop)
+    let result = (prepared ?? Self.passages(source)).map { passage in
+      let score = terms.intersection(passage.tokens).count * 5 + extra.intersection(passage.tokens).count
+      return LinkLine(id: passage.number, text: passage.text, offset: passage.offset, rank: score)
     }
     lines = Array(
       result.sorted { $0.rank == $1.rank ? $0.id < $1.id : $0.rank > $1.rank }.prefix(limit))
@@ -522,9 +533,9 @@ struct LinkReview: View {
               applied(plan.source)
               dismiss()
             } catch { problem = error.localizedDescription }
-          }.buttonStyle(.borderedProminent)
+          }.buttonStyle(.foldPrimary)
         } else {
-          Button("Suggest link") { generate() }.buttonStyle(.borderedProminent).disabled(
+          Button("Suggest link") { generate() }.buttonStyle(.foldPrimary).disabled(
             !LinkPlan.valid(path))
         }
       }.controlSize(.large)

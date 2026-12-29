@@ -270,7 +270,7 @@ struct NewPost: View {
                 ? "Write a first draft of this \(seed.kind.rawValue.lowercased()) in my voice. \(seed.summary) Use the outline as a starting point. Start with prose, use H2 sections, and leave placeholders for missing facts or personal stories. Omit the title and front matter."
                 : nil)
           } catch { failure = error.localizedDescription }
-        }.keyboardShortcut(.defaultAction).disabled(problem != nil)
+        }.buttonStyle(.foldPrimary).keyboardShortcut(.defaultAction).disabled(problem != nil)
       }
     }.animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: seed.kind).animation(
       reduceMotion ? nil : .easeOut(duration: 0.16), value: start

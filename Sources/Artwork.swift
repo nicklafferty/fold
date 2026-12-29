@@ -310,7 +310,7 @@ struct ArtworkPanel: View {
           Button("Apply to draft") {
             do { try m.applyArtwork(result, kind: kind, alt: alt); dismiss() }
             catch { problem = error.localizedDescription }
-          }.buttonStyle(.borderedProminent)
+          }.buttonStyle(.foldPrimary)
             .disabled(alt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
               (sharedCover && kind == .social) || !(m.site.personal || m.site.growth))
         }
@@ -365,7 +365,7 @@ struct ArtworkPanel: View {
           } else {
             Button("Import…") { choose(false) }
             Spacer()
-            Button("Generate with Codex") { generate() }.buttonStyle(.borderedProminent)
+            Button("Generate with Codex") { generate() }.buttonStyle(.foldPrimary)
           }
         }
       }

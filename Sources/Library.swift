@@ -97,9 +97,33 @@ struct LibraryDivider: View {
   }
 }
 
-struct LibraryList: View {
-  @ObservedObject var m: Model
+struct LibraryList: View, Equatable {
+  let m: Model
   let look: Look
+  // Capture values, not references, for the equality check. Streaming replies,
+  // typing and highlight updates do not change the library.
+  private struct Inputs: Equatable {
+    let site: Site
+    let sites: [Site]
+    let version, background: Int
+    let selection: String?
+    let query: String
+    let blogs, allSites, busy: Bool
+    let dirty: Set<String>
+    let unpushed: [Site:Set<String>]
+    let shelf: Shelf
+  }
+  private let inputs: Inputs
+  init(m:Model, look:Look) {
+    self.m = m
+    self.look = look
+    inputs = Inputs(site:m.site,sites:m.sites,version:m.libraryVersion,background:m.backgroundLibraryVersion,
+      selection:m.selected?.path,query:m.query,blogs:m.blogs,allSites:m.allSites,busy:m.busy,
+      dirty:m.dirty,unpushed:m.unpushed,shelf:m.shelf)
+  }
+  nonisolated static func == (lhs:Self,rhs:Self) -> Bool {
+    lhs.m === rhs.m && lhs.look == rhs.look && lhs.inputs == rhs.inputs
+  }
   @AppStorage("fold.library.mode") private var mode = LibraryMode.working
   @State private var collapsed = Set<String>()
   @State private var groups: [LibraryGroup] = []
@@ -152,8 +176,8 @@ struct LibraryList: View {
     for site in m.sites where site != m.site {
       if Task.isCancelled { return }
       do {
+        let posts = try await m.repositories.posts(site)
         let (rows, changes) = try await Task.detached(priority: .utility) {
-          let posts = try Git(site).posts()
           let drafts = try store.localPosts(site, excluding: Set(posts.map(\.path)))
           let list = drafts + posts
           return (list.map { LibraryItem($0, site) }, try store.libraryChanges(site, list))
@@ -173,7 +197,7 @@ struct LibraryList: View {
     VStack(spacing: 8) {
       HStack(spacing: 8) {
         Image(systemName: "magnifyingglass").foregroundStyle(look.subtle)
-        TextField("Search all sites", text: $m.query).textFieldStyle(.plain)
+        TextField("Search all sites", text: Binding(get:{ m.query },set:{ m.query = $0 })).textFieldStyle(.plain)
           .onExitCommand { m.query = "" }
         if !m.query.isEmpty {
           Button { m.query = "" } label: { Image(systemName: "xmark.circle.fill") }
@@ -196,7 +220,7 @@ struct LibraryList: View {
           Spacer()
           if m.site.folders == nil && m.site != .empty {
             Menu {
-              Picker("Show", selection: $m.blogs) {
+              Picker("Show", selection: Binding(get:{ m.blogs },set:{ m.blogs = $0 })) {
                 Text("Blog").tag(true)
                 Text("All content").tag(false)
               }.pickerStyle(.inline)

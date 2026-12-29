@@ -10,12 +10,13 @@ const captions = {
   'push': 'Save time by sending updates to several posts in one GitHub pull request.',
   'history': 'Track your changes line by line across every document and restore an earlier version when you need it.',
 }
+const captureVersion = new URL(screenImage.src).search
 controls.hidden = false
 for (const button of controls.children) {
   button.onclick = () => {
     for (const item of controls.children) item.setAttribute('aria-pressed', item === button)
     const view = button.dataset.view
-    screenImage.src = document.querySelector('#zoom').href = '/' + view + '.png'
+    screenImage.src = document.querySelector('#zoom').href = '/' + view + '.png' + captureVersion
     screenImage.alt = 'Fold in ' + button.textContent + ' view'
     document.querySelector('figcaption').textContent = captions[view]
   }
@@ -24,7 +25,7 @@ fetch('https://api.github.com/repos/nicklafferty/fold/releases/latest', {referre
   .then(response => response.ok ? response.json() : null)
   .then(release => {
     if (!release || !/^v\d+\.\d+\.\d+$/.test(release.tag_name)) return
-    if (release.tag_name.localeCompare('v0.6.4', 'en', {numeric:true}) < 0) return
+    if (release.tag_name.localeCompare('v0.6.5', 'en', {numeric:true}) < 0) return
     const zip = release.assets.find(asset => asset.name === 'Fold.zip' && asset.state === 'uploaded')
     if (!zip) return
     const link = document.querySelector('#get')

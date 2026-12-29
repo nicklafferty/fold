@@ -275,8 +275,7 @@ struct WritingSettings: View {
             Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
             Button("Save settings") { save() }.disabled(checking != nil).keyboardShortcut(
               .defaultAction
-            ).buttonStyle(
-              .borderedProminent)
+            ).buttonStyle(.foldPrimary)
           }
         }
       }.padding(24).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

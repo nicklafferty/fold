@@ -107,7 +107,7 @@ struct BlindReview: View {
             })
           }
         } else {
-          Button("Start local prediction") { predict() }.buttonStyle(.borderedProminent)
+          Button("Start local prediction") { predict() }.buttonStyle(.foldPrimary)
           Spacer()
         }
         Button("Vote without Decider") {
@@ -126,7 +126,7 @@ struct BlindReview: View {
           .textSelection(.enabled)
       }.padding(16).frame(maxWidth: .infinity, maxHeight: .infinity).background(
         look.rail, in: RoundedRectangle(cornerRadius: 10))
-      Button("Choose " + name) { vote(name, i) }.buttonStyle(.borderedProminent)
+      Button("Choose " + name) { vote(name, i) }.buttonStyle(.foldPrimary)
     }
   }
   func save(_ choices: [BlindPick]) {

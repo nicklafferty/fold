@@ -64,13 +64,15 @@ struct EditEval: Identifiable {
   var entries = [Turn]()
   var finished = 0
   var index = 0
+  var showAll = false
   var closed = false
   var winner: UUID?
   var pending: Bool { !closed && (finished < total || entries.count >= 2) }
   var ready: Bool { pending && finished == total }
   var current: Turn? { ready && entries.indices.contains(index) ? entries[index] : nil }
+  func letter(_ i: Int) -> String { i < 26 ? String(UnicodeScalar(65+i)!) : String(i+1) }
   func name(_ i: Int) -> String {
-    let letter = i < 26 ? String(UnicodeScalar(65+i)!) : String(i+1)
+    let letter = letter(i)
     return blind && !closed ? letter : letter + " · " + entries[i].modelLabel
   }
 }
@@ -298,7 +300,7 @@ struct EvalSetup: View {
               }
             }
             if selected.count < options.count {
-              Menu("Add model") {
+              Menu {
                 ForEach(Provider.allCases,id:\.self) { p in
                   let rest = options.filter { $0.provider == p && !chosen.contains($0.id) }
                   if !rest.isEmpty {
@@ -307,7 +309,7 @@ struct EvalSetup: View {
                     }
                   }
                 }
-              }.fixedSize()
+              } label: { Text("Add model") }.foldMenu()
             }
             if loading {
               ProgressView("Checking remaining providers…").controlSize(.small)
@@ -336,7 +338,7 @@ struct EvalSetup: View {
             if chat.runEval(selected, blind:blind, model:m, images:images, instruction:instruction) {
               dismiss()
             } else { failure = chat.notice }
-          }.disabled(selected.count < 2 || problem != nil).buttonStyle(.borderedProminent)
+          }.disabled(selected.count < 2 || problem != nil).buttonStyle(.foldPrimary)
         }
       }
     }.padding(22).frame(width:470,height:540).foregroundStyle(look.text).background(look.canvas)
@@ -371,7 +373,7 @@ struct EvalStatus: View {
         ProgressView(value: Double(round.finished),total:Double(round.total)).tint(look.accent)
         Text("\(round.finished) of \(round.total) replies").foregroundStyle(look.subtle)
       } else if let t = round.current, m.canApply(t) {
-        Text("Compare the rewrites below your selection. Pick one to apply it or skip to keep the original.").foregroundStyle(look.subtle)
+        Text("Open Write to compare the rewrites. Pick one to apply it or skip to keep the original.").foregroundStyle(look.subtle)
         if round.entries.count < round.total {
           Text("\(round.total - round.entries.count) unavailable, unchanged or incomplete.").font(.caption)
         }

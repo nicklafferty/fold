@@ -522,11 +522,13 @@ struct SitePage: NSViewRepresentable {
     }
   }
   func schedule(delay: Duration, build: @escaping @Sendable () throws -> Output) {
-    stop()
+    revision += 1
+    pending?.cancel()
+    worker?.cancel()
     let ticket = revision
     let prior = worker
-    building = true
-    issue = ""
+    if !building { building = true }
+    if !issue.isEmpty { issue = "" }
     pending = Task { [weak self] in
       do {
         try await Task.sleep(for: delay)
@@ -688,7 +690,7 @@ struct WebsitePreview: View {
     }.onAppear { if live && supported { prepared.request(site, post) } }
       .onChange(of: post.text) {
         if live && supported {
-          prepared.request(site, post, delay: .milliseconds(650))
+          prepared.request(site, post, delay: .milliseconds(360))
         } else {
           showSite = false
         }

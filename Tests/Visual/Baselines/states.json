@@ -301,8 +301,18 @@
   },
   {
     "flow" : "Ask AI",
+    "id" : "chat-eval-all-blind",
+    "title" : "Read all versions together"
+  },
+  {
+    "flow" : "Ask AI",
     "id" : "chat-eval-named",
     "title" : "Compare rewrites inline"
+  },
+  {
+    "flow" : "Ask AI",
+    "id" : "chat-eval-all-named",
+    "title" : "Read all versions together"
   },
   {
     "flow" : "Ask AI",
@@ -638,6 +648,21 @@
     "flow" : "Configure writing",
     "id" : "settings-invalid",
     "title" : "Catch an incomplete prompt"
+  },
+  {
+    "flow" : "Review and publish",
+    "id" : "buttons-paper",
+    "title" : "Review controls Paper"
+  },
+  {
+    "flow" : "Review and publish",
+    "id" : "buttons-studio",
+    "title" : "Review controls Studio"
+  },
+  {
+    "flow" : "Review and publish",
+    "id" : "buttons-midnight",
+    "title" : "Review controls Midnight"
   },
   {
     "flow" : "Review and publish",

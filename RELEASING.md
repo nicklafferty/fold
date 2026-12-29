@@ -79,3 +79,7 @@ For each UI release, use a sanitized fixture from Tests/Visual/Baselines. Put th
 * For a release without visible changes, use `"no-ui"`.
 
 Inspect the images for private content before publishing. Run the generator before committing. The release check validates the filenames, labels and PNG headers. Keep previous screenshots in their version folders.
+
+## Retina gallery
+
+Use the released Swift sources with the approved Growth Circuit article in `.build/article.md`. Set `FOLD_IMAGE_TOUR` to a private folder with sanitized `before.png` and `after.jpg` chart fixtures. Run `bash website/screenshots.sh`. This renders 2× full windows and 3× small panels, including a separate WebKit capture for Split. The site chooser uses 2× at its native display size. Inspect the output before publishing. The deploy script rejects missing or undersized images. Regression baselines remain at 1×.

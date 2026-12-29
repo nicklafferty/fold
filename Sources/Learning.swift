@@ -175,7 +175,7 @@ struct Learning: View {
               m.settings = settings
               dismiss()
             } catch { problem = error.localizedDescription }
-          }.buttonStyle(.borderedProminent)
+          }.buttonStyle(.foldPrimary)
         } else if job != nil {
           ProgressView().controlSize(.small)
           Button("Stop") {
@@ -183,7 +183,7 @@ struct Learning: View {
             job = nil
           }
         } else {
-          Button("Analyze with " + engine.rawValue) { analyze() }.buttonStyle(.borderedProminent)
+          Button("Analyze with " + engine.rawValue) { analyze() }.buttonStyle(.foldPrimary)
             .disabled(Set(selected.map(\.path)).count < 2 || packet.message.count > 8000)
         }
       }.controlSize(.large)

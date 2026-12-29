@@ -184,11 +184,11 @@ struct VoiceStudio: View {
             Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
             Spacer()
             if page == 0 {
-              Button("Set up comparison") { page = 1 }.buttonStyle(.borderedProminent).disabled(
+              Button("Set up comparison") { page = 1 }.buttonStyle(.foldPrimary).disabled(
                 current.text.isEmpty)
             } else if page == 1 {
               Button("Review inputs…") { inspecting = true }
-              Button("Run 15 requests") { start() }.buttonStyle(.borderedProminent).disabled(
+              Button("Run 15 requests") { start() }.buttonStyle(.foldPrimary).disabled(
                 chosen.count != 3 || current.text.isEmpty)
             }
           }

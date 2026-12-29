@@ -52,6 +52,7 @@ import Synchronization
     try await LocalReviewTests.run()
     try checkArtwork()
     try await checkEditUndo()
+    try await checkProfileCache()
     try checkNewPosts()
     try await Flows.run()
     try checkLinks()
@@ -102,6 +103,7 @@ import Synchronization
     second.scope = (second.post.body as NSString).range(of: "nice")
     second.applyAI("lovely")
     precondition(second.post.text == file.meta + "\nHello 🐈 lovely.")
+    m.voiceWriter.flush()
     let voice = try String(contentsOf: dir.appendingPathComponent("Voice.md"), encoding: .utf8)
     precondition(!voice.contains("lovely") && voice.contains("nice"))
     let q = Quote(text: "lovely", range: (second.post.body as NSString).range(of: "lovely"))
@@ -189,7 +191,12 @@ import Synchronization
       }
       for blind in [true,false] {
         var round = EditEval(blind:blind, total:2, request:"Shorten")
+        precondition(!round.showAll)
         round.entries = choices
+        for flag in [true,false] {
+          round.showAll = flag
+          precondition(blind ? round.name(0) == "A" : round.name(0).contains(choices[0].modelLabel))
+        }
         precondition(!round.ready)
         round.finished = 2
         precondition(round.name(0).contains("Codex") != blind)
@@ -768,7 +775,17 @@ extension Drafts {
       try await Task.sleep(for: .milliseconds(450))
       precondition(view.string == expected && m.post.body == expected)
     }
-    print("Accepted AI rewrite, typing, native undo and redo passed")
+    let second = Post("content/blog/second.md","An entirely different body.")
+    m.open(second)
+    try await Task.sleep(for:.milliseconds(180))
+    precondition(m.editor === view && view.string == second.body && !manager.canUndo && !manager.canRedo)
+    precondition(m.post.path == second.path && m.analyzed == second.body)
+    m.chat.request = "Keep this unsent instruction"
+    m.open(file)
+    m.open(second)
+    precondition(m.chat.request == "Keep this unsent instruction")
+    m.voiceWriter.flush()
+    print("Accepted AI rewrite, typing, native undo and redo, article boundaries and prompt retention passed")
   }
 }
 
@@ -831,5 +848,28 @@ extension Drafts {
     chat.request = "Be specific"
     precondition(chat.comparisonInstruction == chat.request)
     print("Direct three-paragraph comparison, default prompt and stale selection checks passed")
+  }
+}
+
+extension Drafts {
+  @MainActor static func checkProfileCache() async throws {
+    let store = Store(root:PreviewWorkspace.temporary())
+    defer { try? FileManager.default.removeItem(at:store.root) }
+    let writer = VoiceWriter()
+    for n in 0..<42 {
+      try store.appendRevision(Revision(time:Date(timeIntervalSince1970:Double(n)),site:"Test",path:"p" + String(n),
+        before:"I really like it.",after:"I like it.",author:n == 41 ? "AI" : nil))
+      writer.schedule(store) { fatalError($0) }
+      if n == 10 { writer.flush() }
+    }
+    writer.flush()
+    let url = store.root.appendingPathComponent("Voice.md")
+    let cached = try Data(contentsOf:url)
+    try store.writeProfile(store.history())
+    let replay = try Data(contentsOf:url)
+    precondition(cached == replay)
+    let content = String(decoding:cached,as:UTF8.self)
+    precondition(content.contains("(41 edits)") && !content.contains("Test / p41") && content.components(separatedBy:"## Test /").count == 31)
+    print("Incremental profile matches full replay after rapid saves, 30 samples and AI exclusion passed")
   }
 }

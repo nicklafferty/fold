@@ -22,6 +22,22 @@ struct PublishEdit: Identifiable {
   }
 }
 
+// Batch-local. Keep only words that occur in the selected titles. Discard
+// the source tokens immediately, even on very large sites.
+struct IncomingTerms {
+  private let matches: [Set<String>]
+  init(_ articles: [Post], targets: [Post]) throws {
+    let needed = Set(targets.flatMap { LinkPlan.words($0.title) }.filter(LinkPlan.substantial))
+    matches = try articles.map { article in
+      try Task.checkCancellation()
+      return needed.intersection(LinkPlan.words(article.body))
+    }
+  }
+  func hits(_ keys:Set<String>, at index:Int) -> Int {
+    keys.intersection(matches[index]).count
+  }
+}
+
 struct Preflight {
   let site: Site
   let selected: [Post]
@@ -197,13 +213,16 @@ struct Preflight {
 
   func candidates() async throws -> [PublishEdit] {
     var edits = [PublishEdit]()
-    let published = older.filter { site.isArticle($0.path) && Self.published($0) }
+    let published = enabled.isDisjoint(with:[.incoming,.outgoing]) ? [] :
+      older.filter { site.isArticle($0.path) && Self.published($0) }
+    let index = enabled.contains(.incoming) && selected.count > 1
+      ? try IncomingTerms(published,targets:selected) : nil
     for post in selected {
       try Task.checkCancellation()
       if enabled.contains(.prose) { edits += try await prose(post) }
       guard site.isArticle(post.path), Self.published(post) else { continue }
       for kind in [PublishCheck.outgoing, PublishCheck.incoming] where enabled.contains(kind) {
-        edits += try linkOptions(post, older: published, kind: kind, excluding: edits)
+        edits += try linkOptions(post, older: published, kind: kind, excluding: edits, index:index)
       }
     }
     return edits
@@ -431,8 +450,7 @@ struct PolishSheet: View {
           Button("Jev via TypeSafe…") { confirmJev = true }
         } label: {
           Text(engine.rawValue)
-        }
-        .fixedSize().accessibilityLabel("Review engine")
+        }.foldMenu().accessibilityLabel("Review engine")
         Spacer()
         let actionable = (results ?? []).filter { $0.advice == nil }
         Button(actionable.isEmpty ? "Close" : "Cancel") { dismiss() }.keyboardShortcut(
@@ -453,7 +471,7 @@ struct PolishSheet: View {
               issue = error.localizedDescription
               accepted = []
             }
-          }.buttonStyle(.borderedProminent).tint(.indigo)
+          }.buttonStyle(.foldPrimary)
             .help(
               "Checked changes are accepted. Unchecked suggestions count as skipped for this site.")
         }

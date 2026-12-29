@@ -459,12 +459,12 @@ struct AssistantPanel: View {
           Button(t.allowShorter ? "Replace with shorter edit" : "Apply edit") {
             m.accept(t)
             review = nil
-          }.keyboardShortcut(.defaultAction)
+          }.buttonStyle(.foldPrimary).keyboardShortcut(.defaultAction)
         } else {
           Text("Draft changed. Quote the current passage and try again.")
         }
       }
-    }.buttonStyle(.automatic).padding(24).frame(width: 650, height: 480)
+    }.buttonStyle(.foldSecondary).padding(24).frame(width: 650, height: 480)
   }
   var full: Bool { chat.fullOverride ?? m.settings.full }
   var voice: Bool {
@@ -676,13 +676,17 @@ struct ContextPicker: View {
     }.padding(16).frame(width: 330, height: 390).task {
       for site in m.sites {
         do {
-          let posts = try await Task.detached { try Git(site).posts() }.value
-          for p in posts where site != m.site || p.path != m.post.path {
-            let d = try m.store.draft(site, p.path)
-            refs.append(
-              Reference(
-                site: site, post: d != nil && d?.base != d?.text ? Post(p.path, d!.text) : p))
-          }
+          let posts = try await m.repositories.posts(site)
+          let store = m.store
+          let rows = try await Task.detached {
+            try posts.map { p in
+              let draft = try store.draft(site,p.path)
+              let value = draft.flatMap { $0.base != $0.text ? Post(p.path,$0.text) : nil }
+              return Reference(site:site,post:value ?? p)
+            }
+          }.value
+          guard !Task.isCancelled else { return }
+          refs += rows.filter { site != m.site || $0.post.path != m.selected?.path }
         } catch { chat.notice = error.localizedDescription }
       }
     }

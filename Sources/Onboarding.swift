@@ -91,7 +91,7 @@ struct Onboarding: View {
                 "See milestones", m.profileOnly ? "Save profile" : "Open voice studio",
               ][step]
             ) { advance() }
-            .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+            .buttonStyle(.foldPrimary).keyboardShortcut(.defaultAction)
             .disabled(
               (step == 0 && address.isEmpty) || (step == 1 && folders.isEmpty)
                 || (step == 2 && samples.isEmpty)

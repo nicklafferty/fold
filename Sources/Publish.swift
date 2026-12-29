@@ -249,7 +249,7 @@ struct PushSheet: View {
         HStack {
           Spacer()
           Button("View & Merge on GitHub") { if NSWorkspace.shared.open(completed) { dismiss() } }
-            .buttonStyle(MergeButtonStyle())
+            .buttonStyle(.foldMerge)
             .keyboardShortcut(.defaultAction)
         }.onExitCommand { dismiss() }
       } else {
@@ -269,7 +269,7 @@ struct PushSheet: View {
           Button(login != nil ? "Create pull request" : checking ? "Checking GitHub…" :
                   pending == nil ? "Push & open GitHub" : "Finish on GitHub") {
             submit(web: login == nil)
-          }.keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent).tint(.indigo)
+          }.keyboardShortcut(.defaultAction).buttonStyle(.foldPrimary)
             .disabled(working || checking || checked.isEmpty ||
               title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
@@ -351,17 +351,5 @@ struct PushSheet: View {
         DiffView(before: item.draft.base, after: item.post.text).frame(height: 128)
       }
     }.padding(9).background(look.canvas, in: RoundedRectangle(cornerRadius: 7))
-  }
-}
-
-
-private struct MergeButtonStyle: ButtonStyle {
-  func makeBody(configuration: Configuration) -> some View {
-    configuration.label
-      .font(.system(size: 13, weight: .semibold))
-      .foregroundStyle(.white)
-      .padding(.horizontal, 14).frame(height: 30)
-      .background(Color(red: 0.43, green: 0.28, blue: 0.82), in: RoundedRectangle(cornerRadius: 8))
-      .opacity(configuration.isPressed ? 0.78 : 1)
   }
 }

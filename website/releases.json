@@ -1,4 +1,13 @@
 [
+  ["0.6.5", "2026-12-29", "Read rewrites in context", [
+    "Scroll through the whole article while you compare rewrites. Use the arrow keys to switch between suggestions, or choose Original to see what you wrote.",
+    "Turn on All versions to read suggestions side by side. Both views show the model names unless you choose a blind comparison.",
+    "Switch posts and save long drafts faster. Fold reuses the editor and updates your voice profile in the background.",
+    "Buttons and menus now share the same spacing and styling across Paper, Studio and Midnight."
+  ], [
+    ["before", "The previous comparison showed removed and added text in a small panel over the draft."],
+    ["after", "A rewrite appears in the article with model names above it and an All versions toggle."]
+  ]],
   ["0.6.4", "2026-12-29", "Compare rewrites straight from chat", [
     "Highlight one or more paragraphs together and choose Compare models from the arrow beside Send. Review the selection and use the suggested rewrite instruction or type your own.",
     "Chat shows whether Evals is on and whether model names are hidden. Click × to go back to a single model.",

@@ -39,3 +39,7 @@ Use a 51 point toolbar with a 2 point active underline. Keep search above the li
 
 ## Writing styles
 Paper uses a warm canvas, Georgia body, Baskerville headings and a rust accent. Studio uses Profound's white and gray palette and Inter. Midnight is the default and uses a charcoal background, monospaced manuscript and dense file list. The library and commands keep the same positions across styles. Long sentences get underlines, leaving fills for individual words.
+
+## Action buttons
+
+Use the inherited Fold secondary style for ordinary sheet actions and `.buttonStyle(.foldPrimary)` for the main action. Keep the purple `.foldMerge` for the GitHub handoff. Use `.foldMenu()` for dropdowns beside actions. These share a 30 pt minimum height, 11 pt horizontal padding and 7 pt corners. Keep toolbar icons, tabs, links and selectable rows lightweight. The visual suite covers the menu, Close, primary and disabled controls in Paper, Studio and Midnight.

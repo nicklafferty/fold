@@ -98,7 +98,7 @@ struct Desk: View {
       .onChange(of: m.site) { choosingSite = false }
       .onChange(of: m.allSites) { choosingSite = false }
       .padding(.horizontal, 19).frame(height: 44)
-      LibraryList(m: m, look: look)
+      LibraryList(m: m, look: look).equatable()
       Divider()
       HStack {
         Image(systemName: "arrow.triangle.branch")
@@ -250,11 +250,11 @@ struct Desk: View {
           }
           Manuscript(
             text: Binding(
-              get: { source ? m.draft.text : String(m.draft.text.dropFirst(m.prefix.count)) },
-              set: { m.edit((source ? "" : m.prefix) + $0) }), source: source,
+              get: { source ? m.draft.text : m.post.body },
+              set: { m.edit((source ? "" : m.prefix) + $0, typing:true) }), source: source,
             model: m, chat: m.chat, look: look, highlight: m.highlights, style: m.highlightStyle, stats: m.stats, analyzed: m.analyzed
           )
-          .id(m.site.slug + p.path + (source ? "source" : "write"))
+          .id(source)
         }.frame(maxWidth: source ? .infinity : look == .paper ? 666 : look == .studio ? 700 : 780)
           .padding(.horizontal, m.assistant || m.mode == .split ? 18 : 32).frame(
             minWidth: 280, maxWidth: .infinity)
@@ -351,7 +351,7 @@ struct Desk: View {
               AssistantPanel(m: m, chat: m.chat, look: look).id(m.site.name + m.post.path).frame(
                 width: 348)
             }
-          }
+          }.modifier(EvalLayer(model:m,chat:m.chat,look:look))
         } else {
           Spacer()
           if !m.busy { Button("Connect GitHub repository…") { m.setup() }.controlSize(.large) }
@@ -426,7 +426,7 @@ struct Desk: View {
   }
   var body: some Scene {
     Window("Fold", id: "folio") {
-      Desk(m: model).onAppear { model.start() }
+      Desk(m: model).buttonStyle(.foldSecondary).onAppear { model.start() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
           model.checkForMerges()
         }
@@ -438,7 +438,7 @@ struct Desk: View {
         }
         .onReceive(
           NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)
-        ) { _ in model.save(true) }
+        ) { _ in model.save(true); model.voiceWriter.flush() }
         .onDisappear { model.save(true) }
     }.defaultSize(width: 1220, height: 830).commands {
       SiteCommands(m: model)

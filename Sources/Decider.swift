@@ -395,12 +395,12 @@ struct DeciderSetup: View {
             message = ""
           }
         } else if available {
-          Button(action) { test() }.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+          Button(action) { test() }.buttonStyle(.foldPrimary).keyboardShortcut(.defaultAction)
         } else if requirement == nil {
           Button("Download Decider") {
             NSWorkspace.shared.open(
               URL(string: "https://macos-download.perplexity.ai/Decider.dmg")!)
-          }.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+          }.buttonStyle(.foldPrimary).keyboardShortcut(.defaultAction)
         }
       }
       if ready == nil || !available || !message.isEmpty {

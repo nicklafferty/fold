@@ -91,10 +91,18 @@ import WebKit
       let rich = try await mirrored()
       precondition(rich == "A bold example")
       let replace = (editor.string as NSString).range(of: "Quick test sentence")
+      let editStart = Date()
       editor.insertText("Live preview sentence", replacementRange: replace)
-      try await Task.sleep(for: .milliseconds(160))
-      let live = try await web.evaluateJavaScript("document.body.innerText.includes('Live preview sentence')") as? Bool
-      guard live == true else { throw Failure("No immediate edit in preview") }
+      var live = false
+      for _ in 0..<32 {
+        if try await web.evaluateJavaScript("document.body.innerText.includes('Live preview sentence')") as? Bool == true {
+          live = true
+          break
+        }
+        try await Task.sleep(for:.milliseconds(5))
+      }
+      guard live else { throw Failure("No immediate edit in preview") }
+      print("Plain text visible ms",Date().timeIntervalSince(editStart)*1000)
       editor.insertText("Quick test sentence", replacementRange: (editor.string as NSString).range(of: "Live preview sentence"))
       print("Mirrored selection, Markdown, clearing and live edits passed")
       let css = try await web.evaluateJavaScript("document.styleSheets.length") as! Int

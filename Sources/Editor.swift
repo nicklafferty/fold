@@ -27,9 +27,11 @@ struct Analysis {
     let skip = Self.ignore.matches(in: s, range: range).map { $0.range }
     words = s.split(whereSeparator: { $0.isWhitespace }).count
     for mark in Mark.allCases {
+      var cursor = 0
       marks[mark] = Self.rules[mark.rawValue].matches(in: s, range: range).compactMap {
         let r = $0.range
-        if skip.contains(where: { $0.location <= r.location && NSMaxRange($0) >= NSMaxRange(r) }) {
+        while cursor < skip.count && NSMaxRange(skip[cursor]) <= r.location { cursor += 1 }
+        if cursor < skip.count, skip[cursor].location <= r.location, NSMaxRange(skip[cursor]) >= NSMaxRange(r) {
           return nil
         }
         if mark == .long
@@ -171,7 +173,7 @@ struct Manuscript: NSViewRepresentable {
     }
     func place(_ view: NSTextView) {
       let m = owner.model
-      let turn = m.inlineProposal(in: owner.chat)
+      let turn = owner.chat.evaluation?.pending == true ? nil : m.inlineProposal(in: owner.chat)
       if turn?.id != placed {
         placed = turn?.id
         mapped = nil
@@ -179,7 +181,11 @@ struct Manuscript: NSViewRepresentable {
       inline.update(view, turn: turn, model: m, look: owner.look,
                     offset: owner.source ? m.post.meta.utf16.count : 0)
     }
+    var session: UUID?
     var lastLook: Look?
+    // Only headings and strong emphasis affect fonts. Both are line-local.
+    // Track the edited paragraphs until analysis catches up.
+    var changedLines: NSRange?
     var lastStyled: String?
     var lastHighlight: Bool?
     var lastStyle: HighlightStyle?
@@ -254,6 +260,15 @@ struct Manuscript: NSViewRepresentable {
     private var edit: [String: Any]?
     func textView(_ view: NSTextView, shouldChangeTextIn range: NSRange, replacementString: String?) -> Bool {
       edit = nil
+      if let value = replacementString, range.location != NSNotFound,
+         NSMaxRange(range) <= view.string.utf16.count, lastStyled != nil {
+        let length = value.utf16.count
+        if let dirty = changedLines {
+          let start = min(dirty.location,range.location)
+          let end = max(NSMaxRange(dirty),NSMaxRange(range)) + length - range.length
+          changedLines = NSRange(location:start,length:end-start)
+        } else { changedLines = NSRange(location:range.location,length:length) }
+      } else { changedLines = nil; lastStyled = nil }
       guard owner.model.mode == .split, let value = replacementString, !view.hasMarkedText(),
         !value.contains(where: \.isNewline) else { return true }
       let ns = view.string as NSString
@@ -310,6 +325,16 @@ struct Manuscript: NSViewRepresentable {
   func updateNSView(_ scroll: NSScrollView, context: Context) {
     let view = scroll.documentView as! NSTextView
     context.coordinator.owner = self
+    let switched = context.coordinator.session != model.session
+    if switched {
+      context.coordinator.session = model.session
+      context.coordinator.lastStyled = nil
+      if view.hasMarkedText() { view.unmarkText() }
+      view.breakUndoCoalescing()
+      view.undoManager?.removeAllActions()
+      view.setSelectedRange(NSRange(location:0,length:0))
+      scroll.contentView.scroll(to:.zero)
+    }
     if context.coordinator.lastLook != look {
       view.backgroundColor = NSColor(look.canvas)
       view.insertionPointColor = NSColor(look.accent)
@@ -318,7 +343,7 @@ struct Manuscript: NSViewRepresentable {
       context.coordinator.lastLook = look
       context.coordinator.lastStyled = nil
     }
-    if source, view.string != text, !view.hasMarkedText(),
+    if !switched, source, view.string != text, !view.hasMarkedText(),
        ModifiedDate.stamp(view.string, base: model.draft.base, site: model.site, path: model.post.path) == text {
       // Change just the automatic date, leaving the source editor's selection and undo history intact.
       let before = Post("", view.string).meta
@@ -334,29 +359,38 @@ struct Manuscript: NSViewRepresentable {
         view.didChangeText()
       }
     }
-    if view.string != text {
+    if !view.string.utf8.elementsEqual(text.utf8) {
+      context.coordinator.lastStyled = nil
       view.string = text
       view.undoManager?.removeAllActions()
     }
     defer { context.coordinator.place(view) }
-    guard !source, analyzed == text, let layout = view.layoutManager else { return }
+    guard !source, let layout = view.layoutManager else { return }
+    let current = analyzed.utf8.elementsEqual(text.utf8)
+    guard current || switched else { return }
     let delegate = context.coordinator
     let ids = model.reviewMarks.map(\.id)
     guard delegate.lastStyled != text || delegate.lastHighlight != highlight || delegate.marked != ids
       || delegate.lastStyle != style else { return }
     delegate.lastStyle = style
     delegate.marked = ids
-    delegate.lastHighlight = highlight
+    delegate.lastHighlight = current ? highlight : nil
     let range = NSRange(location: 0, length: (text as NSString).length)
     layout.removeTemporaryAttribute(.underlineStyle, forCharacterRange: range)
     layout.removeTemporaryAttribute(.underlineColor, forCharacterRange: range)
     layout.removeTemporaryAttribute(.backgroundColor, forCharacterRange: range)
     if delegate.lastStyled != text, !view.hasMarkedText(), let storage = view.textStorage {
+      var fontRange = range
+      if delegate.lastStyled != nil, let changed = delegate.changedLines,
+         NSMaxRange(changed) <= range.length {
+        fontRange = (text as NSString).lineRange(for:changed)
+      }
+      delegate.changedLines = nil
       delegate.lastStyled = text
       storage.beginEditing()
-      storage.addAttribute(.font, value: look.font, range: range)
+      storage.addAttribute(.font, value: look.font, range: fontRange)
       for match in (try! NSRegularExpression(pattern: #"(?m)^#{1,6} .+$|\*\*[^*\n]+\*\*"#)).matches(
-        in: text, range: range)
+        in: text, range: fontRange)
       {
         let heading = (text as NSString).character(at: match.range.location) == 35
         storage.addAttribute(
@@ -375,7 +409,7 @@ struct Manuscript: NSViewRepresentable {
       layout.addTemporaryAttribute(
         .foregroundColor, value: NSColor(look.subtle), forCharacterRange: match.range(at: 2))
     }
-    if highlight {
+    if current && highlight {
       let tint = style.tint(look)
       (layout as? WritingLayoutManager)?.wordColors = Mark.allCases.filter { $0 != .long && style.shows($0) }.map(style.color)
       (layout as? WritingLayoutManager)?.sentenceTint = style.shows(.long) ? tint : nil

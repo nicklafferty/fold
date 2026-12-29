@@ -5,7 +5,8 @@ import WebKit
 @main @MainActor struct Capture {
   static let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
   static let tour = CommandLine.arguments.contains("--tour")
-  static let output = root.appendingPathComponent(tour ? ".build/tour" : ".build/visual/actual")
+  static let retina = CommandLine.arguments.contains("--retina")
+  static let output = root.appendingPathComponent(retina ? ".build/retina" : tour ? ".build/tour" : ".build/visual/actual")
   static var entries = [[String: String]]()
   static let date = Date(timeIntervalSince1970: 1_781_956_800)
   static let profile =
@@ -61,6 +62,8 @@ import WebKit
     _ key: String, _ title: String, _ view: V, _ w: Int, _ h: Int, look: Look = .midnight,
     engine: String = "Chat", web: Model? = nil, alert: (() -> Void)? = nil
   ) async throws {
+    if retina && !["chat-eval-named","chat-eval-all-named","chat-images","live-astro","write-highlights","chat-quote","voice-results","site-picker","library-working","git-confirm","git-history","git-edits"].contains(key) { return }
+    let scale = retina ? (w >= 1000 || w < 400 ? 2 : 3) : 1
     guard !entries.contains(where: { $0["id"] == key }) else { throw Failure("Duplicate " + key) }
     let domain = "FolioVisual." + UUID().uuidString
     let defaults = UserDefaults(suiteName: domain)!
@@ -73,7 +76,7 @@ import WebKit
     defaults.set(engine, forKey: "folio.link.engine")
     defaults.set(Provider.codex.rawValue, forKey: "provider")
     let content = AnyView(
-      view.defaultAppStorage(defaults).environment(
+      view.buttonStyle(.foldSecondary).defaultAppStorage(defaults).environment(
         \.colorScheme, look == .midnight ? .dark : .light
       ).frame(width: CGFloat(w), height: CGFloat(h)).background(look.canvas))
     let host = NSHostingView(rootView: content)
@@ -135,20 +138,24 @@ import WebKit
       if key.hasPrefix("live-") && page.url?.scheme != "folio-site" {
         throw Failure("Expected template " + web.prepared.queue.issue)
       }
+      let config = WKSnapshotConfiguration()
+      if retina { config.snapshotWidth = NSNumber(value:Double(page.bounds.width)*Double(scale)/Double(window.backingScaleFactor)) }
       layer = (
-        try await page.takeSnapshot(configuration: nil), host.convert(page.bounds, from: page)
+        try await page.takeSnapshot(configuration: config), host.convert(page.bounds, from: page)
       )
     }
     let width = Int(target.bounds.width.rounded())
     let height = Int(target.bounds.height.rounded())
     let bitmap = NSBitmapImageRep(
-      bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height, bitsPerSample: 8,
+      bitmapDataPlanes: nil, pixelsWide: width * scale, pixelsHigh: height * scale, bitsPerSample: 8,
       samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
       bytesPerRow: 0, bitsPerPixel: 0)!
+    bitmap.size = target.bounds.size
     target.cacheDisplay(in: target.bounds, to: bitmap)
     if let (img, r) = layer {
       NSGraphicsContext.saveGraphicsState()
       NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: bitmap)
+      NSGraphicsContext.current?.cgContext.scaleBy(x:CGFloat(scale),y:CGFloat(scale))
       let rect = NSRect(
         x: r.minX, y: target.isFlipped ? CGFloat(height) - r.maxY : r.minY, width: r.width,
         height: r.height)
@@ -281,6 +288,12 @@ import WebKit
           ? "Repository unavailable. Check the address and your GitHub access." : "",
         goals: progress)
       try await render("setup-" + key, title, view, 812, 572)
+    }
+    if retina {
+      let chooser = Model()
+      chooser.sites = Site.all
+      chooser.unpushed = [Site.all[0]:["a","b","c","d"],Site.all[1]:["e"]]
+      try await render("site-picker","Choose a site", VStack { SiteChoices(m:chooser) { _ in } }.padding(10),258,146)
     }
     flow = "Find a post"
     try await desk("library-all", "Browse the blog")
@@ -450,6 +463,8 @@ import WebKit
       }
       chat.evaluation = round
       try await desk(blind ? "chat-eval-blind" : "chat-eval-named","Compare rewrites inline")
+      chat.evaluation?.showAll = true
+      try await desk(blind ? "chat-eval-all-blind" : "chat-eval-all-named","Read all versions together",.paper,1420,820)
       chat.evaluation = nil
     }
     chat.evalsEnabled = false
@@ -688,6 +703,15 @@ import WebKit
     let edits = try await Preflight(site: Site.all[0], selected: [newArticle], older: [previous],
       enabled: Set(PublishCheck.allCases), port: nil).run()
     guard edits.count == 3 else { throw Failure("Missing publish review examples") }
+    for theme in Look.allCases {
+      let actions = HStack(spacing:12) {
+        Menu { Button("Local rules") {} } label: { Text("Decider on this Mac") }.foldMenu()
+        Button("Close") {}
+        Button("Apply") {}.buttonStyle(.foldPrimary)
+        Button("Apply") {}.buttonStyle(.foldPrimary).disabled(true)
+      }
+      try await render("buttons-" + theme.rawValue.lowercased(),"Review controls " + theme.rawValue,actions,520,78,look:theme)
+    }
     let polishModel = Model()
     polishModel.store = m.store
     polishModel.site = Site.all[0]

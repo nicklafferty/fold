@@ -149,8 +149,8 @@ struct Git {
       "refs/heads/" + site.branch + ":" + ref,
     ])
   }
-  func markdown() throws -> [(String, String)] {
-    let rows = try run(["ls-tree", "-rz", ref]).split(separator: "\0")
+  func markdown(at commit:String? = nil) throws -> [(String, String)] {
+    let rows = try run(["ls-tree", "-rz", commit ?? ref]).split(separator: "\0")
     var files: [(String, String)] = []
     for row in rows where row.hasPrefix("100644 ") {
       let parts = row.split(separator: "\t", maxSplits: 1)
@@ -172,8 +172,8 @@ struct Git {
     }
     return files
   }
-  func posts() throws -> [Post] {
-    let files = try markdown().filter { site.contains($0.0) }
+  func posts(at commit:String? = nil) throws -> [Post] {
+    let files = try markdown(at:commit).filter { site.contains($0.0) }
     guard !files.isEmpty else { return [] }
     let input = files.map { $0.1 + "\n" }.joined()
     if site.managed {
@@ -191,7 +191,7 @@ struct Git {
       }
     }
     let bytes = Array(
-      try run(["cat-file", "--batch"], input: files.map { $0.1 + "\n" }.joined()).utf8)
+      try self.bytes(["cat-file", "--batch"], input: input))
     var i = 0
     var result: [Post] = []
     for (path, _) in files {
@@ -199,7 +199,10 @@ struct Git {
         let n = Int(String(decoding: bytes[i..<e], as: UTF8.self).split(separator: " ").last!),
         e + n + 1 < bytes.count
       else { throw Failure("Could not read " + path) }
-      result.append(Post(path, String(decoding: bytes[(e + 1)..<(e + 1 + n)], as: UTF8.self)))
+      guard let text = String(bytes:bytes[(e + 1)..<(e + 1 + n)],encoding:.utf8) else {
+        throw Failure("Expected UTF-8 Markdown.")
+      }
+      result.append(Post(path,text))
       i = e + n + 2
     }
     return result.sorted { $0.date == $1.date ? $0.title < $1.title : $0.date > $1.date }
@@ -318,17 +321,23 @@ struct Store {
         try JSONDecoder().decode(Revision.self, from: Data(contentsOf: $0))
       }.sorted { $0.time > $1.time }
   }
-  func record(_ r: Revision) throws {
+  func appendRevision(_ r: Revision) throws {
     try save(r, "Revisions/" + UUID().uuidString + ".json")
+  }
+  func record(_ r: Revision) throws {
+    try appendRevision(r)
     try writeProfile(history())
   }
-  func writeProfile(_ revisions: [Revision]) throws {
-    var counts: [String: Int] = [:]
-    var examples: [String] = []
-    for r in revisions where r.author == nil {
+  struct Contribution {
+    let time: Date
+    var pattern: String?
+    var example: String?
+    init(_ r: Revision) {
+      time = r.time
+      guard r.author == nil else { return }
       let old = Post(r.path, r.before).body
       let new = Post(r.path, r.after).body
-      if old == new { continue }
+      if old == new { return }
       let lines = Revision(time: r.time, site: r.site, path: r.path, before: old, after: new)
         .changes
       let removed = lines.filter { $0.hasPrefix("- ") && $0.count > 2 }
@@ -343,18 +352,26 @@ struct Store {
         let x = a.dropFirst(prefix).dropLast(suffix)
         let y = b.dropFirst(prefix).dropLast(suffix)
         if !x.isEmpty && x.count <= 6 && y.count <= 6 {
-          counts[
-            x.joined(separator: " ") + " → " + (y.isEmpty ? "(delete)" : y.joined(separator: " ")),
-            default: 0] += 1
+          pattern = x.joined(separator: " ") + " → " + (y.isEmpty ? "(delete)" : y.joined(separator: " "))
         }
       }
-      if examples.count < 30 && !removed.isEmpty && !added.isEmpty {
-        examples.append(
-          "## " + r.site + " / " + r.path + "\n\n"
-            + String((removed + added).joined(separator: "\n").prefix(3000)))
+      if !removed.isEmpty && !added.isEmpty {
+        example = "## " + r.site + " / " + r.path + "\n\n"
+          + String((removed + added).joined(separator: "\n").prefix(3000))
       }
     }
-    let patterns = counts.filter { $0.value >= 2 }.sorted { $0.value > $1.value }.map {
+  }
+  func writeProfile(_ revisions: [Revision]) throws {
+    try renderProfile(revisions.map(Contribution.init))
+  }
+  func renderProfile(_ entries: [Contribution]) throws {
+    var counts: [String: Int] = [:]
+    var examples: [String] = []
+    for entry in entries {
+      if let key = entry.pattern { counts[key,default:0] += 1 }
+      if examples.count < 30, let sample = entry.example { examples.append(sample) }
+    }
+    let patterns = counts.filter { $0.value >= 2 }.sorted { $0.value == $1.value ? $0.key < $1.key : $0.value > $1.value }.map {
       "- \($0.key) (\($0.value) edits)"
     }
     let guide =
