@@ -191,14 +191,34 @@ final class WritingView: NSTextView {
       self.savedInk = nil
     }
   }
+  // AppKit includes paragraph spacing in the insertion rect. Keep the ink
+  // within the font's line and leave the text layout and hit testing alone.
+  func writingCaret(in rect: NSRect) -> NSRect {
+    guard !hasMarkedText(), rect.height > 0,
+      let face = (typingAttributes[.font] as? NSFont) ?? font else { return rect }
+    let height = min(rect.height, ceil(face.pointSize))
+    let line = min(rect.height, ceil(face.ascender - face.descender))
+    let index = selectedRange().location
+    guard let text = textStorage?.mutableString else { return rect }
+    let atEnd = index == text.length || (index < text.length && text.character(at: index) == 10)
+    let gap: CGFloat = atEnd && index > 0 && text.character(at: index - 1) != 10 ? 1.5 : 0
+    let scale = window?.backingScaleFactor ?? 1
+    return NSRect(x: ((rect.minX + gap) * scale).rounded() / scale,
+                  y: rect.minY + max(0, floor((line - height) / 2)),
+                  width: 1, height: height)
+  }
+
+  override func drawInsertionPoint(in rect: NSRect, color: NSColor, turnedOn flag: Bool) {
+    super.drawInsertionPoint(in: writingCaret(in: rect), color: color, turnedOn: flag)
+  }
+
   private func caretRect() -> NSRect? {
     guard let window, selectedRange().length == 0, selectedRanges.count == 1, !hasMarkedText()
     else { return nil }
     let screen = firstRect(forCharacterRange: selectedRange(), actualRange: nil)
     let rect = convert(window.convertFromScreen(screen), from: nil)
     guard rect.height > 0, visibleRect.contains(rect.origin) else { return nil }
-    return NSRect(
-      x: rect.minX.rounded(), y: rect.minY.rounded(), width: 2, height: rect.height.rounded())
+    return writingCaret(in: NSRect(x: rect.minX, y: rect.minY, width: 2, height: rect.height))
   }
   override func performKeyEquivalent(with event: NSEvent) -> Bool {
     // Override Use Selection for Find only when the manuscript has focus.
@@ -229,7 +249,7 @@ final class WritingView: NSTextView {
     }
     let bar = CALayer()
     bar.frame = next
-    bar.cornerRadius = 1
+    bar.cornerRadius = next.width / 2
     bar.backgroundColor = insertionPointColor.cgColor
     savedInk = insertionPointColor
     insertionPointColor = .clear
@@ -436,7 +456,8 @@ struct Manuscript: NSViewRepresentable {
   func makeNSView(context: Context) -> NSScrollView {
     let scroll = WritingView.scrollableTextView()
     let view = scroll.documentView as! NSTextView
-    if !source { view.textContainer?.replaceLayoutManager(WritingLayoutManager()) }
+    // Use the same insertion-point drawing path in Source and Write.
+    view.textContainer?.replaceLayoutManager(source ? NSLayoutManager() : WritingLayoutManager())
     view.wantsLayer = true
     view.isRichText = false
     view.allowsUndo = true

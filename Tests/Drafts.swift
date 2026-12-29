@@ -971,6 +971,22 @@ extension Drafts {
     }
     checkSpacing()
     let accepted = "blue 🍎 green."
+    for font in Look.allCases.map({ $0.font }) + [NSFont.monospacedSystemFont(ofSize: 14, weight: .regular)] {
+      let probe = WritingView(frame: NSRect(x: 0, y: 0, width: 300, height: 100))
+      probe.font = font
+      probe.string = "one place\nmore"
+      probe.setSelectedRange(NSRange(location: 9, length: 0))
+      let ink = probe.writingCaret(in: NSRect(x: 75, y: 0, width: 2, height: 28))
+      precondition(ink.height == ceil(font.pointSize) && ink.width == 1 && ink.minX > 75)
+    }
+    let writing = view as! WritingView
+    let line = NSRect(x: 80, y: 10, width: 2, height: 28)
+    writing.setSelectedRange(NSRange(location: accepted.utf16.count, length: 0))
+    let end = writing.writingCaret(in: line)
+    precondition(end.height == 18 && end.width == 1 && end.minX > line.minX && end.maxY <= line.maxY - 7)
+    writing.setSelectedRange(NSRange(location: 2, length: 0))
+    precondition(writing.writingCaret(in: line).minX == line.minX)
+    writing.setSelectedRange(NSRange(location: accepted.utf16.count, length: 0))
     precondition(manager.canUndo && view.string == accepted)
     view.insertText("!", replacementRange: NSRange(location: accepted.utf16.count, length: 0))
     try await Task.sleep(for: .milliseconds(450))
