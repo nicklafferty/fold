@@ -1,7 +1,9 @@
 [
-  ["0.7.4", "2026-12-29", "A steadier command palette during setup", [
-    "Press ⌘K in the shortcut tour and the command list now slides into place without zooming. The search field and rows stay aligned as you use the arrow keys to explore commands."
-  ], "onboarding", ["shortcut-tour", "commands"]],
+  ["0.7.4", "2026-12-29", "Give your sites familiar names", [
+    "Click the pencil beside a site to give it a shorter name on this Mac. Fold looks for the site’s icon in its repository so you can recognize it at a glance. Your GitHub repository, drafts and history stay where they are.",
+    "Press ⌘K in the shortcut tour and the command list now slides into place without zooming. The search field and rows stay aligned as you use the arrow keys to explore commands.",
+    "The text cursor is now 50% wider in Paper, Studio and Midnight. Its height and distance from the last letter stay the same."
+  ], "onboarding", ["switch-sites", "shortcut-tour", "commands", "write"]],
   ["0.7.3", "2026-12-29", "Keep typing after a save", [
     "Long drafts respond faster when you start typing again. In a 12,000-word test draft on an M4 Mac, the median time to process and draw the first character after saving fell from 14.34 ms to 7.85 ms.",
     "On supported Hugo sites, press ⌘K in Write or Split and search for “embed”. Paste an X post, YouTube video or Spotify episode link and check the shortcode before you insert it. Fold shows the formats it recognizes in your project."

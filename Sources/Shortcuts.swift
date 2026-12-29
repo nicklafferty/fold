@@ -3,6 +3,7 @@ import SwiftUI
 struct ShortcutList: View {
   let look: Look
   let sites: [Site]
+  var names: [String:String] = [:]
   @State private var search = ""
 
   struct Section {
@@ -17,7 +18,7 @@ struct ShortcutList: View {
   var sections: [Section] {
     var siteRows = [("All sites", "⌘0")]
     for (index, site) in sites.prefix(9).enumerated() {
-      siteRows.append((site.name, "⌘\(index + 1)"))
+      siteRows.append((names[site.slug.lowercased()] ?? site.name, "⌘\(index + 1)"))
     }
     if sites.count < 9 { siteRows.append(("Switch sites in picker order", "⌘1–9")) }
     siteRows += [("Add new website", "⇧⌘O"), ("Refresh from GitHub", "⌘R")]

@@ -78,7 +78,7 @@ struct Desk: View {
       } label: {
         HStack(spacing: 10) {
           Bookplate(color: look.accent)
-          Text(m.allSites ? "All sites" : m.site.name).lineLimit(1).truncationMode(.middle).font(
+          Text(m.allSites ? "All sites" : m.displayName(m.site)).lineLimit(1).truncationMode(.middle).font(
             .custom("InterVariable", size: 14).weight(.semibold))
           Spacer()
           Image(systemName: "chevron.up.chevron.down").font(.system(size: 11)).foregroundStyle(
@@ -98,7 +98,7 @@ struct Desk: View {
             Label("Add new website", systemImage: "plus")
               .frame(maxWidth: .infinity, alignment: .leading).padding(7).contentShape(Rectangle())
           }.buttonStyle(.plain).actionPointer().foregroundStyle(look.accent)
-        }.frame(width: 238).padding(10)
+        }.frame(width: 298).padding(10)
       }
       .onChange(of: m.site) { choosingSite = false }
       .onChange(of: m.allSites) { choosingSite = false }
@@ -107,7 +107,7 @@ struct Desk: View {
       Divider()
       HStack {
         Image(systemName: m.site.offline ? "internaldrive" : "arrow.triangle.branch")
-        if m.allSites { Text(m.site.name).lineLimit(1).truncationMode(.middle) }
+        if m.allSites { Text(m.displayName(m.site)).lineLimit(1).truncationMode(.middle) }
         Text(m.site.branch).lineLimit(1)
         Spacer()
         if !m.allSites && m.query.isEmpty {

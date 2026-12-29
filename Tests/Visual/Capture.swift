@@ -336,7 +336,7 @@ import WebKit
       let chooser = Model()
       chooser.sites = Site.all
       chooser.unpushed = [Site.all[0]:["a","b","c","d"],Site.all[1]:["e"]]
-      try await render("site-picker","Choose a site", VStack { SiteChoices(m:chooser) { _ in } }.padding(10),258,146)
+      try await render("site-picker","Choose a site", VStack { SiteChoices(m:chooser) { _ in } }.padding(10),318,168)
     }
     m.firstPostTip = true
     try await desk("setup-editor", "Try the command shortcut on the first post")

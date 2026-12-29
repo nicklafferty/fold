@@ -556,6 +556,14 @@ extension Drafts {
       try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
       try "# First post\n\nHello".write(to: url, atomically: true, encoding: .utf8)
     }
+    let iconDir = repo.appendingPathComponent("website/public")
+    try FileManager.default.createDirectory(at: iconDir, withIntermediateDirectories: true)
+    let sampleIcon = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 64, pixelsHigh: 64,
+      bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+      bytesPerRow: 0, bitsPerPixel: 0)!
+    try sampleIcon.representation(using: .png, properties: [:])!.write(to: iconDir.appendingPathComponent("site.png"))
+    try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: iconDir.appendingPathComponent("site.png").path)
+    try Data("broken".utf8).write(to: repo.appendingPathComponent("favicon.png"))
     try git.run(["add", "."])
     try git.run(["-c","user.name=Fold","-c","user.email=test@example.org","commit","-m","Fixture"])
     try git.run(["update-ref", "refs/remotes/origin/main", "HEAD"])
@@ -595,12 +603,20 @@ extension Drafts {
     m.palette = false
     m.edit(m.post.text + " again")
     precondition(m.save(true))
+    precondition(SiteIcon.thumbnail(site)?.width == 40 && SiteIcon.thumbnail(.notebook) == nil)
+    m.renameSite(site, to: "  Fold 📝  ")
+    precondition(m.displayName(site) == "Fold 📝" && m.displayName(.notebook) == Site.notebook.name)
+    precondition(m.site == site && connections.read() == [site])
     let reopened = Model()
     reopened.connections = connections
     reopened.store = m.store
     reopened.start()
     for _ in 0..<500 where reopened.busy { try await Task.sleep(for:.milliseconds(10)) }
     precondition(!reopened.onboarding && reopened.post.body.hasSuffix("Hello again"))
+    precondition(reopened.displayName(site) == "Fold 📝" && reopened.site == site)
+    reopened.renameSite(site, to: site.name)
+    precondition(reopened.displayName(site) == site.name)
+    print("Picker icon fallback, rename, restored draft and name reset passed")
     let guided = Model()
     guided.connections = connections
     guided.store = Store(root: root.appendingPathComponent("guided"))
@@ -977,13 +993,13 @@ extension Drafts {
       probe.string = "one place\nmore"
       probe.setSelectedRange(NSRange(location: 9, length: 0))
       let ink = probe.writingCaret(in: NSRect(x: 75, y: 0, width: 2, height: 28))
-      precondition(ink.height == ceil(font.pointSize) && ink.width == 1 && ink.minX > 75)
+      precondition(ink.height == ceil(font.pointSize) && ink.width == 1.5 && ink.minX > 75)
     }
     let writing = view as! WritingView
     let line = NSRect(x: 80, y: 10, width: 2, height: 28)
     writing.setSelectedRange(NSRange(location: accepted.utf16.count, length: 0))
     let end = writing.writingCaret(in: line)
-    precondition(end.height == 18 && end.width == 1 && end.minX > line.minX && end.maxY <= line.maxY - 7)
+    precondition(end.height == 18 && end.width == 1.5 && end.minX > line.minX && end.maxY <= line.maxY - 7)
     writing.setSelectedRange(NSRange(location: 2, length: 0))
     precondition(writing.writingCaret(in: line).minX == line.minX)
     writing.setSelectedRange(NSRange(location: accepted.utf16.count, length: 0))

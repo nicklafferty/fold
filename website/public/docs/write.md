@@ -7,7 +7,7 @@ source: App.swift
 
 ## What it is
 
-Write gives the article body the full editing area and keeps the post title in the toolbar. The text cursor matches the font size in Paper, Studio and Midnight and leaves a small gap at the end of a line.
+Write gives the article body the full editing area and keeps the post title in the toolbar. The text cursor is 1.5 points wide. Its height matches the font size in Paper, Studio and Midnight. It leaves a small gap at the end of a line.
 
 ## How it works
 

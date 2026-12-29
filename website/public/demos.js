@@ -568,29 +568,51 @@ if (document.querySelector('.picks')) {
     render();
   });
   demo(one(document, '.sites'), (el) => {
-    const rows = all(el, 'div').slice(0, 3),
-      note = document.createElement('div');
-    note.className = 'sites-note';
-    note.setAttribute('role', 'status');
-    const buttons = rows.map((row, i) => {
-      const b = btn(
-        row.firstChild.textContent,
-        () => {
-          buttons.forEach((item) =>
-            item.setAttribute('aria-pressed', item === b),
-          );
-          note.textContent = [
-            '5 local changes',
-            '4 local changes',
-            '1 local change',
-          ][i];
-        },
-        'row',
-      );
-      b.append(one(row, 'span'));
-      return b;
-    });
-    el.replaceChildren(...buttons, note);
-    buttons[0].click();
+    const names = all(el, 'div').slice(0, 3).map(row => row.firstChild.textContent.trim());
+    const original = [...names];
+    let selected = 0;
+    function render(editing = -1) {
+      el.replaceChildren();
+      names.forEach((name, i) => {
+        const row = document.createElement('section');
+        if (editing === i) {
+          const input = entry('Site name', name);
+          const finish = (value) => {
+            if (!value.trim()) return;
+            names[i] = value.trim();
+            render();
+            el.querySelectorAll('.rename')[i - 1].focus();
+          };
+          input.addEventListener('keydown', event => {
+            if (event.key === 'Enter') { event.preventDefault(); finish(input.value); }
+            if (event.key === 'Escape') finish(name);
+          });
+          row.append(input, btn('Reset', () => finish(original[i])),
+            btn('Cancel', () => finish(name)), btn('Save', () => finish(input.value), 'primary'));
+          el.append(row);
+          input.focus();
+          input.select();
+          return;
+        }
+        const select = btn(name, () => {
+          selected = i;
+          render();
+          el.querySelectorAll('.row')[i].focus();
+        }, 'row');
+        select.setAttribute('aria-pressed', String(selected === i));
+        const hotkey = document.createElement('span');
+        hotkey.textContent = '⌘' + i;
+        select.append(hotkey);
+        row.append(select);
+        if (i) {
+          const rename = btn('✎', () => render(i), 'rename');
+          rename.setAttribute('aria-label', 'Rename ' + name);
+          rename.title = 'Rename site';
+          row.append(rename);
+        }
+        el.append(row);
+      });
+    }
+    render();
   });
 })();

@@ -350,7 +350,7 @@ struct CommandPalette: View {
         if let selected, let i = search.rows.firstIndex(of: selected) { search.index = i }
       } catch {
         if Task.isCancelled { return }
-        missingSites.append(site.name)
+        missingSites.append(model.displayName(site))
       }
     }
   }
@@ -375,7 +375,7 @@ struct CommandPalette: View {
             .foregroundStyle(selected ? look.accent : look.subtle)
           VStack(alignment: .leading, spacing: 4) {
             Text(verbatim: hit.title).lineLimit(1)
-            Text(verbatim: hit.site.name + "  ·  " + hit.route)
+            Text(verbatim: (model?.displayName(hit.site) ?? hit.site.name) + "  ·  " + hit.route)
               .font(.callout).foregroundStyle(look.subtle).lineLimit(1).truncationMode(.middle)
           }.frame(height: 52)
           Spacer()

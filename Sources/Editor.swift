@@ -205,7 +205,7 @@ final class WritingView: NSTextView {
     let scale = window?.backingScaleFactor ?? 1
     return NSRect(x: ((rect.minX + gap) * scale).rounded() / scale,
                   y: rect.minY + max(0, floor((line - height) / 2)),
-                  width: 1, height: height)
+                  width: 1.5, height: height)
   }
 
   override func drawInsertionPoint(in rect: NSRect, color: NSColor, turnedOn flag: Bool) {

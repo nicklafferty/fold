@@ -255,7 +255,7 @@ struct WritingSettings: View {
             }.disabled((rules.learned ?? "").isEmpty)
           }
         case .models: ModelSetupPage(look: look, selected: $provider, catalog: m.catalog)
-        case .shortcuts: ShortcutList(look: look, sites: m.sites)
+        case .shortcuts: ShortcutList(look: look, sites: m.sites, names: m.siteNames)
         case .appearance: AppearancePage(look: $look)
         case .highlights:
           HighlightSettings(style: $m.highlightStyle, look: look)

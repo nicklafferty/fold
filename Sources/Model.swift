@@ -75,6 +75,9 @@ enum Mode: String, CaseIterable {
     prepared.request(site, post, delay: delay)
   }
   @Published var firstPostTip = false
+  @Published var siteNames: [String: String] = [:]
+  var missingSiteIcons = Set<Site>()
+  var siteIcons: [Site: CGImage] = [:]
   var connections = RepositoryList()
   private var started = false
   func start() {
@@ -82,6 +85,7 @@ enum Mode: String, CaseIterable {
     started = true
     catalog.warm()
     warmEnabled = true
+    siteNames = connections.defaults.dictionary(forKey: "fold.siteNames") as? [String: String] ?? [:]
     sites = connections.read()
     site = sites.first ?? .empty
     if sites.isEmpty { setup() } else { load(site) }
@@ -332,6 +336,7 @@ enum Mode: String, CaseIterable {
         }
         shelf = try Shelf.read(store, target)
         site = target
+        if refresh { siteIcons[target] = nil; missingSiteIcons.remove(target) }
         embedCatalog = snapshot.embeds
         posts = list
         pendingReviews[target] = changes.reviews

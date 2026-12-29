@@ -546,3 +546,11 @@
   width: 1.35em;
   height: 1.35em;
 }
+.sites section { display:flex; align-items:center; flex-wrap:wrap; gap:3px; padding:3px 0 }
+.sites section .act.row { flex:1; min-width:0; overflow-wrap:anywhere }
+.sites section .row::before { content:'⊞'; width:18px; flex:none; text-align:center }
+.sites section:nth-child(2) .row::before { content:''; height:18px; background:center/contain no-repeat url('/fold.png') }
+.sites section:nth-child(3) .row::before { content:'F'; color:var(--page); background:var(--focus); border-radius:4px }
+.sites section .row span { margin-left:auto }
+.sites section .entry { width:100%; min-width:0; box-sizing:border-box; flex-basis:100% }
+.sites section .rename { font-size:18px; padding:4px 7px }

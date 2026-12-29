@@ -107,6 +107,7 @@ struct LibraryList: View, Equatable {
     let sites: [Site]
     let version, background: Int
     let selection: String?
+    let names: [String: String]
     let query: String
     let blogs, allSites, busy: Bool
     let dirty: Set<String>
@@ -118,7 +119,7 @@ struct LibraryList: View, Equatable {
     self.m = m
     self.look = look
     inputs = Inputs(site:m.site,sites:m.sites,version:m.libraryVersion,background:m.backgroundLibraryVersion,
-      selection:m.selected?.path,query:m.query,blogs:m.blogs,allSites:m.allSites,busy:m.busy,
+      selection:m.selected?.path,names:m.siteNames,query:m.query,blogs:m.blogs,allSites:m.allSites,busy:m.busy,
       dirty:m.dirty,unpushed:m.unpushed,shelf:m.shelf)
   }
   nonisolated static func == (lhs:Self,rhs:Self) -> Bool {
@@ -302,19 +303,19 @@ struct LibraryList: View, Equatable {
           } label: {
             HStack {
               Image(systemName: closedSites.contains(site) ? "chevron.right" : "chevron.down")
-              Text(site.name).lineLimit(1)
+              Text(m.displayName(site)).lineLimit(1)
               Spacer()
               Text(String(matches[i].count)).monospacedDigit()
             }.font(.system(size: 12, weight: .semibold)).padding(9).contentShape(Rectangle())
           }.buttonStyle(.plain)
-        } else { Text(site.name).font(.caption.bold()).padding(9) }
+        } else { Text(m.displayName(site)).font(.caption.bold()).padding(9) }
         if !terms.isEmpty || !closedSites.contains(site) {
           ForEach(matches[i]) { row in item(row, site, full: !terms.isEmpty) }
         }
       } else if failures.contains(site) {
-        Text("Couldn’t search " + site.name).font(.caption).padding(9)
+        Text("Couldn’t search " + m.displayName(site)).font(.caption).padding(9)
       } else if site != m.site && others[site] == nil {
-        Text("Indexing " + site.name + "…").font(.caption).padding(9)
+        Text("Indexing " + m.displayName(site) + "…").font(.caption).padding(9)
       }
     }
     if matches.allSatisfy(\.isEmpty) && sites.count == others.count + failures.count + 1 {
@@ -400,14 +401,48 @@ extension Store {
 struct SiteChoices: View {
   @ObservedObject var m: Model
   let choose: (Site?) -> Void
+  @State private var editing: Site?
+  @State private var name = ""
+  @FocusState private var focused: Bool
+
+  private func save(_ site: Site) {
+    guard !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+    m.renameSite(site, to: name)
+    editing = nil
+  }
 
   var body: some View {
     if m.sites.count > 1 {
-      choice(nil, number: 0)
+      choice(nil, number: 0).padding(.trailing, 28)
       Divider()
     }
     ForEach(Array(m.sites.enumerated()), id: \.element) { index, site in
-      choice(site, number: index + 1)
+      if editing == site {
+        VStack(alignment: .leading, spacing: 8) {
+          Text(site.name).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+          TextField("Site name", text: $name).focused($focused)
+            .onSubmit { save(site) }.onExitCommand { editing = nil }
+            .onAppear { focused = true }
+          HStack {
+            Button("Reset") { m.renameSite(site, to: site.name); editing = nil }.buttonStyle(.foldSecondary)
+            Spacer()
+            Button("Cancel") { editing = nil }.buttonStyle(.foldSecondary)
+            Button("Save") { save(site) }.buttonStyle(.foldPrimary)
+              .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+          }
+        }.padding(7)
+      } else {
+        HStack(spacing: 0) {
+          choice(site, number: index + 1)
+          Button {
+            name = m.displayName(site)
+            editing = site
+          } label: {
+            Image(systemName: "pencil").frame(width: 28, height: 28).contentShape(Rectangle())
+          }.buttonStyle(.plain).actionPointer().foregroundStyle(.secondary)
+            .help("Rename site").accessibilityLabel("Rename " + m.displayName(site))
+        }
+      }
     }
   }
 
@@ -416,7 +451,10 @@ struct SiteChoices: View {
     let count = site.map { m.changeCount($0) } ?? m.sites.reduce(0) { $0 + m.changeCount($1) }
     return Button { choose(site) } label: {
       HStack(spacing: 8) {
-        Text(site?.name ?? "All sites").lineLimit(1).truncationMode(.middle)
+        if let site { SiteBadge(site: site, model: m) }
+        else { Image(systemName: "square.grid.2x2").frame(width: 17).accessibilityHidden(true) }
+        Text(site.map { m.displayName($0) } ?? "All sites").lineLimit(1).truncationMode(.middle)
+          .help(site?.name ?? "All sites")
         Spacer(minLength: 2)
         if count > 0 {
           Text(String(count)).font(.system(size: 11, weight: .semibold).monospacedDigit())
@@ -445,7 +483,7 @@ struct SiteCommands: Commands {
         Divider()
       }
       ForEach(Array(m.sites.prefix(9).enumerated()), id: \.element) { index, site in
-        Button(site.name) { m.switchLibrary(to: site) }
+        Button(m.displayName(site)) { m.switchLibrary(to: site) }
           .keyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: .command)
           .disabled(!m.canSwitchSite)
       }
