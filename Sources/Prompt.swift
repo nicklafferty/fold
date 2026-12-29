@@ -229,7 +229,7 @@ extension Conversation {
     parts.append(
       rewrite
         ? "Return only replacement Markdown for "
-          + (quotes.isEmpty ? "the article body." : "quote 1. Other quotes give context.")
+          + (quotes.isEmpty ? "the article body." : "quote 1. Other quotes give context. Replace only the selected span, even a single word. Do not repeat surrounding text or add punctuation outside the selection.")
           + " No wrapper or explanation."
         : "Reply conversationally. If context is missing, say what you need.")
     reasons += labels.filter { $0 != "Voice.md" }

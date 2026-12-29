@@ -235,8 +235,11 @@ import WebKit
       let text = "They run agents in the background while they do something else."
       let range = (article.body as NSString).range(of: text)
       guard range.location != NSNotFound else { throw Failure("Missing quote") }
-      m.chat.add(Quote(text: text, range: range))
-      m.chat.request = "Make this more specific using the survey results."
+      let selection = Quote(text: text, range: range)
+      m.chat.turns = [Turn(provider: .codex, choice: EngineChoice(),
+        request: "Make this shorter. Keep the focus on what marketers do.",
+        quotes: [selection], sources: [], target: selection, snapshot: article.body,
+        answer: "They run agents while they work on other tasks.", complete: true)]
       try await desk("chat-quote", "Ask about the survey")
       m.assistant = false
       m.mode = .changes
@@ -393,7 +396,7 @@ import WebKit
     try await desk("chat-empty", "Start a conversation")
     let passage = "That was a pretty good sign I had a problem."
     let q = Quote(text: passage, range: (p.body as NSString).range(of: passage))
-    chat.add(q)
+    chat.select(q, in: p.body)
     chat.request = "Can you tighten this sentence?"
     try await desk("chat-quote", "Quote a passage without sending")
     chat.add(Quote.rendered("![Traffic chart](/images/chart.png)", body: p.body)!)
@@ -419,6 +422,8 @@ import WebKit
     turn.complete = true
     chat.turns = [turn]
     try await desk("chat-response", "Review a completed response")
+    chat.decide(turn, .declined)
+    try await desk("chat-declined", "Keep the original selection")
     var stopped = turn
     stopped.complete = false
     stopped.note = "Stopped"
@@ -435,8 +440,9 @@ import WebKit
     chat.notice = "The passage changed. Select it again."
     try await desk("chat-error", "Resolve a changed selection")
     chat.notice = ""
-    m.assistant = false
     m.accept(turn)
+    try await desk("chat-approved", "Approve a targeted edit")
+    m.assistant = false
     // Freeze the automatically generated date so tomorrow's captures still match.
     m.draft.text = ModifiedDate.stamp(m.draft.text, base: p.text, site: site, path: p.path,
       day: "2026-12-28")

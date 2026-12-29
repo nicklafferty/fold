@@ -163,19 +163,27 @@ enum Mode: String, CaseIterable {
     if captureSelection() { return }
     if assistant { assistant = false } else { perform(.chat) }
   }
+  func canApply(_ turn: Turn) -> Bool {
+    guard turn.decision == nil, turn.hasChange, let target = turn.target else { return false }
+    if let id = turn.threadID {
+      guard chat.id == id, chat.turns.contains(where: { $0.id == turn.id && $0.decision == nil })
+      else { return false }
+    }
+    let body = post.body
+    return turn.snapshot.utf8.elementsEqual(body.utf8) && target.matches(body)
+  }
   func accept(_ turn: Turn) {
-    guard turn.complete, let q = turn.target, turn.snapshot.utf8.elementsEqual(post.body.utf8),
-      q.matches(post.body), save(true)
+    guard canApply(turn), let q = turn.target, save(true)
     else { return }
     prefix = post.meta
     scope = q.range
     if mode != .split { mode = .write }
-    applyAI(turn.replacement)
+    if applyAI(turn.replacement) { chat.decide(turn, .applied) }
   }
-  func applyAI(_ replacement: String) {
+  @discardableResult func applyAI(_ replacement: String) -> Bool {
     let old = draft.text
     let replacementText = prefix + (post.body as NSString).replacingCharacters(in: scope, with: replacement)
-    guard replacementText != old else { return }
+    guard replacementText != old else { return false }
     let new = ModifiedDate.stamp(replacementText, base: draft.base, site: site, path: post.path)
     do {
       try store.record(
@@ -186,7 +194,11 @@ enum Mode: String, CaseIterable {
       prefix = post.meta
       save(false)
       analyze()
-    } catch { self.error = error.localizedDescription }
+      return true
+    } catch {
+      self.error = error.localizedDescription
+      return false
+    }
   }
   var pending: Task<Void, Never>?
   var session = UUID()

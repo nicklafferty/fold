@@ -115,6 +115,18 @@ final class StreamJob: @unchecked Sendable {
         "params": ["clientInfo": ["name": "folio", "version": "1.0", "title": "Fold"]],
       ])
     }
+    var standardSpeed = false
+    func startThread() throws {
+      var options: Object = [
+        "ephemeral": true, "cwd": dir.path, "approvalPolicy": "never", "sandbox": "read-only",
+        "config": ["features.shell_tool": false, "web_search": "disabled"],
+        "baseInstructions":
+          system,
+      ]
+      if !choice.model.isEmpty { options["model"] = choice.model }
+      if standardSpeed { options["serviceTier"] = NSNull() }
+      try send(["id": 2, "method": "thread/start", "params": options])
+    }
     var buffer = Data()
     var emitted = false
     while true {
@@ -171,8 +183,13 @@ final class StreamJob: @unchecked Sendable {
             if method == "item/agentMessage/delta" { delta = params["delta"] as? String }
             if method == "turn/completed", let turn = params["turn"] as? Object {
               guard turn["status"] as? String == "completed", emitted else {
-                throw Failure(
-                  (turn["error"] as? Object)?["message"] as? String ?? "Codex returned no answer.")
+                let message = (turn["error"] as? Object)?["message"] as? String ?? "Codex returned no answer."
+                if !emitted, !standardSpeed, message.contains("Fast mode isn't available") {
+                  standardSpeed = true
+                  try startThread()
+                  continue
+                }
+                throw Failure(message)
               }
               return
             }
@@ -182,14 +199,7 @@ final class StreamJob: @unchecked Sendable {
               try send(["id": 2, "method": "model/list", "params": Object()])
               continue
             }
-            var options: Object = [
-              "ephemeral": true, "cwd": dir.path, "approvalPolicy": "never", "sandbox": "read-only",
-              "config": ["features.shell_tool": false, "web_search": "disabled"],
-              "baseInstructions":
-                system,
-            ]
-            if !choice.model.isEmpty { options["model"] = choice.model }
-            try send(["id": 2, "method": "thread/start", "params": options])
+            try startThread()
           } else if catalog, obj["id"] as? Int == 2, let result = obj["result"] as? Object,
             let data = result["data"] as? [Object]
           {
@@ -202,6 +212,7 @@ final class StreamJob: @unchecked Sendable {
             var inputs: [Object] = [["type": "text", "text": prompt]]
             for ref in imageReferences ?? [] { inputs.append(["type": "localImage", "path": ref.path]) }
             var turn: Object = ["threadId": id, "input": inputs]
+            if standardSpeed { turn["serviceTier"] = NSNull() }
             if !choice.effort.isEmpty { turn["effort"] = choice.effort }
             try send(["id": 3, "method": "turn/start", "params": turn])
           }

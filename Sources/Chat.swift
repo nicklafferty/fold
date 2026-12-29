@@ -9,8 +9,9 @@ struct Quote: Identifiable {
   let id = UUID()
   let text: String
   let range: NSRange
+  var capturedBody: String? = nil
   func matches(_ body: String) -> Bool {
-    guard range.location != NSNotFound, let r = Range(range, in: body) else { return false }
+    guard capturedBody?.utf8.elementsEqual(body.utf8) != false, range.location != NSNotFound, let r = Range(range, in: body) else { return false }
     return body[r].utf8.elementsEqual(text.utf8)
   }
 }
@@ -26,6 +27,14 @@ struct Turn: Identifiable {
   var answer = ""
   var complete = false
   var note = ""
+  enum Decision { case applied, declined }
+  var decision: Decision? = nil
+  var threadID: UUID? = nil
+  var hasChange: Bool {
+    guard complete, note.isEmpty, let target,
+      !answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
+    return replacement != target.text
+  }
   var replacement: String {
     let a = answer.trimmingCharacters(in: .whitespacesAndNewlines)
     guard let s = target?.text, let start = s.firstIndex(where: { !$0.isWhitespace }),
@@ -52,6 +61,25 @@ struct Turn: Identifiable {
   func add(_ q: Quote) {
     if !quotes.contains(where: { $0.range == q.range && $0.text == q.text }) { quotes.append(q) }
     focus = UUID()
+  }
+  let id = UUID()
+  func select(_ quote: Quote, in body: String) {
+    var q = quote
+    if quotes.isEmpty {
+      rewrite = q.matches(body) && !q.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+      if rewrite { q.capturedBody = body }
+    }
+    add(q)
+  }
+  func remove(_ quote: Quote) {
+    if quotes.first?.id == quote.id { rewrite = false }
+    quotes.removeAll { $0.id == quote.id }
+    notice = ""
+  }
+  func decide(_ turn: Turn, _ decision: Turn.Decision) {
+    guard let index = turns.firstIndex(where: { $0.id == turn.id }),
+      turns[index].decision == nil, turns[index].hasChange else { return }
+    turns[index].decision = decision
   }
   func stop() {
     guard let active else { return }
@@ -83,7 +111,7 @@ struct Turn: Identifiable {
       Turn(
         provider: provider, choice: choice, request: request, quotes: quotes, sources: labels,
         target: target,
-        snapshot: rewrite ? post.body : ""))
+        snapshot: rewrite ? post.body : "", threadID: id))
     request = ""
     forcedTask = nil
     quotes = []

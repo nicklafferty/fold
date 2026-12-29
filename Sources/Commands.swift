@@ -186,8 +186,7 @@ extension Model {
     palette = true
   }
   func attach(_ quote: Quote) {
-    chat.add(quote)
-    if quote.range.location == NSNotFound { chat.rewrite = false }
+    chat.select(quote, in: post.body)
     perform(.chat)
   }
   func captureSelection() -> Bool {

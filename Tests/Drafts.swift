@@ -114,6 +114,49 @@ import Foundation
     second.edit(file.meta + "\nHello 🐈 lovely.")
     second.accept(proposal)
     precondition(second.post.body == "\nHello 🐈 good.")
+    do {
+      let draft = Post("content/blog/repeated.md", file.meta + "nice 🍎 nice.\n\nTwo\nlines here.")
+      let model = Model()
+      model.store = m.store
+      model.open(draft)
+      let chat = model.chat
+      let last = (draft.text as NSString).range(of: "nice", options: .backwards)
+      let selection = Quote.selected(last, in: draft.text, post: draft, source: true)!
+      chat.select(selection, in: draft.body)
+      precondition(chat.rewrite && !chat.quotes[0].matches(draft.body + "!"))
+      let context = Quote.rendered("Two", body: draft.body)!
+      chat.select(context, in: draft.body)
+      precondition(chat.quotes.count == 2 && chat.quotes.first?.id == selection.id)
+      chat.remove(selection)
+      precondition(!chat.rewrite)
+      chat.remove(context)
+      chat.select(Quote.rendered("nice", body: draft.body)!, in: draft.body)
+      precondition(!chat.rewrite)
+      chat.quotes = []
+      chat.select(selection, in: draft.body)
+      var edit = Turn(provider: .codex, choice: EngineChoice(), request: "Simplify",
+        quotes: chat.quotes, sources: [], target: chat.quotes.first, snapshot: draft.body,
+        answer: "clear", threadID: chat.id)
+      chat.turns = [edit]
+      precondition(!model.canApply(edit))
+      edit.complete = true
+      chat.turns = [edit]
+      precondition(model.canApply(edit))
+      chat.decide(edit, .declined)
+      model.accept(edit)
+      precondition(model.post.text == draft.text && chat.turns[0].decision == .declined)
+      chat.turns = [edit]
+      model.accept(edit)
+      precondition(model.post.body == "nice 🍎 clear.\n\nTwo\nlines here.")
+      precondition(chat.turns[0].decision == .applied)
+      let block = Quote.rendered("\n\nTwo\nlines ", body: model.post.body)!
+      let multiline = Turn(provider: .codex, choice: EngineChoice(), request: "Condense",
+        quotes: [block], sources: [], target: block, snapshot: model.post.body,
+        answer: " One line\n", complete: true, threadID: chat.id)
+      chat.turns.append(multiline)
+      model.accept(multiline)
+      precondition(model.post.body == "nice 🍎 clear.\n\nOne line here.")
+    }
     let other = Post("content/blog/xyz.md", "---\ncategory: Writing\n---\n[hello](/blog/abc/)")
     second.open(other)
     precondition(second.chat.quotes.isEmpty)

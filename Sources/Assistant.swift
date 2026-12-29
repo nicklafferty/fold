@@ -111,12 +111,13 @@ struct AssistantPanel: View {
           LazyVStack(alignment: .leading, spacing: 19) {
             if chat.turns.isEmpty {
               VStack(alignment: .leading, spacing: 12) {
-                Text("Ask about this draft").font(.system(size: 19, weight: .semibold))
-                Text("Select a passage and press ⌘K to quote it. Repeat to compare passages.")
+                Text(chat.rewrite ? "Edit your selection" : "Ask about this draft").font(.system(size: 19, weight: .semibold))
+                Text(chat.rewrite ? "Describe the change. You’ll see the new wording before you approve it." : "Select text and press ⌘K to edit it here. Choose Ask to discuss it instead.")
                   .foregroundStyle(look.subtle).lineSpacing(3)
                 ForEach(chat.suggestions(m.settings.rules(m.site).audience), id: \.self) { idea in
                   Button {
                     chat.request = idea
+                    if idea.hasSuffix("?") { chat.rewrite = false }
                     if chat.quotes.isEmpty {
                       if idea.contains("opening") {
                         chat.addOpening(m.post)
@@ -138,8 +139,8 @@ struct AssistantPanel: View {
                 {
                   Divider()
                   Button {
-                    chat.add(
-                      Quote(text: (m.analyzed as NSString).substring(with: first), range: first))
+                    chat.select(
+                      Quote(text: (m.analyzed as NSString).substring(with: first), range: first), in: m.post.body)
                     chat.request = "Tighten this sentence without losing any specifics."
                     focused = true
                   } label: {
@@ -174,10 +175,8 @@ struct AssistantPanel: View {
                 if !t.note.isEmpty {
                   Text(t.note).foregroundStyle(look.subtle).textSelection(.enabled)
                 }
-                HStack(spacing: 15) {
-                  if t.complete && t.target != nil {
-                    Button("Review edit") { review = t }.foregroundStyle(look.accent)
-                  }
+                HStack(spacing: 12) {
+                  if t.complete && t.target != nil { editActions(t) }
                   if !t.answer.isEmpty {
                     Button {
                       NSPasteboard.general.clearContents()
@@ -199,6 +198,7 @@ struct AssistantPanel: View {
             Color.clear.frame(height: 2).id("end")
           }.padding(17).frame(maxWidth: .infinity, alignment: .leading)
         }.onChange(of: chat.turns.last?.answer) { proxy.scrollTo("end", anchor: .bottom) }
+          .onChange(of: chat.turns.last?.complete) { proxy.scrollTo("end", anchor: .bottom) }
           .onAppear { proxy.scrollTo("end", anchor: .bottom) }
       }
       composer
@@ -206,6 +206,28 @@ struct AssistantPanel: View {
       .onAppear { focused = true }
       .onChange(of: chat.focus) { focused = true }
       .sheet(item: $review) { t in rewriteReview(t) }
+  }
+  @ViewBuilder func editActions(_ t: Turn) -> some View {
+    if let result = t.decision {
+      Label(result == .applied ? "Applied to draft" : "Declined",
+            systemImage: result == .applied ? "checkmark.circle" : "xmark.circle")
+        .foregroundStyle(look.subtle)
+    } else if !t.hasChange {
+      Text("No changes suggested").foregroundStyle(look.subtle)
+    } else if !m.canApply(t) {
+      Text("Draft changed. Select the passage again.").foregroundStyle(look.subtle)
+    } else if t.quotes.isEmpty {
+      Button("Review edit") { review = t }.foregroundStyle(look.accent)
+    } else {
+      Button { m.accept(t) } label: {
+        Text("Approve").fontWeight(.semibold).foregroundStyle(look.canvas)
+          .padding(.horizontal, 12).padding(.vertical, 6)
+          .background(look.accent, in: RoundedRectangle(cornerRadius: 7))
+      }.help("Replace only the selected text")
+      Button("Decline") { chat.decide(t, .declined) }
+      Spacer()
+      Button("Compare") { review = t }.foregroundStyle(look.accent)
+    }
   }
   func rewriteReview(_ t: Turn) -> some View {
     VStack(alignment: .leading, spacing: 16) {
@@ -216,7 +238,7 @@ struct AssistantPanel: View {
           .sheet(isPresented:$checkMeaning) { LocalReviewSheet(m:m,kind:.meaning,rewrite:t) }
         Button("Cancel") { review = nil }.keyboardShortcut(.cancelAction)
         Spacer()
-        if t.snapshot.utf8.elementsEqual(m.post.body.utf8) {
+        if m.canApply(t) {
           Button("Apply edit") {
             m.accept(t)
             review = nil
@@ -242,7 +264,7 @@ struct AssistantPanel: View {
           VStack(spacing: 6) {
             ForEach(Array(chat.quotes.enumerated()), id: \.element.id) { i, q in
               chip(chat.rewrite && i == 0 ? "scope" : "quote.opening", q.text) {
-                chat.quotes.removeAll { $0.id == q.id }
+                chat.remove(q)
               }
             }
             ForEach(chat.refs) { ref in
@@ -261,7 +283,7 @@ struct AssistantPanel: View {
       if chat.rewrite {
         Text(
           chat.quotes.isEmpty
-            ? "Rewrite entire post" : "Rewrite first quote · remaining quotes give context"
+            ? "Rewrite entire post" : (chat.quotes.count == 1 ? "Only your selection will change" : "Only the first quote will change")
         ).foregroundStyle(look.accent).font(.caption)
       }
       TextField(
@@ -284,7 +306,8 @@ struct AssistantPanel: View {
         }.labelsHidden().pickerStyle(.menu).fixedSize().buttonStyle(.automatic).controlSize(.small)
         Menu {
           Button("Ask a question") { chat.rewrite = false }
-          Button("Suggest a rewrite") { chat.rewrite = true }
+          Button(chat.quotes.isEmpty ? "Rewrite entire post" : "Edit selection") { chat.rewrite = true }
+            .disabled(chat.quotes.first?.range.location == NSNotFound)
         } label: {
           Text(chat.rewrite ? "Rewrite" : "Ask")
         }

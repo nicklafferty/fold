@@ -1,9 +1,9 @@
 const controls = document.querySelector('.controls')
 const screenImage = document.querySelector('#screen')
 const captions = {
-  'live-astro': document.querySelector('figcaption').textContent,
+  'live-astro': 'Select text in the draft to see it highlighted in the live website preview.',
   'write-highlights': 'Choose from five palettes or pick your own colors for long sentences, passive voice, adverbs and filler.',
-  'chat-quote': 'Highlight words and ask your chosen model for a rewrite.',
+  'chat-quote': document.querySelector('figcaption').textContent,
   'voice-results': 'Compare two anonymous rewrites and pick the one that sounds more like you. These are sample scores.',
   'library': 'Pin posts in Working Set. Press ⌘0 to see all sites or ⌘1 through ⌘9 to switch between them.',
   'push': 'Select posts from one repository and create a pull request in Fold using your GitHub CLI sign-in.',

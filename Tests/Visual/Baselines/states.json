@@ -301,6 +301,11 @@
   },
   {
     "flow" : "Ask AI",
+    "id" : "chat-declined",
+    "title" : "Keep the original selection"
+  },
+  {
+    "flow" : "Ask AI",
     "id" : "chat-stopped",
     "title" : "Reuse an interrupted prompt"
   },
@@ -318,6 +323,11 @@
     "flow" : "Ask AI",
     "id" : "chat-error",
     "title" : "Resolve a changed selection"
+  },
+  {
+    "flow" : "Ask AI",
+    "id" : "chat-approved",
+    "title" : "Approve a targeted edit"
   },
   {
     "flow" : "Ask AI",
