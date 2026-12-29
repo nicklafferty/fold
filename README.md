@@ -7,7 +7,7 @@
 <p align="center">
   <strong><a href="https://github.com/nicklafferty/fold/releases/latest/download/Fold.zip">Download for Mac</a></strong>
   · <a href="https://writewithfold.com">Website</a>
-  · <a href="docs/guide.md">User guide</a>
+  · <a href="https://writewithfold.com/docs">Help center</a>
   · <a href="https://writewithfold.com/changelog">Changelog</a>
 </p>
 

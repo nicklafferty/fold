@@ -1,54 +1,56 @@
-const choices = [...document.querySelectorAll('.picks button')];
-const draft = document.querySelector('.draft'),
-  initial = draft.innerHTML;
-const note = document.querySelector('.verdict span'),
-  reset = document.querySelector('.verdict button');
-const instruction = note.textContent;
-const models = ['GPT-6.3-Astra', 'Opus 5.6', 'Gemini Neon'];
-const letters = choices.map((b) => b.firstChild.textContent);
-choices.forEach(
-  (choice, i) =>
-    (choice.onclick = () => {
-      choices.forEach((b, j) => {
-        b.setAttribute('aria-pressed', i === j);
-        b.firstChild.textContent =
-          (i === j ? '✓ ' : '') + letters[j] + ' · ' + models[j];
-      });
-      draft.querySelector('span').textContent = 'Your draft';
-      draft.lastChild.textContent = choice.lastChild.textContent;
-      note.textContent = '';
-      reset.hidden = false;
-    }),
-);
-reset.onclick = () => {
-  draft.innerHTML = initial;
-  note.textContent = instruction;
-  reset.hidden = true;
-  choices.forEach((b, i) => {
-    b.removeAttribute('aria-pressed');
-    b.firstChild.textContent = letters[i];
-  });
-  choices[0].focus();
-};
-const groups = [
-  ['write-highlights', 'live-astro', 'library'],
-  ['inline-diff', 'chat-images', 'history'],
-  ['evals', 'voice-results'],
-  ['push'],
-];
-for (const view of groups.flat())
-  controls.append(controls.querySelector('[data-view="' + view + '"]'));
-const phases = [...document.querySelectorAll('.phases button')];
-phases.forEach(
-  (btn, i) =>
-    (btn.onclick = () => {
-      phases.forEach((b, j) => b.setAttribute('aria-pressed', i === j));
-      for (const tab of controls.children)
-        tab.hidden = !groups[i].includes(tab.dataset.view);
-      controls.querySelector('[data-view="' + groups[i][0] + '"]').click();
-    }),
-);
-phases[0].click();
+if (document.querySelector('.picks')) {
+  const choices = [...document.querySelectorAll('.picks button')];
+  const draft = document.querySelector('.draft'),
+    initial = draft.innerHTML;
+  const note = document.querySelector('.verdict span'),
+    reset = document.querySelector('.verdict button');
+  const instruction = note.textContent;
+  const models = ['GPT-6.3-Astra', 'Opus 5.6', 'Gemini Neon'];
+  const letters = choices.map((b) => b.firstChild.textContent);
+  choices.forEach(
+    (choice, i) =>
+      (choice.onclick = () => {
+        choices.forEach((b, j) => {
+          b.setAttribute('aria-pressed', i === j);
+          b.firstChild.textContent =
+            (i === j ? '✓ ' : '') + letters[j] + ' · ' + models[j];
+        });
+        draft.querySelector('span').textContent = 'Your draft';
+        draft.lastChild.textContent = choice.lastChild.textContent;
+        note.textContent = '';
+        reset.hidden = false;
+      }),
+  );
+  reset.onclick = () => {
+    draft.innerHTML = initial;
+    note.textContent = instruction;
+    reset.hidden = true;
+    choices.forEach((b, i) => {
+      b.removeAttribute('aria-pressed');
+      b.firstChild.textContent = letters[i];
+    });
+    choices[0].focus();
+  };
+  const groups = [
+    ['write-highlights', 'live-astro', 'library'],
+    ['inline-diff', 'chat-images', 'history'],
+    ['evals', 'voice-results'],
+    ['push'],
+  ];
+  for (const view of groups.flat())
+    controls.append(controls.querySelector('[data-view="' + view + '"]'));
+  const phases = [...document.querySelectorAll('.phases button')];
+  phases.forEach(
+    (btn, i) =>
+      (btn.onclick = () => {
+        phases.forEach((b, j) => b.setAttribute('aria-pressed', i === j));
+        for (const tab of controls.children)
+          tab.hidden = !groups[i].includes(tab.dataset.view);
+        controls.querySelector('[data-view="' + groups[i][0] + '"]').click();
+      }),
+  );
+  phases[0].click();
+}
 (() => {
   const one = (el, q) => el.querySelector(q),
     all = (el, q) => Array.from(el.querySelectorAll(q));
@@ -92,6 +94,7 @@ phases[0].click();
     return box;
   }
   function demo(el, start) {
+    if (!el) return;
     const template = el.innerHTML;
     const restart = () => {
       el.innerHTML = template;

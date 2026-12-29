@@ -2,9 +2,22 @@
 
 Fold builds for Apple silicon on macOS 26. The tag sets both bundle versions. The app keeps its original bundle identifier, Keychain service and support folder.
 
+## Prepare every release
+
+Use the fold-release project skill for a full release. Review changes since the previous tag. Check every affected command, setting and shortcut against the app. Update the homepage, model FAQ, interactive examples, help articles and timeline together. For a fix with unchanged instructions, verify the existing guide and link it. Check the actual signed download size.
+
+Edit website/public/docs/*.md in Fold by connecting this repository and choosing website/public/docs/ as the content folder. Keep each filename stable for links. Use an existing guide as a template with a title, section, order and Swift source. Explain what it is, how it works in numbered steps and why it helps. Use the shared selectable HTML and CSS demos in all three themes.
+
 ## Update the timeline for every release
 
-Set the default version in build.sh and prepend one dated entry to website/releases.json. Run `node website/release.mjs 0.6.2` with the new version and commit the generated website along with the app. The release check rejects stale pages and uses the same text for GitHub. After publishing from either workflow, deploy with website/publish.sh from the tagged checkout.
+Set the default version in build.sh and prepend one dated entry to website/releases.json. Include an array of related guide filenames without extensions as the sixth field, for example `["write", "inline-diff"]`. Set VERSION to the new version and run the following before committing the app, guides and tracked website changes.
+
+```sh
+node website/release.mjs "$VERSION"
+node website/release.mjs "$VERSION" --check
+```
+
+The full app build, release notes, site check and deployment regenerate /docs, /llms.txt, /llms-full.txt and /fold-manual.md. These generated files stay out of Git. A missing guide reference or malformed article stops the build. The release check rejects stale pages and uses the same text for GitHub. After publishing from either workflow, deploy with website/publish.sh from the tagged checkout.
 
 ## Local release using the existing Developer ID
 
@@ -49,8 +62,8 @@ Review the changes since the last tag. From a clean, pushed main checkout, run t
 ```sh
 ./test.sh && ./visual-tests.sh
 node website/release.mjs "$VERSION" --notes > dist/notes.md
-git tag -a v0.2.0 -m 'Fold 0.2.0'
-git push origin v0.2.0
+git tag -a "v$VERSION" -m "Fold $VERSION"
+git push origin "v$VERSION"
 ```
 
 Check [Actions](https://github.com/nicklafferty/fold/actions). The release job signs the build, submits it to Apple, staples and validates the ticket, checks Gatekeeper and publishes Fold.zip and SHA256SUMS with generated notes. A failed job can be rerun after correcting missing credentials. Verify the download on a clean Mac with `shasum -a 256 -c SHA256SUMS` and open the extracted app.
@@ -60,6 +73,12 @@ To test packaging locally without publishing, use `VERSION=0.2.0 SIGN_IDENTITY="
 ## Website
 
 Run `website/publish.sh` to validate and deploy the static site. Only public/ is uploaded. The site checks GitHub for the latest stable Fold.zip on load and falls back to the latest stable download URL.
+
+For a docs-only update, merge the Markdown changes and publish from the updated main checkout with the current stable version. Run `node website/docs.mjs` for a local preview. Verify the deployed homepage, /changelog, /docs, the relevant guide anchors, Markdown files and both agent exports against the build. Test search, interactive examples and narrow layouts in Midnight, Paper and Studio.
+
+## Install locally after publishing
+
+For both signing paths, run `Tools/install-release.sh "$VERSION"` on the signing Mac after publishing and checking the website. The installer downloads the GitHub assets, validates the checksum, signing identity, version and notarization, then requests a normal quit. If Fold stays open, resolve the open dialog before retrying. It keeps a backup beside the install in a temporary folder. Verify the running build and open a draft. Report the release URL, live site checks and installed version.
 
 ## Feature previews
 

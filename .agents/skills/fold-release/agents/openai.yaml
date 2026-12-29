@@ -1,0 +1,4 @@
+interface:
+  display_name: "Release Fold"
+  short_description: "Ship Fold, update guides and install the verified Mac build"
+  default_prompt: "Use $fold-release to cut a Fold release, update the site, changelog and docs, and install it on this Mac."

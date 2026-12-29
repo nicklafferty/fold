@@ -12,17 +12,6 @@ const captions = {
   'history': 'Track your changes line by line across every document and restore an earlier version when you need it.',
 }
 const previews = [...document.querySelectorAll('[data-preview]')]
-const themes = document.querySelector('.themes')
-function setTheme(name) {
-  const selected = themes.querySelector('[data-look="' + name + '"]')
-  if (!selected) return
-  document.body.dataset.theme = name
-  const prefix = name === 'midnight' ? '' : '/' + name
-  for (const item of themes.children) item.setAttribute('aria-pressed', item === selected)
-  document.querySelector('.logo img').src = prefix + '/fold.png'
-  document.querySelector('link[rel="icon"]').href = prefix + '/fold.png'
-
-}
 controls.hidden = false
 for (const button of controls.children) {
   button.onclick = () => {
@@ -32,18 +21,6 @@ for (const button of controls.children) {
     document.querySelector('figcaption').textContent = captions[view]
   }
 }
-themes.hidden = false
-for (const button of themes.children) {
-  button.onclick = () => {
-    setTheme(button.dataset.look)
-    try { localStorage.setItem('fold.theme', button.dataset.look) } catch {}
-  }
-}
-try {
-  const saved = localStorage.getItem('fold.theme')
-  if (saved === 'paper' || saved === 'studio') setTheme(saved)
-} catch {}
-
 fetch('https://api.github.com/repos/nicklafferty/fold/releases/latest', {referrerPolicy:'no-referrer'})
   .then(response => response.ok ? response.json() : null)
   .then(release => {

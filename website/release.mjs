@@ -7,7 +7,7 @@ import { strict as assert } from 'node:assert'
 process.chdir(fileURLToPath(new URL('.', import.meta.url)))
 const read = name => readFileSync(name,'utf8')
 const releases = JSON.parse(read('releases.json'))
-const [version,, headline, changes] = releases[0]
+const [version,, headline, changes,, guides] = releases[0]
 const [expected, mode] = process.argv.slice(2)
 assert.equal(version, expected, 'Add the new release at the top of website/releases.json')
 assert.ok(read('../build.sh').includes('VERSION:-'+version+'}'), 'Update build.sh first')
@@ -97,7 +97,7 @@ update('public/changelog.html',`<!doctype html>
 <script defer src="/changelog.js?v=${version}"></script>
 </head><body>
 <header class="loghead"><a class="logo" href="/"><img src="/fold.png" alt="" width="36" height="36">Fold</a>
-<nav><a href="/">Home</a><a class="cta" href="https://github.com/nicklafferty/fold/releases/latest/download/Fold.zip">Download for Mac ↓</a></nav></header>
+<nav><a href="/">Home</a><a href="/docs">Docs</a><a class="cta" href="https://github.com/nicklafferty/fold/releases/latest/download/Fold.zip">Download for Mac ↓</a></nav></header>
 <main class="log"><h1>What’s <em>new</em></h1>
 <ol>${rows.join('\n')}</ol></main>
 <footer><a href="/">← Back to Fold</a></footer>
@@ -112,4 +112,5 @@ update('public/changelog.html',`<!doctype html>
 </dialog>
 </body></html>
 `)
-if (mode === '--notes') console.log('## '+headline+'\n\n'+changes.map(s=>'- '+s).join('\n')+'\n\n[Full changelog](https://writewithfold.com/changelog)')
+execFileSync(process.execPath,['docs.mjs'],{stdio:['ignore','ignore','inherit']})
+if (mode === '--notes') console.log('## '+headline+'\n\n'+changes.map(s=>'- '+s).join('\n')+'\n\n[Full changelog](https://writewithfold.com/changelog) · [Related help](https://writewithfold.com/docs#'+guides[0]+')')

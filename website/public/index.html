@@ -9,15 +9,16 @@
 <meta property="og:image" content="https://writewithfold.com/fold-editor.png?v=071&retina=1&focus=1">
 <link rel="icon" href="/fold.png">
 <link rel="stylesheet" href="/style.css?v=071&tour=css1">
-<script defer src="/site.js?v=071&tour=css1"></script>
+<script defer src="/theme.js?v=071"></script>
+<script defer src="/site.js?v=071&docs=1"></script>
 <link rel="stylesheet" href="/preview-colors.css?v=071">
 <link rel="stylesheet" href="/previews.css?v=071">
 <link rel="stylesheet" href="/demos.css?v=071&logos=1">
-<script defer src="/demos.js?v=071"></script>
+<script defer src="/demos.js?v=071&docs=1"></script>
 </head>
 <body>
 <header><a class="logo" href="/"><img src="/fold.png" alt="" width="36" height="36">Fold</a>
-<nav><a href="#tour">Features</a><a href="#guide">How it works</a><a href="/changelog">Changelog</a><a href="https://github.com/nicklafferty/fold">GitHub ↗</a></nav>
+<nav><a href="#tour">Features</a><a href="/docs">Docs</a><a href="/changelog">Changelog</a><a href="https://github.com/nicklafferty/fold">GitHub ↗</a></nav>
 <div class="themes" role="group" aria-label="Preview a Fold theme" hidden>
 <button data-look="midnight" aria-pressed="true">Midnight</button>
 <button data-look="paper" aria-pressed="false">Paper</button>
@@ -193,6 +194,7 @@
 <h2 id="faq-title">Frequently asked <em>questions.</em></h2>
 <details><summary>Do I need GitHub or an AI account?</summary><p>No. You can write and save drafts on your Mac without either account. Connect GitHub when you want to publish. Sign in with GitHub CLI to create pull requests in Fold, or finish them in your browser.</p></details>
 <details><summary>What’s in the 4.5 MB download?</summary><p>The 4.5 MB download contains just the Fold app. AI models and command-line tools are separate, optional downloads. For example, Decider runs locally and downloads about 5.8 GB of model data.</p></details>
+<details><summary>Which AI models does Fold support?</summary><p>Fold supports OpenAI models through Codex, Claude models through Claude Code and Gemini models through Antigravity. Your account and installed tools determine which models appear. Open Settings → Models to connect a provider, then click the model name in chat to see your choices. <a href="/docs#supported-models">See model options</a>.</p></details>
 <details><summary>Can I use my existing AI subscription?</summary><p>Yes, if your plan includes access to your provider’s command-line tool. Open Settings → Models to connect Claude, Codex or Gemini (via Antigravity). Comparing three models sends three requests.</p></details>
 <details><summary>How much of my draft does AI see?</summary><p>By default, AI sees your selection plus up to 500 characters on each side for inline edits and Evals. Fold also includes a nearby heading when available. Choose Selection or Full post in chat to change that. Only the selected text gets replaced.</p></details>
 <details><summary>Can I review a draft offline?</summary><p>Yes. Fold can check your writing and suggest internal links on your Mac. For suggestions based on your past edits, install <a href="https://docs.perplexity.ai/docs/decisions/decider-for-mac">Decider for Mac</a> and enable it in Settings → Optional tools.</p></details>

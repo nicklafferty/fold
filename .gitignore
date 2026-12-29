@@ -14,3 +14,9 @@ Previews/
 *.p12
 *.p8
 dist/
+
+# Generated from website/public/docs/*.md by website/docs.mjs
+website/public/docs.html
+website/public/llms.txt
+website/public/llms-full.txt
+website/public/fold-manual.md

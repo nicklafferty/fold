@@ -1,0 +1,20 @@
+---
+title: "Command palette"
+section: writing
+order: 20
+source: Commands.swift
+---
+
+## What it is
+
+The command palette finds actions and articles across your connected sites.
+
+## How it works
+
+1. Open a post, click in the body without selecting text and press ⌘K. With text selected, ⌘K quotes it in chat instead.
+2. Type an action like “Revision history”, part of a title, a URL slug or a full post URL. Check the site and path under each matching article.
+3. Use ↑ and ↓ to move through matches. Press Return to choose one or Esc to close. If a site is listed as unavailable, its posts may be missing from the results.
+
+## Why it’s helpful
+
+You can switch posts or open a tool without reaching for the mouse.

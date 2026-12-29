@@ -1,0 +1,21 @@
+---
+title: "Find a setting"
+section: appearance
+order: 1
+source: Settings.swift
+---
+
+## What it is
+
+Writing Settings holds your editor preferences, model connections and instructions for the active website.
+
+## How it works
+
+1. Press ⌘, or open the gear in chat. Check which website you have open before changing its writing instructions.
+2. Choose Appearance for themes and Dock icons, Highlights for writing checks and colors, or Shortcuts to search by action or key.
+3. Choose Your voice for the site’s audience, style and rules. Under AI chat, inspect What to send, Files & skills, Instructions and Preview.
+4. Use Models for chat connections. Use Optional tools for Local review and Internal links.
+
+## Why it’s helpful
+
+You can adjust the way you write across the app while keeping each site’s audience and style separate.
