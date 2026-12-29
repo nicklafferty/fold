@@ -609,10 +609,12 @@ struct WebsitePreview: View {
   @State private var mobile = false
   @State private var details = false
   @State private var fallback: Post?
+  @State private var embeds: [PreviewEmbed] = []
+  @State private var showEmbeds = false
   var supported: Bool { SiteSnapshot.supports(site, post) }
   var body: some View {
     VStack(spacing: 0) {
-      if supported || live {
+      if supported || live || !embeds.isEmpty {
         HStack(spacing: 9) {
           if showing && queue.building {
             ProgressView().controlSize(.small)
@@ -649,6 +651,13 @@ struct WebsitePreview: View {
             ).accessibilityLabel(
               model.syncScroll ? "Unsync scrolling" : "Sync scrolling with editor"
             ).accessibilityValue(model.syncScroll ? "On" : "Off")
+          }
+          if !embeds.isEmpty {
+            Button { showEmbeds = true } label: {
+              Label("Embeds (\(embeds.count))", systemImage: "play.rectangle")
+            }.buttonStyle(.plain).actionPointer().foregroundStyle(look.accent)
+              .help("Preview X posts and YouTube videos")
+              .sheet(isPresented: $showEmbeds) { EmbedViewer(items: embeds) }
           }
           Picker("Width", selection: $mobile) {
             Image(systemName: "desktopcomputer").tag(false)
@@ -694,6 +703,11 @@ struct WebsitePreview: View {
         } else {
           showSite = false
         }
+      }
+      .task(id: post.body) {
+        do { try await Task.sleep(for: .milliseconds(250)) } catch { return }
+        let found = PreviewEmbed.find(post.body)
+        if embeds != found { embeds = found }
       }
       .task(id: post.text) {
         guard live && !supported else { return }

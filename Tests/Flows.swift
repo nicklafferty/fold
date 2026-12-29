@@ -390,6 +390,26 @@ import SwiftUI
     jumpModel.site = Site.all[0]
     jumpModel.posts = [post,guide]
     jumpModel.open(post)
+    let copyBoard = NSPasteboard.withUniqueName()
+    defer { copyBoard.releaseGlobally() }
+    let address = PostTitle.address(guide, site: Site.all[0])
+    try check("Toolbar copies the public Hugo slug", address.map { PostTitle.copy($0, to: copyBoard) } == true
+      && copyBoard.string(forType: .string) == "https://nicklafferty.com/blog/new-slug/")
+    try check("Toolbar copies Growth Circuit URL", PostTitle.address(otherPost, site: Site.all[1])?.absoluteString == "https://growthcircuit.club/blog/new-slug")
+    try check("Local drafts have no public URL", PostTitle.address(guide, site: .notebook) == nil)
+    let customPost = Post("docs/post.md", "---\npermalink: https://example.org/guide/\n---\nBody")
+    try check("An explicit permalink takes priority", PostTitle.address(customPost, site: Site.all[0])?.absoluteString == "https://example.org/guide/")
+    let media = PreviewEmbed.find(#"""
+      [Podcast](https://x.com/example/status/2137652617824305626).
+      {{< tweet user="example" id="2137652617824305626" >}}
+      {{< youtube-clip id="pgFqDXZTml4" start="74" >}}
+      {{< youtube "HGxzd-eaLWs" >}}
+      https://www.youtube.com/watch?v=HGxzd-eaLWs
+      https://x.com.example.org/account/status/123
+      `https://x.com/example/status/999`
+      """#)
+    try check("Only supported embeds, deduplicated in order", media.map(\.id) == ["x:2137652617824305626:0","youtube:pgFqDXZTml4:74","youtube:HGxzd-eaLWs:0"])
+    try check("Player receives only normalized media", media[1].html.contains("youtube-nocookie.com/embed/pgFqDXZTml4?start=74") && !media[0].html.contains("example"))
     let activeHits = try await jumpModel.commandArticles(for:jumpModel.site)
     var finder = CommandSearch()
     finder.articles = activeHits + [ArticleHit(otherPost,site:Site.all[1])]

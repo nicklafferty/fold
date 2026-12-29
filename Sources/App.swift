@@ -167,12 +167,8 @@ struct Desk: View {
         })
       }
       if m.selected != nil && m.mode != .topics {
-        let title = m.post.title
-        Text(verbatim: title)
-          .font(.system(size: 13, weight: .medium)).foregroundStyle(muted)
-          .lineLimit(1).truncationMode(.tail).padding(.horizontal, 8)
+        PostTitle(post: m.post, site: m.site, color: muted)
           .frame(minWidth: 0, maxWidth: .infinity).layoutPriority(-1)
-          .help(title).accessibilityLabel("Current post, " + title)
       } else { Spacer() }
       Button {
         if m.mode == .topics {

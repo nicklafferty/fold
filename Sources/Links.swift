@@ -28,7 +28,8 @@ struct LinkPlan: Identifiable {
     }
     return nil
   }
-  var route: String {
+  var route: String { Self.route(site, target) }
+  static func route(_ site: Site, _ target: Post) -> String {
     let file = (target.path as NSString).deletingPathExtension
     if site.slug.lowercased() == Site.all[1].slug.lowercased(), file.hasPrefix("src/content/blog/")
     {
