@@ -252,3 +252,18 @@ extension GuidePlan {
       + "Start with one short guide. Add a second only for a specific need, like formatting."
   }
 }
+
+// This only selects a visible composer mode. Sending still requires a user action.
+enum ImageIntent {
+  static func matches(_ request: String, imageOnly: Bool) -> Bool {
+    let s = request.lowercased().replacingOccurrences(of: "’", with: "'")
+    func has(_ pattern: String) -> Bool {
+      s.range(of: "\\b(" + pattern + ")\\b", options: .regularExpression) != nil
+    }
+    guard !has("alt[ -]?text|caption|markdown|file ?name|url|path|paragraph|article|post title|sentence|surrounding|don't|do not|without changing|should i|how (do|can|would) i|suggest|explain|feedback"),
+          has("change|replace|edit|update|redraw|redo|regenerate|recreate|remake|resize|crop|remove|swap|fix|rewrite|recolor|make|adjust|rename|move|add|shorten|rotate|rpleace")
+    else { return false }
+    if has("chart|graph|diagram|image|picture|photo|screenshot|illustration|graphic|plot|infographic|axis|legend") { return true }
+    return imageOnly && has("headline|title|background|label|labels|color|colors|font|logo|subtitle|text|this|it")
+  }
+}

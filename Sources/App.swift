@@ -47,14 +47,14 @@ struct MoreViews: View {
             .background(
               hovered == mode || current == mode ? look.selection : .clear,
               in: RoundedRectangle(cornerRadius: 6))
-        }.buttonStyle(.plain).onHover { hovered = $0 ? mode : nil }
+        }.buttonStyle(.plain).actionPointer().onHover { hovered = $0 ? mode : nil }
       }
       if let artwork {
         Divider()
         Button(action: artwork) {
           Label("Post images", systemImage: "photo").frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 10).frame(height: 33).contentShape(Rectangle())
-        }.buttonStyle(.plain)
+        }.buttonStyle(.plain).actionPointer()
       }
     }.padding(7).frame(width: 184).background(look.rail).foregroundStyle(look.text)
   }
@@ -79,7 +79,7 @@ struct Desk: View {
           Image(systemName: "chevron.up.chevron.down").font(.system(size: 11)).foregroundStyle(
             muted)
         }.contentShape(Rectangle())
-      }.buttonStyle(.plain).popover(isPresented: $choosingSite) {
+      }.buttonStyle(.plain).actionPointer().popover(isPresented: $choosingSite) {
         VStack(alignment: .leading, spacing: 6) {
           SiteChoices(m: m) { target in
             choosingSite = false
@@ -92,7 +92,7 @@ struct Desk: View {
           } label: {
             Label("Add new website", systemImage: "plus")
               .frame(maxWidth: .infinity, alignment: .leading).padding(7).contentShape(Rectangle())
-          }.buttonStyle(.plain).foregroundStyle(look.accent)
+          }.buttonStyle(.plain).actionPointer().foregroundStyle(look.accent)
         }.frame(width: 238).padding(10)
       }
       .onChange(of: m.site) { choosingSite = false }
@@ -112,7 +112,7 @@ struct Desk: View {
           m.load(m.site, refresh: true)
         } label: {
           Image(systemName: "arrow.clockwise")
-        }.buttonStyle(.plain).help("Fetch from GitHub  ⌘R")
+        }.buttonStyle(.plain).actionPointer().help("Fetch from GitHub  ⌘R")
       }.font(.system(size: 12)).foregroundStyle(muted).padding(.horizontal, 16).padding(.bottom, 13)
     }.padding(.top, 7).frame(width: libraryWidth).background(look.rail)
   }
@@ -127,13 +127,13 @@ struct Desk: View {
         }
       } label: {
         Image(systemName: "sidebar.left")
-      }.buttonStyle(.plain).help("Toggle library  ⌘B").keyboardShortcut(
+      }.toolbarHint("Toggle library", .library, align: .leading).keyboardShortcut(
         "b", modifiers: .command)
       Button {
         m.creating = true
       } label: {
         Image(systemName: "square.and.pencil")
-      }.buttonStyle(.plain).help("New post  ⌘N")
+      }.toolbarHint("New post", .newPost)
       ForEach(Mode.primary, id: \.self) { mode in
         Button {
           m.navigate(mode)
@@ -144,10 +144,7 @@ struct Desk: View {
             .overlay(alignment: .bottom) {
               if m.mode == mode { Rectangle().fill(look.accent).frame(height: 2) }
             }
-        }.buttonStyle(.plain).help(
-          mode == .split
-            ? "Split  ⌘] · Build and preview the site alongside your draft."
-            : "Write  ⌘[")
+        }.toolbarHint(mode == .split ? "Split preview" : "Write", mode == .split ? .split : .write)
       }
       Button {
         more.toggle()
@@ -158,7 +155,7 @@ struct Desk: View {
         }.frame(height: 32).padding(.horizontal, 3).foregroundStyle(
           m.mode.writing ? muted : look.accent
         ).contentShape(Rectangle())
-      }.buttonStyle(.plain).accessibilityLabel("More views").help("More views").popover(
+      }.accessibilityLabel("More views").toolbarHint("More views").popover(
         isPresented: $more, arrowEdge: .bottom
       ) {
         MoreViews(current: m.mode, look: look, choose: { next in
@@ -169,7 +166,14 @@ struct Desk: View {
           m.perform(.hero)
         })
       }
-      Spacer()
+      if m.selected != nil && m.mode != .topics {
+        let title = m.post.title
+        Text(verbatim: title)
+          .font(.system(size: 13, weight: .medium)).foregroundStyle(muted)
+          .lineLimit(1).truncationMode(.tail).padding(.horizontal, 8)
+          .frame(minWidth: 0, maxWidth: .infinity).layoutPriority(-1)
+          .help(title).accessibilityLabel("Current post, " + title)
+      } else { Spacer() }
       Button {
         if m.mode == .topics {
           m.mode = .write
@@ -179,16 +183,16 @@ struct Desk: View {
       } label: {
         Image(systemName: m.assistant ? "bubble.left.fill" : "bubble.left")
           .frame(width: 24, height: 30).contentShape(Rectangle())
-      }.buttonStyle(.plain).foregroundStyle(m.assistant ? look.accent : look.text)
-        .accessibilityLabel("Chat").help("Toggle chat or quote a selection")
+      }.foregroundStyle(m.assistant ? look.accent : look.text)
+        .accessibilityLabel("Chat").toolbarHint("Toggle chat or quote selection")
       Button { m.showHistory() } label: {
         Image(systemName: "clock.arrow.circlepath")
           .frame(width: 24, height: 30).contentShape(Rectangle())
-      }.buttonStyle(.plain).accessibilityLabel("Revision history")
-        .help("Revision history  ⇧⌘H").keyboardShortcut("h", modifiers: [.command, .shift])
+      }.accessibilityLabel("Revision history")
+        .toolbarHint("Revision history", .history).keyboardShortcut("h", modifiers: [.command, .shift])
       Button("Review") { m.perform(.polish) }
-        .font(.system(size: 12, weight: .semibold)).buttonStyle(.plain)
-        .foregroundStyle(look.accent).help("Review & Polish").disabled(m.selected == nil)
+        .font(.system(size: 12, weight: .semibold))
+        .foregroundStyle(look.accent).toolbarHint("Review & Polish").disabled(m.selected == nil)
       Button {
         if m.save(true) { m.confirm = true }
       } label: {
@@ -196,7 +200,7 @@ struct Desk: View {
           .system(size: 12, weight: .medium)
         ).padding(.horizontal, 12).padding(.vertical, 7).foregroundStyle(.white).background(
           look == .midnight ? .indigo : ink, in: RoundedRectangle(cornerRadius: 6))
-      }.buttonStyle(.plain).disabled(!m.changed && m.dirty.isEmpty)
+      }.toolbarHint("Push to GitHub", .push, align: .trailing).disabled(!m.changed && m.dirty.isEmpty)
     }.padding(.horizontal, 22).frame(height: 51)
   }
   @ViewBuilder var content: some View {
@@ -282,7 +286,7 @@ struct Desk: View {
             if labels { Text(["Long", "Passive", "Adverb", "Filler"][mark.rawValue]) }
             Text(String(count)).monospacedDigit().foregroundStyle(look.text)
           }.fixedSize().contentShape(Rectangle())
-        }.buttonStyle(.plain).disabled(count == 0).help("Jump to next " + mark.name.lowercased())
+        }.buttonStyle(.plain).actionPointer().disabled(count == 0).help("Jump to next " + mark.name.lowercased())
       }
     }.fixedSize()
   }
@@ -310,7 +314,7 @@ struct Desk: View {
           m.perform(.highlights)
         } label: {
           Label("Highlights", systemImage: "highlighter").fixedSize()
-        }.buttonStyle(.plain).foregroundStyle(m.highlights && Mark.allCases.contains(where: m.highlightStyle.shows) ? look.accent : muted)
+        }.buttonStyle(.plain).actionPointer().help("Toggle writing highlights").foregroundStyle(m.highlights && Mark.allCases.contains(where: m.highlightStyle.shows) ? look.accent : muted)
         .contextMenu { Button("Customize highlights…") { m.perform(.highlightSettings) } }
         if m.highlights {
           ViewThatFits(in: .horizontal) {
@@ -337,7 +341,7 @@ struct Desk: View {
         LibraryDivider(width: $libraryWidth, look: look)
       }
       VStack(spacing: 0) {
-        toolbar.disabled(m.selected == nil)
+        toolbar.disabled(m.selected == nil).zIndex(1)
         Divider()
         if m.selected != nil {
           HStack(spacing: 0) {

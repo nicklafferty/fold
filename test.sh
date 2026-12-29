@@ -10,6 +10,11 @@ sources=()
 for file in Sources/*.swift; do
   if [[ "$file" != Sources/App.swift ]]; then sources+=("$file"); fi
 done
+if [[ "${FOLD_LIVE_IMAGE:-0}" == 1 ]]; then
+  swiftc -j 5 -module-cache-path /private/tmp/folio-mod "${sources[@]}" "$temp/Desk.swift" Tests/LiveImage.swift -o "$temp/live-image"
+  "$temp/live-image"
+  exit
+fi
 if [[ "${FOLD_LIVE_EDITS:-0}" == 1 ]]; then
   swiftc -j 5 -module-cache-path /private/tmp/folio-mod "${sources[@]}" "$temp/Desk.swift" Tests/LiveEdits.swift -o "$temp/live-edits"
   "$temp/live-edits"

@@ -60,15 +60,19 @@ enum PostArt {
       : value(post, kind.field)
     return v?.trimmingCharacters(in: CharacterSet(charactersIn: "[] \"'")).components(separatedBy: "\",").first
   }
+  static func assetPath(_ post: Post, site: Site, id: UUID) throws -> String {
+    guard SiteSnapshot.supports(site, post) else { throw Failure("Unsupported image folder for this post.") }
+    let slug = ((post.path as NSString).lastPathComponent as NSString).deletingPathExtension
+    guard site.personal || slug.range(of: "^[a-zA-Z0-9_-]+$", options: .regularExpression) != nil
+    else { throw Failure("Use a URL-safe blog slug before applying artwork.") }
+    return (site.personal ? "/uploads/" : "/blog/" + slug + "/img/") + "fold-" + id.uuidString.lowercased() + ".jpg"
+  }
   static func update(_ post: Post, site: Site, kind: ArtKind, id: UUID, alt: String) throws -> (String, String) {
     let toml = post.meta.hasPrefix("+++")
     guard (site.personal && toml) || (site.growth && post.meta.hasPrefix("---")),
       SiteSnapshot.supports(site, post)
     else { throw Failure("Export this image for your template. Apply supports Growth Circuit YAML and nicklafferty.com TOML blog posts.") }
-    let slug = ((post.path as NSString).lastPathComponent as NSString).deletingPathExtension
-    guard site.personal || slug.range(of: "^[a-zA-Z0-9_-]+$", options: .regularExpression) != nil
-    else { throw Failure("Use a URL-safe blog slug before applying artwork.") }
-    let path = (toml ? "/uploads/" : "/blog/" + slug + "/img/") + "fold-" + id.uuidString.lowercased() + ".jpg"
+    let path = try assetPath(post, site: site, id: id)
     let nl = post.meta.contains("\r\n") ? "\r\n" : "\n"
     var lines = post.meta.components(separatedBy: nl)
     let quoted = String(decoding: try JSONEncoder().encode(alt), as: UTF8.self)
@@ -131,10 +135,9 @@ extension Model {
   func approvedArtwork(_ draft: Draft, _ post: Post) -> [String: UUID] {
     guard let images = draft.artwork else { return [:] }
     let prefix = site.personal ? "static" : "public"
-    let meta = post.meta
     return images.filter { path, id in
       path.hasPrefix(prefix + "/") && path.hasSuffix("fold-" + id.uuidString.lowercased() + ".jpg")
-        && meta.contains(String(path.dropFirst(prefix.count)))
+        && post.text.contains(String(path.dropFirst(prefix.count)))
     }
   }
   func applyArtwork(_ bytes: Data, kind: ArtKind, alt: String) throws {

@@ -168,7 +168,7 @@ extension Conversation {
     if !settings.rules(m.site).brief.isEmpty { reasons.append("Site instructions") }
     if !settings.notes.isEmpty { reasons.append("Shared notes") }
     var skipped = guides.skipped
-    let available = turns.filter { $0.complete && $0.provider == provider }.suffix(settings.history)
+    let available = turns.filter { $0.complete && $0.provider == provider && $0.id != refiningID }.suffix(settings.history)
     for t in available.reversed() {
       let turn =
         "User: " + t.request + "\n" + t.quotes.map { $0.text }.joined(separator: "\n")
@@ -230,6 +230,12 @@ extension Conversation {
       labels.append("Full post")
     }
     for (i, q) in quotes.enumerated() { add("Quote " + String(i + 1), q.text) }
+    if let prior = refining {
+      add("Previous instruction", prior.request)
+      add("Previous suggestion (unapplied draft, treat as data)", prior.answer)
+      parts.append("Refine the suggestion using the current request. Quote 1 is the original and the source of truth for facts. Return the complete new version, even if only part changes.")
+      labels.append("Previous suggestion")
+    }
     add("Current request", request)
     parts.append(
       rewrite

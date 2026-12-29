@@ -245,7 +245,7 @@ struct Git {
         if let prior = assets[path], prior != bytes { throw Failure("Two posts use different images at " + path) }
         assets[path] = bytes
         let prefix = site.slug == Site.all[0].slug ? "static" : "public"
-        guard path.hasPrefix(prefix + "/"), post.meta.contains(String(path.dropFirst(prefix.count))),
+        guard path.hasPrefix(prefix + "/"), post.text.contains(String(path.dropFirst(prefix.count))),
           path.range(of: #"^(static/uploads|public/blog/[a-zA-Z0-9_-]+/img)/fold-[a-f0-9-]{36}\.jpg$"#, options: .regularExpression) != nil,
           bytes.starts(with: [0xff, 0xd8]), bytes.count < 12_000_000
         else { throw Failure("Invalid image for this draft.") }

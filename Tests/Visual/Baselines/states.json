@@ -336,6 +336,11 @@
   },
   {
     "flow" : "Ask AI",
+    "id" : "chat-refine",
+    "title" : "Refine a suggestion without applying it"
+  },
+  {
+    "flow" : "Ask AI",
     "id" : "chat-inline-long",
     "title" : "Review a long suggestion with chat closed"
   },

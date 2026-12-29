@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import Foundation
 
 @main struct Drafts {
@@ -47,6 +48,7 @@ import Foundation
     checkHighlights()
     try await LocalReviewTests.run()
     try checkArtwork()
+    try await checkEditUndo()
     try checkNewPosts()
     try await Flows.run()
     try checkLinks()
@@ -143,6 +145,19 @@ import Foundation
       chat.turns = [edit]
       precondition(model.canApply(edit) && model.inlineProposal(in: chat)?.id == edit.id)
       precondition(model.inlineProposal(in: Conversation()) == nil)
+      chat.quotes = []
+      model.refine(edit)
+      chat.request = "Rewrite the whole paragraph."
+      var noHistory = PromptSettings()
+      noHistory.history = 0
+      noHistory.voice = false
+      noHistory.enabled = []
+      let retry = try chat.build(.codex,model,noHistory)
+      precondition(retry.message.contains("Previous suggestion") && retry.message.contains("clear"))
+      precondition(chat.refining?.id == edit.id && model.post.body == draft.body)
+      chat.cancelRefinement()
+      chat.request = ""
+      precondition(chat.refining == nil && model.canApply(edit))
       model.draft.text += "!"
       precondition(model.inlineProposal(in: chat) == nil)
       model.draft.text = draft.text
@@ -378,6 +393,35 @@ extension Drafts {
     precondition(!model.post.meta.contains("/old.jpg") && model.post.meta.contains("socialImageAlt: \"Article card\""))
     let saved = try model.store.draft(model.site, post.path)
     precondition(saved?.artwork?.count == 2)
+    for prompt in ["Change the headline of the graph", "Replace this image", "Redraw the chart", "Change the title"] {
+      precondition(ImageIntent.matches(prompt, imageOnly: true))
+    }
+    for prompt in ["Does this graph support the claim?", "Fix the alt text on this chart", "Change the caption", "Rewrite the paragraph below this image", "How can I change the graph?"] {
+      precondition(!ImageIntent.matches(prompt, imageOnly: true))
+    }
+    precondition(!ImageIntent.matches("Change the title", imageOnly:false))
+    let md = "![Chart](/chart.png)"
+    let article = Post("src/content/blog/images.md", "---\ntitle: Example\n---\n" + md + "\n🍎\n" + md)
+    model.open(article)
+    let quote = Quote(text:md, range:(article.body as NSString).range(of:md,options:.backwards))
+    let photo = ChatImage(id:"public/chart.png",data:original,markdownPath:"/chart.png")
+    let target = try ImageEdit(photo, quotes:[quote],model:model)
+    let picture = try ImageEdit.jpeg(original, matching: photo.pixels!)
+    let scaled = try ImageEdit.jpeg(jpeg,matching:PixelSize(width:2400,height:1260))
+    precondition(PixelSize.read(scaled) == PixelSize(width:2400,height:1260))
+    let small = try ImageEdit.jpeg(jpeg,matching:PixelSize(width:600,height:315))
+    precondition(PixelSize.read(small) == PixelSize(width:600,height:315))
+    do { _ = try ImageEdit.jpeg(jpeg,matching:PixelSize(width:600,height:600)); preconditionFailure() } catch {}
+    do { try target.apply(small,to:model); preconditionFailure() } catch {}
+    try target.apply(picture,to:model)
+    precondition(model.post.body.hasPrefix(md + "\n🍎\n![Chart](/blog/images/img/fold-"))
+    precondition(model.pendingArtwork.count == 1)
+    do { try target.apply(picture,to:model); preconditionFailure() } catch {}
+    let changed = model.post.body
+    model.edit(article.text)
+    precondition(model.pendingArtwork.isEmpty)
+    model.edit(article.meta + changed)
+    precondition(model.pendingArtwork.count == 1)
     let personal = Post("content/blog/example.md", "+++\ntitle = \"One\"\n[[faqs]]\nanswer = \"Yes\"\n+++\nBody")
     let (first, _) = try PostArt.update(personal, site: Site.all[0], kind: .social, id: UUID(), alt: "Card")
     precondition(first.contains("images = [") && first.contains("]"+String("\n[[faqs]]")))
@@ -680,5 +724,47 @@ extension Drafts {
       let picked = try plan.parse(answer)
       print("Synthetic Codex link", picked.line.id, picked.anchor)
     }
+  }
+}
+
+extension Drafts {
+  @MainActor static func checkEditUndo() async throws {
+    _ = NSApplication.shared
+    let m = Model()
+    m.store = Store(root: PreviewWorkspace.temporary())
+    defer { try? FileManager.default.removeItem(at: m.store.root) }
+    let file = Post("content/blog/sample.md", "+++\ntitle = \"Test\"\n+++\nblue 🍎 blue.")
+    m.posts = [file]
+    m.open(file)
+    m.sidebar = false
+    let root = NSHostingView(rootView: Desk(m: m).frame(width: 1050, height: 680))
+    let window = NSWindow(contentRect: NSMakeRect(-5000, 10, 1050, 680),
+                          styleMask: [.borderless], backing: .buffered, defer: false)
+    window.contentView = root
+    window.orderFront(nil)
+    defer { window.orderOut(nil) }
+    try await Task.sleep(for: .milliseconds(350))
+    let q = Quote(text: "blue", range: (file.body as NSString).range(of: "blue", options: .backwards))
+    let turn = Turn(provider: .codex, choice: EngineChoice(), request: "Change color", quotes: [q],
+      sources: [], target: q, snapshot: file.body, answer: "green", complete: true, threadID: m.chat.id)
+    m.chat.turns = [turn]
+    m.accept(turn)
+    try await Task.sleep(for: .milliseconds(450))
+    let view = m.editor!, manager = view.undoManager!
+    let accepted = "blue 🍎 green."
+    precondition(manager.canUndo && view.string == accepted)
+    view.insertText("!", replacementRange: NSRange(location: accepted.utf16.count, length: 0))
+    try await Task.sleep(for: .milliseconds(450))
+    for expected in [accepted, file.body] {
+      manager.undo()
+      try await Task.sleep(for: .milliseconds(450))
+      precondition(view.string == expected && m.post.body == expected)
+    }
+    for expected in [accepted, accepted + "!"] {
+      manager.redo()
+      try await Task.sleep(for: .milliseconds(450))
+      precondition(view.string == expected && m.post.body == expected)
+    }
+    print("Accepted AI rewrite, typing, native undo and redo passed")
   }
 }

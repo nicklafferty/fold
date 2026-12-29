@@ -1,14 +1,33 @@
 import SwiftUI
 
 extension Model {
+  func refine(_ turn: Turn) {
+    guard canApply(turn), !turn.quotes.isEmpty,
+          chat.active == nil, chat.evaluation?.pending != true else { return }
+    assistant = true
+    guard chat.quotes.isEmpty || chat.refiningID == turn.id else {
+      chat.notice = "Remove the current quotes before refining another suggestion."
+      return
+    }
+    chat.notice = ""
+    chat.refiningID = turn.id
+    chat.quotes = turn.quotes
+    chat.quotes[0].capturedBody = turn.snapshot
+    chat.excludedImages = turn.omittedImages
+    chat.rewrite = true
+    chat.focus = UUID()
+  }
+
   func inlineProposal(in conversation: Conversation) -> Turn? {
     guard conversation === chat else { return nil }
     if let eval = conversation.evaluation, eval.pending {
       guard let t = eval.current, canApply(t) else { return nil }
       return t
     }
+    let earlier = Set(conversation.turns.compactMap { $0.hasChange ? $0.refinedFrom : nil })
     return conversation.turns.last { turn in
-      !turn.quotes.isEmpty && turn.quotes.first?.id == turn.target?.id && canApply(turn)
+      guard !earlier.contains(turn.id) else { return false }
+      return !turn.quotes.isEmpty && turn.quotes.first?.id == turn.target?.id && canApply(turn)
     }
   }
 }
@@ -21,6 +40,7 @@ private struct InlineEdit: View {
   let select: (Int) -> Void
   let accept: () -> Void
   let reject: () -> Void
+  let refine: () -> Void
 
   func row(_ tokens: [RevisionDiff.Block.Token], removing: Bool) -> some View {
     let color = removing ? look.tone(0xA3283C, 0xA3283C, 0xFFA09A)
@@ -69,14 +89,17 @@ private struct InlineEdit: View {
         ScrollView { rows }
       }
       HStack(spacing: 14) {
-        if alternatives.isEmpty { Text("Suggested edit").foregroundStyle(look.subtle).lineLimit(1) }
+        if alternatives.isEmpty {
+          Button("Refine…", action: refine).foregroundStyle(look.accent).actionPointer()
+            .help("Ask for another version without changing your draft")
+        }
         Spacer(minLength: 0)
-        Button(alternatives.isEmpty ? "Reject" : "Skip", action: reject).foregroundStyle(look.text)
+        Button(alternatives.isEmpty ? "Reject" : "Skip", action: reject).actionPointer().foregroundStyle(look.text)
         Button(action: accept) {
           Text(alternatives.isEmpty ? "Accept" : "Pick & apply").fontWeight(.semibold).foregroundStyle(look.canvas)
             .padding(.horizontal, 12).padding(.vertical, 5)
             .background(look.accent, in: RoundedRectangle(cornerRadius: 6))
-        }
+        }.actionPointer()
       }.font(.system(size: 13)).buttonStyle(.plain).padding(.horizontal, 12).padding(.vertical, 8)
         .fixedSize(horizontal: false, vertical: true).layoutPriority(1)
     }.background(look.rail).clipShape(RoundedRectangle(cornerRadius: 9))
@@ -151,7 +174,7 @@ private struct InlineEdit: View {
         if comparing { model?.pickEval(turn) } else { model?.accept(turn) }
       }, reject: { [weak chat = model.chat] in
         if comparing { chat?.skipEval() } else { chat?.decide(turn, .declined) }
-      })
+      }, refine: { [weak model] in model?.refine(turn) })
     let ideal = NSHostingView(rootView: card.frame(width: width).fixedSize(horizontal: false, vertical: true))
     let h = min(height, ceil(ideal.intrinsicContentSize.height))
     let panel = NSHostingView(rootView: card.frame(width: width, height: h))

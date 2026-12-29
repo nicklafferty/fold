@@ -57,7 +57,8 @@ import Foundation
     let files = try git.run(["--git-dir=" + git.destination, "diff", "--name-only", "main",
       "folio/" + review.lastPathComponent])
     precondition(Set(files.split(separator: "\n").map(String.init)) == [path, imagePath])
-    let edit = Git.Change(post: withImage, base: old, creating: false, images: [imagePath: image])
+    let inline = Post(path, "---\ntitle: Chart\n---\n![Results](" + imagePath.dropFirst(6) + ")")
+    let edit = Git.Change(post: inline, base: old, creating: false, images: [imagePath: image])
     let add = Git.Change(post: fresh, base: "", creating: true, images: [:])
     let batch = try git.pushBatch([edit, add], title: "Review two posts")
     let batchBranch = "folio/" + batch.lastPathComponent

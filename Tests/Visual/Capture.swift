@@ -221,6 +221,18 @@ import WebKit
       return trials
     }
     if tour {
+      if let folder = ProcessInfo.processInfo.environment["FOLD_IMAGE_TOUR"] {
+        let dir = URL(fileURLWithPath: folder)
+        let md = "![Quarterly data](/example.png)"
+        let graph = Post("src/content/blog/chart.md", "---\ntitle: Reports\n---\n" + md)
+        m.open(graph)
+        let photo = ChatImage(id: "public/example.png",
+          data: try Data(contentsOf: dir.appendingPathComponent("before.png")), markdownPath: "/example.png")
+        let target = try ImageEdit(photo, quotes: [Quote.rendered(md, body: graph.body)!], model: m)
+        let edited = try Data(contentsOf: dir.appendingPathComponent("after.jpg"))
+        try await render("chat-images", "Review a Codex image edit",
+          ImageEditPanel.preview(m: m, target: target, edited: edited), 840, 540)
+      }
       let path = site.root + "blog/how-ai-pilled-marketers-use-ai.md"
       let article = Post(path, try String(contentsOf: root.appendingPathComponent(".build/article.md"), encoding: .utf8))
       m.posts = [article] + list
@@ -240,7 +252,9 @@ import WebKit
         request: "Make this shorter. Keep the focus on what marketers do.",
         quotes: [selection], sources: [], target: selection, snapshot: article.body,
         answer: "They run agents while they work on other tasks.", complete: true)]
-      try await desk("chat-quote", "Ask about the survey")
+      m.refine(m.chat.turns[0])
+      try await desk("chat-quote", "Refine a suggestion")
+      m.chat.cancelRefinement()
       m.assistant = false
       m.mode = .changes
       m.draft.text = article.text.replacingOccurrences(of: text, with: "60% of the marketers I surveyed run agents on a schedule.")
@@ -460,6 +474,9 @@ import WebKit
     turn.complete = true
     chat.turns = [turn]
     try await desk("chat-response", "Review a completed response")
+    m.refine(turn)
+    try await desk("chat-refine", "Refine a suggestion without applying it")
+    chat.cancelRefinement()
     m.assistant = false
     var longEdit = turn
     longEdit.answer = """

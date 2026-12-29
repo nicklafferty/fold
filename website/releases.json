@@ -1,4 +1,10 @@
 [
+  ["0.6.3", "2026-12-29", "Refine a rewrite or edit a chart", [
+    "If the first rewrite misses the point, choose Refine. Give the model another direction or ask it to start from scratch in your voice. Your draft stays unchanged until you accept.",
+    "Select a Markdown image and press ⌘K to change a chart headline with Codex. Compare the two images before applying. Fold asks Codex for the original pixel dimensions, checks the result and saves a new JPEG at that size. Only the selected link changes. Image replacement currently supports blog posts on nicklafferty.com and Growth Circuit.",
+    "Press ⌘Z in the editor to undo an accepted AI edit. Press ⇧⌘Z to redo it.",
+    "The toolbar keeps your post title in view as you scroll. Pause over a button to see what it does and its keyboard shortcut."
+  ]],
   ["0.6.2", "2026-12-29", "Compare rewrites in your draft", [
     "Select a passage, press ⌘K and describe your edit. Open Evals to try several models at once. Compare their changes inline, then pick one to apply or keep your original. Each model uses a separate request.",
     "Turn on Blind comparison to hide model names until you choose. Your scorecard keeps separate totals for blind and named comparisons.",

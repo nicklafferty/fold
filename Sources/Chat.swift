@@ -35,6 +35,8 @@ struct Turn: Identifiable {
   var threadID: UUID? = nil
   var imageNames: [String] = []
   var allowShorter = false
+  var refinedFrom: UUID?
+  var omittedImages: Set<String> = []
   static func paragraphs(_ text: String) -> Int {
     let lines = text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
     var count = 0, blank = true
@@ -69,6 +71,19 @@ struct Turn: Identifiable {
 @MainActor final class Conversation: ObservableObject {
   @Published var evaluation: EditEval?
   @Published var request = ""
+  @Published var refiningID: UUID?
+  var refining: Turn? {
+    guard rewrite, let refiningID else { return nil }
+    return turns.first { $0.id == refiningID && $0.target?.id == quotes.first?.id && $0.decision == nil }
+  }
+  static let freshRewrite = "Rewrite the whole selection from scratch in my voice. Change the structure and rhythm, not just individual words. Start with the most useful detail, use plain language and cut generic setup. Keep every fact, number, technical term, Markdown link and image accurate. Don’t invent details."
+  func cancelRefinement() {
+    guard refiningID != nil else { return }
+    refiningID = nil
+    quotes = []
+    excludedImages = []
+    rewrite = false
+  }
   @Published var quotes: [Quote] = []
   @Published var refs: [Reference] = []
   @Published var turns: [Turn] = []
@@ -98,7 +113,7 @@ struct Turn: Identifiable {
     add(q)
   }
   func remove(_ quote: Quote) {
-    if quotes.first?.id == quote.id { rewrite = false }
+    if quotes.first?.id == quote.id { rewrite = false; refiningID = nil }
     quotes.removeAll { $0.id == quote.id }
     notice = ""
   }
@@ -107,6 +122,7 @@ struct Turn: Identifiable {
       turns[index].decision == nil, turn.hasChange, turn.answer == turns[index].answer else { return }
     if turn.allowShorter { turns[index] = turn }
     turns[index].decision = decision
+    if turn.id == refiningID { cancelRefinement() }
   }
   func stop() {
     guard let active else { return }
@@ -141,7 +157,9 @@ struct Turn: Identifiable {
       Turn(
         provider: provider, choice: choice, request: request, quotes: quotes, sources: labels,
         target: target,
-        snapshot: rewrite ? post.body : "", threadID: id, imageNames: names))
+        snapshot: rewrite ? post.body : "", threadID: id, imageNames: names,
+        refinedFrom: refining?.id, omittedImages: excludedImages))
+    refiningID = nil
     request = ""
     forcedTask = nil
     quotes = []

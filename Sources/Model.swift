@@ -177,7 +177,7 @@ enum Mode: String, CaseIterable {
     else { return }
     prefix = post.meta
     scope = q.range
-    if mode != .split { mode = .write }
+    if mode != .split && mode != .source { mode = .write }
     if applyAI(turn.replacement) { chat.decide(turn, .applied) }
   }
   @discardableResult func applyAI(_ replacement: String) -> Bool {
@@ -190,6 +190,18 @@ enum Mode: String, CaseIterable {
         Revision(
           time: Date(), site: site.name, path: post.path, before: old, after: new, author: "AI"))
       checkpoint = new
+      // Register the same range replacement as typing so earlier typing and redo survive.
+      let source = mode == .source
+      if let view = editor, let window = view.window, !view.hasMarkedText(),
+         view.string.utf8.elementsEqual((source ? old : post.body).utf8) {
+        var range = scope
+        if source { range.location += prefix.utf16.count }
+        window.makeFirstResponder(view)
+        view.breakUndoCoalescing()
+        view.insertText(replacement, replacementRange: range)
+        view.breakUndoCoalescing()
+        view.undoManager?.setActionName("AI Edit")
+      }
       edit(new)
       prefix = post.meta
       save(false)

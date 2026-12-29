@@ -147,6 +147,7 @@ extension Model {
     round.closed = true
     round.winner = turn.id
     chat.evaluation = round
+    chat.refiningID = nil
     chat.quotes.removeAll { q in turn.quotes.contains(where: { $0.id == q.id }) }
     chat.request = ""
     chat.rewrite = false

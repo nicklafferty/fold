@@ -3,9 +3,30 @@ import ImageIO
 import JavaScriptCore
 import UniformTypeIdentifiers
 
+struct PixelSize: Equatable, Sendable {
+  let width, height: Int
+  var label: String { "\(width) × \(height) px" }
+  var supported: Bool {
+    width > 0 && height > 0 && max(width,height) <= 16384 && width * height <= 24_000_000
+  }
+
+  static func read(_ data: Data) -> Self? {
+    guard let src = CGImageSourceCreateWithData(data as CFData, nil),
+          let properties = CGImageSourceCopyPropertiesAtIndex(src,0,nil) as? [CFString:Any],
+          let w = properties[kCGImagePropertyPixelWidth] as? Int,
+          let h = properties[kCGImagePropertyPixelHeight] as? Int, w > 0, h > 0 else { return nil }
+    let orientation = properties[kCGImagePropertyOrientation] as? Int ?? 1
+    return (5...8).contains(orientation) ? Self(width:h,height:w) : Self(width:w,height:h)
+  }
+}
+
 struct ChatImage: Identifiable, Sendable {
   let id: String
   let data: Data
+  var markdownPath: String = ""
+  // Capture the oriented file dimensions before the attachment is reduced for chat.
+  var sourceSize: PixelSize?
+  var pixels: PixelSize? { sourceSize ?? PixelSize.read(data) }
   var name: String { (id as NSString).lastPathComponent }
 
   static func paths(_ quotes: [Quote]) -> [String] {
@@ -56,7 +77,7 @@ struct ChatImage: Identifiable, Sendable {
         let size = Int(fields[3]), size <= 16_000_000,
         let bytes = try? git.bytes(["cat-file","blob",String(fields[2])]),
         let png = normalize(bytes) else { continue }
-      return ChatImage(id: candidate, data: png)
+      return ChatImage(id: candidate, data: png, markdownPath: path, sourceSize: PixelSize.read(bytes))
     }
     return nil
   }
@@ -84,12 +105,18 @@ struct ChatAttachments: Sendable {
   var ids: [UUID] = []
   var photos: [ChatImage] = []
   var skipped = 0
-  static func prepare(_ quotes: [Quote], site: Site, post: String) -> Self {
+  static func prepare(_ quotes: [Quote], site: Site, post: String, pending: [String:URL] = [:]) -> Self {
     let paths = ChatImage.paths(quotes)
     var result = Self(ids: quotes.map(\.id))
     var seen = Set<String>()
     for (i, path) in paths.enumerated() {
-      guard i < 12, result.photos.count < 4, let photo = ChatImage.load(path, site: site, post: post)
+      let localKey = (site.personal ? "static" : "public") + path
+      guard i < 12, result.photos.count < 4 else { result.skipped += 1; continue }
+      if let url = pending[localKey], let bytes = try? Data(contentsOf:url), let png = ChatImage.normalize(bytes) {
+        result.photos.append(ChatImage(id:localKey,data:png,markdownPath:path,sourceSize:PixelSize.read(bytes)))
+        continue
+      }
+      guard let photo = ChatImage.load(path, site: site, post: post)
       else { result.skipped += 1; continue }
       if seen.insert(photo.id).inserted { result.photos.append(photo) }
     }
