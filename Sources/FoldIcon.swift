@@ -10,7 +10,7 @@ enum FoldIcon: String, CaseIterable {
       red: CGFloat(n >> 16) / 255, green: CGFloat(n >> 8 & 255) / 255, blue: CGFloat(n & 255) / 255,
       alpha: 1)
   }
-  func image(_ pixels: Int, tile: Bool = true) -> CGImage {
+  func image(_ pixels: Int, tile: Bool = true, ribbonLayer: Int? = nil) -> CGImage {
     let finish = self
     func tones(_ midnight: [Int], _ paper: [Int], _ studio: [Int]) -> [Int] {
       switch finish {
@@ -26,7 +26,12 @@ enum FoldIcon: String, CaseIterable {
     let scale = CGFloat(pixels) / (tile ? 390 : 320)
     c.translateBy(x: 0, y: CGFloat(pixels))
     c.scaleBy(x: scale, y: -scale)
+    var layer = 0
     func paint(_ palette: [Int], _ x: CGFloat, _ y: CGFloat, _ x2: CGFloat, _ y2: CGFloat) {
+      if !tile {
+        defer { layer += 1 }
+        if let ribbonLayer, ribbonLayer != layer { c.beginPath(); return }
+      }
       c.saveGState()
       c.closePath()
       c.clip()

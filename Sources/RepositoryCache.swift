@@ -10,6 +10,7 @@ actor RepositoryCache {
   private var pressure: DispatchSourceMemoryPressure?
 
   func posts(_ site:Site) async throws -> [Post] {
+    if site.offline { return [] }
     if pressure == nil {
       let pressure = DispatchSource.makeMemoryPressureSource(eventMask:[.warning,.critical],queue:.global(qos:.utility))
       pressure.setEventHandler { [weak self] in Task { await self?.clear() } }

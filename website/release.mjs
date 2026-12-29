@@ -17,9 +17,20 @@ const date = new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'
 // Existing releases predate the screenshot requirement. New releases must
 // include a feature capture, a before/after pair, or explicitly be non-visual.
 checkPreviews(!mode)
+const onboarding = `<div class="fold-ui lessons">
+  <div role="group" aria-label="Explore the shortcut tour">
+    <button aria-pressed="true">Commands</button><button aria-pressed="false">Edit a line</button><button aria-pressed="false">Evals</button>
+  </div>
+  <div aria-live="polite">
+    <div><strong>Find any command</strong><span>Search commands, post titles and URLs.</span><div><kbd>⌘</kbd><kbd>K</kbd></div></div>
+    <div hidden><strong>Edit a single line</strong><span>Select a line and ask AI for a rewrite.</span><div><kbd>⌘</kbd><kbd>K</kbd></div></div>
+    <div hidden><strong>Compare AI rewrites</strong><span>Compare three responses and pick your favorite.</span><div><kbd>⌘</kbd><kbd>E</kbd></div></div>
+  </div>
+</div>`
 const captures = []
 function gallery(v, shots) {
   if (v.localeCompare('0.6.4','en',{numeric:true}) < 0 || shots === 'no-ui') return ''
+  if (shots === 'onboarding') return onboarding
   if (shots === 'nearby') {
     return `<div class="fold-ui context-demo">
       <strong>Include with each message</strong>
@@ -61,6 +72,7 @@ const update = (file, content) => {
   else writeFileSync(file,content)
 }
 const home = read('public/index.html').replace(/Fold [\d.]+ changelog/,'Fold '+version+' changelog')
+  .replace(/<!-- onboarding -->[\s\S]*?<!-- \/onboarding -->/, '<!-- onboarding -->'+onboarding+'<!-- /onboarding -->')
   .replace(/\?v=\d+/g,'?v='+version.replaceAll('.',''))
 update('public/index.html',home)
 update('public/site.js',read('public/site.js').replace(/localeCompare\('v[\d.]+'/,"localeCompare('v"+version+"'"))
@@ -75,6 +87,7 @@ update('public/changelog.html',`<!doctype html>
 <link rel="stylesheet" href="/preview-colors.css?v=${version}">
 <link rel="stylesheet" href="/previews.css?v=${version}">
 <link rel="stylesheet" href="/changelog.css?v=${version}">
+<script defer src="/onboarding.js?v=${version}"></script>
 <script defer src="/changelog.js?v=${version}"></script>
 </head><body>
 <header class="loghead"><a class="logo" href="/"><img src="/fold.png" alt="" width="36" height="36">Fold</a>

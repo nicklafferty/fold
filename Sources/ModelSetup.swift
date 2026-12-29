@@ -87,6 +87,7 @@ struct ModelSetupPage: View {
   let look: Look
   @Binding var selected: Provider
   let catalog: ProviderCatalog
+  var onboarding = false
   @State private var states: [Provider: ModelSetup.State] = [:]
   @State private var install: Provider?
   @State private var active: Provider?
@@ -95,6 +96,10 @@ struct ModelSetupPage: View {
     if action != .checking { active = p }
     Task {
       let result = await Task.detached { ModelSetup.check(p, action: action) }.value
+      if onboarding && action == .installing && result == .signedOut {
+        start(p, .login)
+        return
+      }
       states[p] = result
       catalog.refresh(p, state: result)
       if active == p { active = nil }
@@ -117,20 +122,29 @@ struct ModelSetupPage: View {
   @ViewBuilder func action(_ p: Provider, _ state: ModelSetup.State) -> some View {
     switch state {
     case .ready:
-      if selected == p {
+      if onboarding {
+        Image(systemName: "checkmark.square.fill").font(.title2).foregroundStyle(look.accent)
+          .accessibilityLabel("Connected")
+      } else if selected == p {
         Label("In use",systemImage:"checkmark").foregroundStyle(look.accent)
       } else { Button("Use in chat") { selected = p } }
-    case .missing: Button("Install") { install = p }
-    case .signedOut: Button("Sign in") { start(p,.login) }
+    case .missing: Button(onboarding ? "Connect" : "Install") { install = p }
+    case .signedOut: Button(onboarding ? "Connect" : "Sign in") { start(p,.login) }
     case .unknown, .failed:
-      Link("Setup guide ↗", destination: p.guide)
-      Button("Check again") { start(p,.checking) }
+      if onboarding {
+        Button("Connect") {
+          if p.executable == nil { install = p } else { start(p,.login) }
+        }
+      } else {
+        Link("Setup guide ↗", destination: p.guide)
+        Button("Check again") { start(p,.checking) }
+      }
     default: ProgressView().controlSize(.small)
     }
   }
   var body: some View {
     VStack(alignment: .leading, spacing: 15) {
-      Text("Choose one provider to start. Fold uses its command-line app (CLI) to connect to your subscription. You’ll sign in through your browser.")
+      Text(onboarding ? "Connect a provider for AI edits and Evals. You can also set this up later in Settings." : "Choose one provider to start. Fold uses its command-line app (CLI) to connect to your subscription. You’ll sign in through your browser.")
         .foregroundStyle(look.subtle).lineSpacing(3).fixedSize(horizontal:false,vertical:true)
       VStack(spacing: 0) {
         ForEach(Provider.allCases, id:\.self) { p in
@@ -139,7 +153,9 @@ struct ModelSetupPage: View {
             ProviderMark(provider:p,size:25)
             VStack(alignment:.leading,spacing:4) {
               Text(p.rawValue).fontWeight(.semibold)
-              Text(state.rawValue).font(.callout).foregroundStyle(look.subtle)
+              if !onboarding || [.login, .installing, .failed, .unknown].contains(state) {
+                Text(state.rawValue).font(.callout).foregroundStyle(look.subtle)
+              }
             }
             Spacer()
             action(p,state).disabled(active != nil)
@@ -147,19 +163,21 @@ struct ModelSetupPage: View {
           if p != Provider.allCases.last { Divider().padding(.leading,54) }
         }
       }.background(look.rail,in:RoundedRectangle(cornerRadius:12))
-      HStack {
-        Text("You can change models in chat.").foregroundStyle(look.subtle)
-        Spacer()
-        Button("Refresh") { refresh(force: true) }.disabled(active != nil || states.values.contains(.checking))
+      if !onboarding {
+        HStack {
+          Text("You can change models in chat.").foregroundStyle(look.subtle)
+          Spacer()
+          Button("Refresh") { refresh(force: true) }.disabled(active != nil || states.values.contains(.checking))
+        }
+        Spacer(minLength: 0)
       }
-      Spacer(minLength: 0)
     }.onAppear { refresh() }
       .alert("Install " + (install?.rawValue ?? "") + "?", isPresented: Binding(
         get: { install != nil }, set: { if !$0 { install = nil } }), presenting: install) { p in
         Button("Cancel", role:.cancel) {}
         Button("Install") { start(p,.installing) }
       } message: { p in
-        Text("Fold will download and run the official \(p.rawValue) installer on this Mac. It may update your shell settings. You can sign in after installation.\n\n\(p.installer)")
+        Text("Fold will download and run the official \(p.rawValue) installer on this Mac. It may update your shell settings. \(onboarding ? "Fold will open sign-in after installation." : "You can sign in after installation.")\n\n\(p.installer)")
       }
   }
 }

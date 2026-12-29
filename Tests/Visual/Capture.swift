@@ -95,7 +95,28 @@ import WebKit
     }
     // Allow native focus and text field layout to settle before sampling the sheet.
     let focusSheet = ["chat-", "commands-", "new-", "art-"].contains { key.hasPrefix($0) }
-    try await Task.sleep(for: .milliseconds(key.hasPrefix("new-") ? 850 : focusSheet ? 450 : 170))
+    try await Task.sleep(for: .milliseconds(["setup-start","setup-address","setup-invalid","setup-ready"].contains(key) ? 1850 : key.hasPrefix("new-") ? 850 : focusSheet ? 450 : 170))
+    // Exercise the same key equivalents as a first-time user in the hosted window.
+    if ["setup-search-posts", "setup-editing", "setup-evals-demo"].contains(key) {
+      let search = key != "setup-evals-demo"
+      let letter = search ? "k" : "e"
+      guard let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command,
+        timestamp: 0, windowNumber: window.windowNumber, context: nil, characters: letter,
+        charactersIgnoringModifiers: letter, isARepeat: false, keyCode: search ? 40 : 14),
+        window.performKeyEquivalent(with: event) else { throw Failure("Shortcut failed for " + key) }
+      try await Task.sleep(for: .milliseconds(600))
+    }
+    if key == "setup-search-posts" {
+      // Down twice then up must leave Model scorecard highlighted while search has focus.
+      for code: UInt16 in [125, 125, 126] {
+        let arrow = code == 125 ? "\u{F701}" : "\u{F700}"
+        guard let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [.function, .numericPad],
+          timestamp: 0, windowNumber: window.windowNumber, context: nil, characters: arrow,
+          charactersIgnoringModifiers: arrow, isARepeat: false, keyCode: code) else { throw Failure("Missing arrow event") }
+        window.sendEvent(event)
+        try await Task.sleep(for: .milliseconds(80))
+      }
+    }
     if tour, key == "write-highlights" {
       func editor(_ view: NSView) -> NSTextView? {
         if let text = view as? WritingView { return text }
@@ -289,20 +310,27 @@ import WebKit
     let options = FolderOption.detect(
       list.map(\.path) + ["docs/setup.md", "content/reviews/desk.md"])
     for (key, title, step) in [
-      ("start", "Choose a GitHub repository", 0), ("address", "Enter the repository URL", 0),
+      ("start", "Welcome to Fold", 0), ("example", "Choose a repository or start writing locally", 0), ("address", "Enter the repository URL", 0),
+      ("plain-folder", "Recover from choosing a regular folder", 0), ("parent-folder", "Choose a nested repository", 0),
       ("invalid", "Handle an unavailable repository", 0), ("folders", "Review detected folders", 1),
-      ("none", "Deselect all folders", 1), ("samples", "Choose writing samples", 2),
+      ("practice", "Practice Command K", 1), ("search-posts", "Explore the command palette", 1),
+      ("edit-shortcut", "Practice Command K on a selection", 1), ("editing", "Try an inline edit in Split", 1),
+      ("eval-shortcut", "Practice Command E", 1), ("evals-demo", "Compare three named models", 1),
+      ("providers", "See connected providers", 1), ("tools", "Optional AI tools", 1), ("ready", "Confirm before opening the editor", 1),
+      ("suggested", "Open the suggested folder", 1), ("none", "Deselect all folders", 1), ("samples", "Choose writing samples", 2),
       ("filter", "Filter sample posts", 2), ("profile", "Review a local voice profile", 3),
       ("milestones", "See the next milestones", 4),
     ] {
       let view = Onboarding(
-        m: m, step: step, address: key == "start" ? "" : site.remote, site: site, options: options,
+        m: m, step: step, address: ["start","example","parent-folder","plain-folder"].contains(key) ? "" : site.remote, site: site, options: options,
         folders: key == "none" ? [] : ["content/blog/"], posts: list, samples: samples,
         search: key == "filter" ? "reader" : "", summary: profile, use: true, audience: .personal,
         problem: key == "invalid"
-          ? "Repository unavailable. Check the address and your GitHub access." : "",
-        goals: progress)
-      try await render("setup-" + key, title, view, 812, 572)
+          ? "Repository unavailable. Check the address and your GitHub access." : key == "plain-folder" ? "This folder isn’t a Git project. Choose a folder you cloned from GitHub or paste its GitHub URL." : "",
+        goals: progress, projects: key == "parent-folder" ? [site.repo] : [], started: key != "start", showFolders: key != "suggested",
+        stage: ["edit-shortcut": .editing, "eval-shortcut": .evals, "practice": .practice, "search-posts": .practice, "editing": .editing, "evals-demo": .evals, "providers": .providers, "tools": .tools, "ready": .ready][key] ?? .folders,
+        index: list.map { ArticleHit($0, site: site) }, framework: "Hugo", counts: list.map { $0.body.split(whereSeparator: \.isWhitespace).count })
+      try await render("setup-" + key, title, view, step < 2 ? 1080 : 812, step < 2 ? 650 : 572)
     }
     if retina {
       let chooser = Model()
@@ -310,6 +338,9 @@ import WebKit
       chooser.unpushed = [Site.all[0]:["a","b","c","d"],Site.all[1]:["e"]]
       try await render("site-picker","Choose a site", VStack { SiteChoices(m:chooser) { _ in } }.padding(10),258,146)
     }
+    m.firstPostTip = true
+    try await desk("setup-editor", "Try the command shortcut on the first post")
+    m.firstPostTip = false
     flow = "Find a post"
     try await desk("library-all", "Browse the blog")
     m.dirty = [list[1].path]

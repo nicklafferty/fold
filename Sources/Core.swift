@@ -33,11 +33,21 @@ struct Post: Identifiable {
       switch pair[0].trimmingCharacters(in: .whitespaces) {
       case "author", "authors": author = value
       case "title": title = value
-      case "date", "publishDate": date = String(value.prefix(10))
+      case "date", "publishDate", "pubDate", "publishedAt": date = String(value.prefix(10))
       default: break
       }
     }
-    if title.isEmpty { title = (path as NSString).lastPathComponent }
+    let file = (path as NSString).lastPathComponent
+    let dated = file.range(of: #"^\d{4}-\d{2}-\d{2}-"#, options: .regularExpression) != nil
+    if dated && date.isEmpty { date = String(file.prefix(10)) }
+    if title.isEmpty {
+      let first = body.prefix(4096).split(whereSeparator: \.isNewline).first?.trimmingCharacters(in: .whitespaces) ?? ""
+      if first.hasPrefix("# ") { title = String(first.dropFirst(2)) }
+      else if dated {
+        title = String((file as NSString).deletingPathExtension.dropFirst(11)).replacingOccurrences(of: "-", with: " ").capitalized
+      }
+      if title.isEmpty { title = path == "Get Started.md" ? "Get Started" : file }
+    }
   }
 }
 
@@ -55,13 +65,14 @@ struct Site: Hashable, Codable {
   func isArticle(_ path: String) -> Bool { folders != nil || path.hasPrefix(root + "blog/") }
   func contains(_ path: String) -> Bool {
     guard let folders else { return path.hasPrefix(root) }
-    return folders.contains(Self.contentGroup(path))
+    return folders.contains(Self.contentGroup(path)) || folders.contains(Self.contentGroup(path, legacy: true))
   }
-  static func contentGroup(_ path: String) -> String {
+  static func contentGroup(_ path: String, legacy: Bool = false) -> String {
     let dirs = path.split(separator: "/").dropLast()
     var base = ""
     for dir in dirs {
       base += dir + "/"
+      if !legacy && ["guide", "guides", "tutorials", "post", "notes", "handbook", "knowledge-base"].contains(dir.lowercased()) { break }
       if ["blog", "posts", "_posts", "articles", "writing", "newsletter", "docs"].contains(
         dir.lowercased())
       {
@@ -71,6 +82,8 @@ struct Site: Hashable, Codable {
     return base
   }
 
+  static let notebook = Site(name: "On My Mac", folder: "local-writing", slug: "local-writing", branch: "Local", root: "", folders: [""])
+  var offline: Bool { self == .notebook }
   static let empty = Site(name: "Connect repository", folder: "", slug: "", branch: "", root: "")
   static let gh = ["/opt/homebrew/bin/gh", "/usr/local/bin/gh", home.path + "/.local/bin/gh"].first
   { FileManager.default.isExecutableFile(atPath: $0) }
@@ -386,7 +399,7 @@ extension Post {
     !path.hasPrefix("/")
       && !path.split(separator: "/", omittingEmptySubsequences: false).contains(where: {
         $0.isEmpty || $0.hasPrefix(".")
-      }) && path.hasSuffix(".md")
+      }) && ["md", "mdx", "markdown"].contains((path as NSString).pathExtension)
   }
   static func placeholder(_ path: String, _ draft: Draft) -> Post {
     var p = Post(path, draft.text)
@@ -404,12 +417,12 @@ extension Store {
     else { return [] }
     let prefix = dir.resolvingSymlinksInPath().path + "/"
     var result = [Post]()
-    for case let file as URL in files where file.path.hasSuffix(".md.json") {
+    for case let file as URL in files where file.path.hasSuffix(".json") {
       let absolute = file.resolvingSymlinksInPath().path
       guard absolute.hasPrefix(prefix) else { continue }
       let path = String(absolute.dropFirst(prefix.count).dropLast(5))
       guard Post.safeNewPath(path), site.contains(path), !paths.contains(path),
-        let d = try draft(site, path), d.isNew == true, !d.text.isEmpty
+        let d = try draft(site, path), d.isNew == true, site.offline || !d.text.isEmpty
       else { continue }
       result.append(.placeholder(path, d))
     }

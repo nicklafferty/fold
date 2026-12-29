@@ -1,4 +1,11 @@
 [
+  ["0.7.0", "2026-12-29", "Start writing with or without GitHub", [
+    "Open a blank Get Started draft on your Mac, choose a local GitHub project or paste a GitHub link. Fold finds your Markdown files and suggests folders to open.",
+    "Choose a folder inside a project and Fold finds the repository. Choose a folder that holds several projects and you can pick one from a list.",
+    "Practice three shortcuts with the new guided tour. Press ⌘K to browse commands, ⌘K with a line selected to try an edit, then ⌘E to compare three rewrites. The examples use no AI credits.",
+    "See which AI providers are connected, set up optional tools and get a word count for your site before opening the editor.",
+    "Use ↑ and ↓ to move through the command palette while you type. Press Return to choose a result."
+  ], "onboarding"],
   ["0.6.10", "2026-12-29", "Give rewrites a little context", [
     "Nearby is now the default for inline edits and Evals. Fold sends a nearby heading and up to 500 characters on each side of your selection. Only the selection changes when you accept.",
     "Choose + in chat to send just the selection or the full post. Change the default in Settings → AI chat → What to send. If you already enabled Full post, Fold keeps that choice.",

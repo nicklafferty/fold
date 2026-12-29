@@ -92,3 +92,14 @@ body:has(#expanded[open]) {overflow:hidden}
   .fold-ui .key.bar {justify-content:start}
   .fold-ui .heading {font-size:1.2em}
 }
+
+.fold-ui.lessons {margin-top:22px;padding:22px 10px 32px;text-align:center;background:radial-gradient(ellipse at center,var(--page),var(--rail))}
+.lessons [role=group] {display:inline-flex;flex-wrap:wrap;justify-content:center;gap:3px;padding:4px;background:var(--page);border-radius:10px}
+.lessons button {background:transparent;color:var(--secondary);font:500 clamp(12px,2.7vw,14px)/1.4 system-ui;padding:6px clamp(5px,1.8vw,14px);border:0;border-radius:7px;cursor:pointer}
+.lessons button[aria-pressed=true] {color:var(--focus);background:var(--picked)}
+.lessons button:focus-visible {outline:2px solid var(--focus)}
+.lessons strong {display:block;font-size:clamp(20px,4vw,28px);letter-spacing:-.04em;margin:26px 0 6px}
+.lessons span {color:var(--secondary)}
+.lessons kbd {display:inline-grid;place-items:center;margin:20px 4px 0;width:52px;height:48px;background:var(--picked);color:var(--ink);font:500 24px/1 system-ui;border-radius:10px;border:1px solid color-mix(in srgb,var(--focus) 52%,transparent)}
+@media(prefers-reduced-motion:no-preference){.lessons [aria-live]>div {animation:lesson-enter .36s ease-out}}
+@keyframes lesson-enter {from {opacity:0;transform:translateY(6px)}}

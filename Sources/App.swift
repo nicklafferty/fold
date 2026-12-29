@@ -101,18 +101,18 @@ struct Desk: View {
       LibraryList(m: m, look: look).equatable()
       Divider()
       HStack {
-        Image(systemName: "arrow.triangle.branch")
+        Image(systemName: m.site.offline ? "internaldrive" : "arrow.triangle.branch")
         if m.allSites { Text(m.site.name).lineLimit(1).truncationMode(.middle) }
         Text(m.site.branch).lineLimit(1)
         Spacer()
         if !m.allSites && m.query.isEmpty {
           Text("\(m.posts.count { !m.blogs || m.site.isArticle($0.path) || m.dirty.contains($0.path) }) files")
         }
-        Button {
+        if !m.site.offline { Button {
           m.load(m.site, refresh: true)
         } label: {
           Image(systemName: "arrow.clockwise")
-        }.buttonStyle(.plain).actionPointer().help("Fetch from GitHub  ⌘R")
+        }.buttonStyle(.plain).actionPointer().help("Fetch from GitHub  ⌘R") }
       }.font(.system(size: 12)).foregroundStyle(muted).padding(.horizontal, 16).padding(.bottom, 13)
     }.padding(.top, 7).frame(width: libraryWidth).background(look.rail)
   }
@@ -193,6 +193,7 @@ struct Desk: View {
       Button("Review") { m.perform(.polish) }
         .font(.system(size: 12, weight: .semibold))
         .foregroundStyle(look.accent).toolbarHint("Review & Polish").disabled(m.selected == nil)
+      if !m.site.offline {
       let count = m.changeCount(m.site)
       Button {
         m.perform(.push)
@@ -211,6 +212,7 @@ struct Desk: View {
       }.accessibilityLabel("Push to GitHub")
         .accessibilityValue(count == 1 ? "1 unpushed post" : "\(count) unpushed posts")
         .toolbarHint("Push to GitHub", .push, align: .trailing).disabled(!m.changed && m.dirty.isEmpty)
+      }
     }.padding(.horizontal, 22).frame(height: 51)
   }
   @ViewBuilder var content: some View {
@@ -351,6 +353,16 @@ struct Desk: View {
         toolbar.disabled(m.selected == nil).zIndex(1)
         Divider()
         if m.selected != nil {
+          if m.firstPostTip {
+            HStack(spacing: 12) {
+              Button("⌘K") { m.commandK() }.buttonStyle(.foldPrimary)
+              Text("Press ⌘K to find a post, or select text first to ask for an edit.")
+              Spacer()
+              Button { m.firstPostTip = false } label: { Image(systemName: "xmark") }
+                .buttonStyle(.plain).accessibilityLabel("Dismiss shortcut tip")
+            }.padding(.horizontal, 18).padding(.vertical, 10)
+              .foregroundStyle(look.text).background(look.selection)
+          }
           HStack(spacing: 0) {
             content.frame(maxWidth: .infinity, maxHeight: .infinity)
               .modifier(EvalLayer(model:m,chat:m.chat,look:look))
@@ -362,6 +374,7 @@ struct Desk: View {
           }
         } else {
           Spacer()
+          if !m.busy && m.site.offline { Button("New draft") { m.creating = true }.buttonStyle(.foldPrimary) }
           if !m.busy { Button("Connect GitHub repository…") { m.setup() }.controlSize(.large) }
           Spacer()
         }
@@ -487,11 +500,11 @@ struct Desk: View {
       CommandGroup(replacing: .printItem) {
         Button("Push to GitHub…") { model.perform(.push) }
           .keyboardShortcut("p")
-          .disabled(!model.canSwitchSite || (!model.changed && model.dirty.isEmpty))
+          .disabled(model.site.offline || !model.canSwitchSite || (!model.changed && model.dirty.isEmpty))
       }
       CommandGroup(replacing: .saveItem) {
         Button("Refresh from GitHub") { model.load(model.site, refresh: true) }
-          .keyboardShortcut("r").disabled(model.site == .empty || !model.canSwitchSite)
+          .keyboardShortcut("r").disabled(model.site.offline || model.site == .empty || !model.canSwitchSite)
         Button("Build Voice Profile…") { model.setup(profile: true) }
           .disabled(model.posts.isEmpty || !model.canSwitchSite)
         Button("Save Revision") { model.save(true) }.keyboardShortcut("s")

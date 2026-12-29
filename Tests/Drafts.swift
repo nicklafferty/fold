@@ -54,6 +54,7 @@ import Synchronization
     try await checkEditUndo()
     try await checkProfileCache()
     try checkNewPosts()
+    try await checkFirstRun()
     try await Flows.run()
     try checkLinks()
     try checkTrials()
@@ -500,6 +501,143 @@ extension Drafts {
     precondition(cover.contains("[cover]\nimage = ") && hero.body == "Body")
     precondition((try? PostArt.update(hero, site: Site.all[0], kind: .social, id: UUID(), alt: "Card")) == nil)
     print("Image event, crop, metadata, draft persistence and cover protection passed")
+  }
+  @MainActor static func checkFirstRun() async throws {
+    let key = UUID().uuidString
+    let defaults = UserDefaults(suiteName: key)!
+    let root = FileManager.default.temporaryDirectory.appendingPathComponent(key)
+    defer {
+      defaults.removePersistentDomain(forName: key)
+      try? FileManager.default.removeItem(at: root)
+    }
+    let connections = RepositoryList(defaults: defaults)
+    try connections.save([])
+    let repo = root.appendingPathComponent("checkout")
+    try FileManager.default.createDirectory(at: repo, withIntermediateDirectories: true)
+    let git = Git(.empty, dir: repo)
+    try git.run(["init", "-b", "main"])
+    for input in ["https://github.com/org/site/tree/main/content?x=1", "https://github.com/org/site/blob/main/post.md#top", "org/site"] {
+      let result = try Connect.pastedSlug(input)
+      precondition(result == "org/site")
+    }
+    for input in ["https://token@github.com/org/site", "https://github.com.evil.org/org/site", "https://github.com/org/.."] {
+      precondition((try? Connect.pastedSlug(input)) == nil)
+    }
+    let plain = root.appendingPathComponent("Notes")
+    try FileManager.default.createDirectory(at: plain, withIntermediateDirectories: true)
+    for (folder, reason) in [(plain, "isn’t a Git project"), (repo, "no GitHub connection")] {
+      do { _ = try Connect.checkout(folder); preconditionFailure("Expected folder guidance") }
+      catch let failure as Failure { precondition(failure.localizedDescription.contains(reason)) }
+    }
+    do { _ = try Connect.checkout(root); preconditionFailure("Expected a project picker") }
+    catch let choices as Connect.FolderChoices {
+      precondition(choices.folders.map(\.lastPathComponent) == ["checkout"])
+    }
+    try git.run(["remote", "add", "origin", "https://example.org/org/site.git"])
+    do { _ = try Connect.checkout(repo); preconditionFailure("Expected a GitHub project") }
+    catch let failure as Failure { precondition(failure.localizedDescription.contains("github.com")) }
+    try git.run(["remote", "set-url", "origin", "https://github.com/org/site.git"])
+    let child = repo.appendingPathComponent("content/blog")
+    try FileManager.default.createDirectory(at: child, withIntermediateDirectories: true)
+    let checkout = try Connect.checkout(child)
+    let actualID = try checkout.root.resourceValues(forKeys: [.fileResourceIdentifierKey]).fileResourceIdentifier
+    let expectedID = try repo.resourceValues(forKeys: [.fileResourceIdentifierKey]).fileResourceIdentifier
+    precondition(actualID != nil && actualID?.isEqual(expectedID) == true)
+    try git.run(["remote", "remove", "origin"])
+    print("Plain folder guidance, parent picker, nested checkout and pasted links passed")
+    let paths = [
+      "src/content/blog/story.mdx", "content/post/one/index.md", "_posts/2026-01-02-my-post.markdown",
+      "data/blog/next.mdx", "content/blog/gatsby/index.md", "posts/eleventy.md",
+      "docs/tutorial/intro.mdx", "src/guide/essentials/intro.md", "app/blog/hello/page.mdx",
+      "README.md", "node_modules/blog/test.md", "dist/blog/test.md"
+    ]
+    for path in paths {
+      let url = repo.appendingPathComponent(path)
+      try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+      try "# First post\n\nHello".write(to: url, atomically: true, encoding: .utf8)
+    }
+    try git.run(["add", "."])
+    try git.run(["-c","user.name=Fold","-c","user.email=test@example.org","commit","-m","Fixture"])
+    try git.run(["update-ref", "refs/remotes/origin/main", "HEAD"])
+    let groups = FolderOption.detect(try git.markdown(at: "HEAD").map { $0.0 })
+    precondition(groups.count == 9 && groups.contains { $0.id == "src/guide/" })
+    let seed = PostSeed(title: "A test", slug: "a-test")
+    for group in groups {
+      let site = Site(name: "Test", folder: "drafts", slug: "test/site", branch: "main",
+                      root: "", location: repo.path, folders: [group.id])
+      let posts = try Git(site).posts()
+      precondition(posts.count == 1 && posts[0].title == "First post")
+      let draft = seed.make(site, group.id, toml: false, outline: false, example: posts[0])
+      precondition(site.contains(draft.path) && draft.path.hasSuffix("." + (posts[0].path as NSString).pathExtension))
+      if group.id == "_posts/" {
+        precondition(posts[0].date == "2026-01-02" && draft.path == "_posts/" + draft.date + "-a-test.markdown")
+      }
+      if group.id == "app/blog/" { precondition(draft.path == "app/blog/a-test/page.mdx") }
+      if group.id == "content/blog/" { precondition(draft.path == "content/blog/a-test/index.md") }
+      let store = Store(root: root.appendingPathComponent("cache"))
+      try store.save(Draft(base: "", text: draft.text, isNew: true), site.folder + "/" + draft.path + ".json")
+      let restored = try store.localPosts(site, excluding: [])
+      precondition(restored.map(\.path) == [draft.path])
+    }
+    let site = Site(name:"Example",folder:"example",slug:"test/site",branch:"main",
+                    root:"",location:repo.path,folders:["data/blog/"])
+    let m = Model()
+    m.connections = connections
+    m.store = Store(root: root.appendingPathComponent("session"))
+    m.start()
+    precondition(m.onboarding && m.site == .empty && m.selected == nil)
+    try m.connectSite(site)
+    for _ in 0..<500 where m.busy { try await Task.sleep(for:.milliseconds(10)) }
+    precondition(m.selected?.path == "data/blog/next.mdx")
+    precondition(m.firstPostTip)
+    m.commandK()
+    precondition(m.palette && !m.firstPostTip)
+    m.palette = false
+    m.edit(m.post.text + " again")
+    precondition(m.save(true))
+    let reopened = Model()
+    reopened.connections = connections
+    reopened.store = m.store
+    reopened.start()
+    for _ in 0..<500 where reopened.busy { try await Task.sleep(for:.milliseconds(10)) }
+    precondition(!reopened.onboarding && reopened.post.body.hasSuffix("Hello again"))
+    let guided = Model()
+    guided.connections = connections
+    guided.store = Store(root: root.appendingPathComponent("guided"))
+    var multi = site
+    multi.folders = ["data/blog/", "src/content/blog/"]
+    try guided.connectSite(multi, initialPath: "src/content/blog/story.mdx")
+    for _ in 0..<500 where guided.busy { try await Task.sleep(for:.milliseconds(10)) }
+    precondition(guided.selected?.path == "src/content/blog/story.mdx" && !guided.firstPostTip)
+    precondition(Post("test.md", "---\npubDate: 2026-05-01\n---\n").date == "2026-05-01")
+    for (file, expected) in [("astro.config.mjs", "Astro"), ("hugo.toml", "Hugo"),
+                             ("next.config.ts", "Next.js"), ("gatsby-config.js", "Gatsby"),
+                             ("docusaurus.config.ts", "Docusaurus"), ("mkdocs.yml", "MkDocs"),
+                             (".eleventy.js", "Eleventy"), ("svelte.config.js", "SvelteKit")] {
+      precondition(SiteFramework.detect(["web/" + file], near: "web/content/blog/") == expected)
+    }
+    precondition(SiteFramework.detect(["README.md"], near: "docs/") == nil)
+    precondition(SiteFramework.detect(["config.toml","layouts/single.html"], near: "content/blog/") == "Hugo")
+    let local = Model()
+    local.connections = connections
+    local.store = Store(root: root.appendingPathComponent("no-git"))
+    try local.connectSite(.notebook)
+    for _ in 0..<500 where local.busy { try await Task.sleep(for:.milliseconds(10)) }
+    precondition(local.site.offline && local.selected?.localOnly == true && local.post.body.isEmpty)
+    precondition(local.post.title == "Get Started" && local.post.path == "Get Started.md")
+    let blank = try local.store.localPosts(.notebook, excluding: [])
+    precondition(blank.count == 1 && blank[0].title == "Get Started")
+    local.edit("# My first post\n\nA draft on this Mac.")
+    precondition(local.save(true) && local.changeCount(.notebook) == 0)
+    local.perform(.push)
+    precondition(!local.confirm)
+    let restart = Model()
+    restart.connections = connections
+    restart.store = local.store
+    restart.start()
+    for _ in 0..<500 where restart.busy { try await Task.sleep(for:.milliseconds(10)) }
+    precondition(restart.site.offline && restart.post.title == "My first post" && restart.post.text == local.post.text)
+    print("First launch, 9 content layouts, local drafts, framework detection and reopening passed")
   }
   @MainActor static func checkNewPosts() throws {
     let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

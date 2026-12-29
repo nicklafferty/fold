@@ -36,7 +36,7 @@ struct PostSeed {
       !$0.isASCII || (!$0.isLetter && !$0.isNumber)
     }.joined(separator: "-")
   }
-  func make(_ site: Site, _ folder: String, toml: Bool, outline: Bool) -> Post {
+  func make(_ site: Site, _ folder: String, toml: Bool, outline: Bool, example: Post? = nil) -> Post {
     func quoted(_ text: String) -> String {
       String(decoding: try! JSONEncoder().encode(text), as: UTF8.self).replacingOccurrences(
         of: "\\/", with: "/")
@@ -61,6 +61,8 @@ struct PostSeed {
         category: \(quoted(kind.rawValue))
         ---
         """
+    } else if site.offline {
+      header = "# " + title
     } else if toml {
       header = """
         +++
@@ -76,8 +78,15 @@ struct PostSeed {
     } else {
       header = "---\ntitle: \(t)\ndescription: \(d)\ndate: \(today)\n---"
     }
+    let ext = (example?.path as NSString?)?.pathExtension.lowercased() ?? "md"
+    let suffix = ["markdown", "mdx"].contains(ext) ? ext : "md"
+    let dated = folder.lowercased().hasSuffix("_posts/")
+    let entry = ((example?.path ?? "") as NSString).lastPathComponent
+    let bundle = ["index." + ext, "page." + ext, "+page." + ext].contains(entry)
+      && example?.path != folder + entry
+    let path = folder + (dated ? today + "-" : "") + slug + (bundle && !dated ? "/" + entry : "." + suffix)
     return Post(
-      folder + slug + ".md",
+      path,
       header + "\n"
         + (outline ? "\n\n" + kind.sections.map { "## " + $0 + "\n" }.joined(separator: "\n") : ""))
   }
@@ -147,12 +156,13 @@ struct NewPost: View {
   #endif
   var folder: String { location ?? m.site.destinations.first ?? "" }
   var post: Post {
-    seed.make(
+    let example = m.posts.first { Site.contentGroup($0.path) == folder && !$0.localOnly }
+    return seed.make(
       m.site, folder,
       toml: m.site.personal
         || (!m.site.growth
-          && m.posts.first(where: { $0.path.hasPrefix(folder) })?.meta.hasPrefix("+++") == true),
-      outline: start != 0)
+          && example?.meta.hasPrefix("+++") == true),
+      outline: start != 0, example: example)
   }
   var problem: String? {
     if seed.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -169,7 +179,7 @@ struct NewPost: View {
     {
       return "Growth Circuit slugs can’t include dates or years."
     }
-    let path = folder + seed.slug + ".md"
+    let path = post.path
     if m.posts.contains(where: { $0.path.caseInsensitiveCompare(path) == .orderedSame }) {
       return "That file already exists. Choose another slug."
     }
@@ -227,6 +237,7 @@ struct NewPost: View {
         } else {
           Text(folder)
         }
+        if folder.lowercased().hasSuffix("_posts/") { Text(post.date + "-") }
         TextField(
           "post-slug",
           text: Binding(
@@ -236,7 +247,7 @@ struct NewPost: View {
               seed.slug = $0
             })
         ).textFieldStyle(.plain).foregroundStyle(look.text)
-        Text(".md")
+        Text(String(post.path.dropFirst(folder.count + seed.slug.count + (folder.lowercased().hasSuffix("_posts/") ? 11 : 0))))
         Button {
           custom = false
           seed.slug = PostSeed.slugify(seed.title)
@@ -258,7 +269,7 @@ struct NewPost: View {
             ? problem
               ?? (start == 2
                 ? "Review the prompt in chat before sending."
-                : "Saved locally until you push for review.") : failure
+                : m.site.offline ? "Saved on this Mac." : "Saved locally until you push for review.") : failure
         ).font(.caption).foregroundStyle(failure.isEmpty ? look.subtle : .red)
         Spacer()
         Button("Cancel") { m.creating = false }.keyboardShortcut(.cancelAction)

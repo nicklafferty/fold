@@ -173,6 +173,7 @@ extension Model {
     case .polish:
       if selected != nil && save(true) { polishing = true }
     case .push:
+      guard !site.offline else { error = "This draft is stored on your Mac. Connect a GitHub site to publish posts."; return }
       if (changed || !dirty.isEmpty) && save(true) { confirm = true }
     case .newPost: creating = true
     case .split: navigate(.split)
@@ -211,6 +212,7 @@ extension Model {
   }
   func commandK() {
     guard selected != nil, !busy else { return }
+    firstPostTip = false
     if palette {
       palette = false
       return
@@ -256,9 +258,56 @@ extension Model {
   }
 }
 
+// The field editor consumes up/down before SwiftUI key handlers see them.
+private struct PaletteField: NSViewRepresentable {
+  @Binding var query: String
+  let move: (Int) -> Void
+  let submit: () -> Void
+
+  final class Coordinator: NSObject, NSTextFieldDelegate {
+    var field: PaletteField
+    init(_ field: PaletteField) { self.field = field }
+    func controlTextDidChange(_ notification: Notification) {
+      if let input = notification.object as? NSTextField { field.query = input.stringValue }
+    }
+    func control(_ control: NSControl, textView: NSTextView, doCommandBy command: Selector) -> Bool {
+      guard !textView.hasMarkedText() else { return false }
+      switch command {
+      case #selector(NSResponder.moveDown(_:)): field.move(1)
+      case #selector(NSResponder.moveUp(_:)): field.move(-1)
+      case #selector(NSResponder.insertNewline(_:)): field.submit()
+      default: return false
+      }
+      return true
+    }
+  }
+  func makeCoordinator() -> Coordinator { Coordinator(self) }
+  func makeNSView(context: Context) -> NSTextField {
+    let input = NSTextField()
+    input.placeholderString = "Search commands, titles or URLs…"
+    input.setAccessibilityLabel("Search commands, titles or URLs")
+    input.font = .systemFont(ofSize: 18)
+    input.isBordered = false
+    input.drawsBackground = false
+    input.focusRingType = .none
+    input.usesSingleLineMode = true
+    input.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+    input.delegate = context.coordinator
+    DispatchQueue.main.async { [weak input] in
+      if let input { input.window?.makeFirstResponder(input) }
+    }
+    return input
+  }
+  func updateNSView(_ input: NSTextField, context: Context) {
+    context.coordinator.field = self
+    if input.stringValue != query { input.stringValue = query }
+  }
+}
+
 struct CommandPalette: View {
   let look: Look
   var model: Model? = nil
+  var tourArticle: ((ArticleHit) -> Void)? = nil
   let choose: (DeskAction?) -> Void
   @State private var loading = false
   @State private var missingSites = [String]()
@@ -267,6 +316,7 @@ struct CommandPalette: View {
   @AppStorage("folioLook") private var selectedLook = Look.midnight
 
   private func open(_ article: ArticleHit) {
+    if let tourArticle { tourArticle(article); return }
     model?.pendingArticle = article
     choose(nil)
   }
@@ -326,7 +376,7 @@ struct CommandPalette: View {
   }
 
   private func run(_ action: DeskAction) {
-    guard action == .theme else { choose(action); return }
+    guard tourArticle == nil, action == .theme else { choose(action); return }
     themeIndex = ThemeChoices.themes.firstIndex(of: look)
   }
 
@@ -362,21 +412,10 @@ struct CommandPalette: View {
       } else {
         HStack(spacing: 12) {
           Image(systemName: "magnifyingglass").foregroundStyle(look.accent)
-          TextField("Search commands, titles or URLs…", text: $search.query).textFieldStyle(.plain).font(
-            .system(size: 18)
-          ).focused($focused).onAppear { focused = true }
-            .onSubmit {
-              if let article = search.article { open(article) }
-              else if let current = search.current { run(current) }
-            }
-            .onKeyPress(.downArrow) {
-              search.step(1)
-              return .handled
-            }
-            .onKeyPress(.upArrow) {
-              search.step(-1)
-              return .handled
-            }
+          PaletteField(query: $search.query, move: { search.step($0) }) {
+            if let article = search.article { open(article) }
+            else if let current = search.current { run(current) }
+          }.frame(maxWidth: .infinity)
           Button("esc") { choose(nil) }.buttonStyle(.plain).keyboardShortcut(.cancelAction)
             .foregroundStyle(look.subtle)
         }.padding(.horizontal, 20).frame(height: 60)
@@ -401,7 +440,7 @@ struct CommandPalette: View {
         HStack {
           Text("↑ ↓  Navigate")
           Spacer()
-          Text(search.article == nil ? "↩  Run command" : "↩  Open post")
+          Text(tourArticle != nil ? "↩  Continue tour" : search.article == nil ? "↩  Run command" : "↩  Open post")
         }.font(.caption).foregroundStyle(look.subtle).padding(.horizontal, 20).frame(height: 36)
       }
     }.frame(width: 514).background(look.canvas).foregroundStyle(look.text).tint(look.accent)

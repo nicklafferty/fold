@@ -102,7 +102,9 @@ struct WritingSettings: View {
   @State private var connectionError = ""
   @State private var verified = false
   @State var selected: WritingFile?
-  init(m: Model, tab: WritingTab = .highlights) {
+  let keyOnly: Bool
+  init(m: Model, tab: WritingTab = .highlights, keyOnly: Bool = false) {
+    self.keyOnly = keyOnly
     self.m = m
     _draft = State(initialValue: m.settings)
     _tab = State(initialValue: tab)
@@ -121,6 +123,24 @@ struct WritingSettings: View {
     }
   #endif
   var body: some View {
+    if keyOnly {
+      VStack(alignment: .leading, spacing: 16) {
+        Text("Connect Jev").font(.title2.bold())
+        jev
+        if !problem.isEmpty { Text(problem).foregroundStyle(.orange) }
+        HStack {
+          Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+          Spacer()
+          Button("Save key") {
+            do { try JevKey.save(typedKey); dismiss() }
+            catch { problem = error.localizedDescription }
+          }.buttonStyle(.foldPrimary).disabled(typedKey.isEmpty || checking != nil)
+        }
+      }.padding(26).frame(width: 520, height: 430).background(look.canvas)
+        .onDisappear { checking?.cancel() }
+    } else { settingsBody }
+  }
+  var settingsBody: some View {
     HStack(spacing: 0) {
       VStack(alignment: .leading, spacing: 6) {
         HStack {
@@ -494,7 +514,7 @@ struct WritingSettings: View {
         Text(connectionError).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
       }
       Spacer()
-      if !typedKey.isEmpty { hint("Save settings to store this key in macOS Keychain.") }
+      if !typedKey.isEmpty { hint(keyOnly ? "Save this key in macOS Keychain." : "Save settings to store this key in macOS Keychain.") }
     }.onAppear {
       #if !VISUAL_TESTS
         savedKey = JevKey.exists

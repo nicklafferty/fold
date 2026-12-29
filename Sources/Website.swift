@@ -28,7 +28,7 @@ final class SiteSnapshot: NSObject {
   private(set) var document = Data()
   deinit { PreviewWorkspace.discard(output) }
   static func supports(_ site: Site, _ post: Post) -> Bool {
-    Post.safeNewPath(post.path)
+    !site.managed && Post.safeNewPath(post.path)
       && ((site.personal && post.path.hasPrefix("content/blog/"))
         || (site.growth && post.path.hasPrefix("src/content/blog/")))
   }

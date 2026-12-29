@@ -74,15 +74,29 @@ enum Mode: String, CaseIterable {
     else { return }
     prepared.request(site, post, delay: delay)
   }
+  @Published var firstPostTip = false
+  var connections = RepositoryList()
   private var started = false
   func start() {
     guard !started else { return }
     started = true
     catalog.warm()
     warmEnabled = true
-    sites = RepositoryList().read()
+    sites = connections.read()
     site = sites.first ?? .empty
     if sites.isEmpty { setup() } else { load(site) }
+  }
+  func connectSite(_ target: Site, initialPath: String? = nil) throws {
+    var next = sites
+    if let index = next.firstIndex(where: { $0.slug == target.slug }) {
+      next[index] = target
+    } else {
+      next.append(target)
+    }
+    try connections.save(next)
+    firstPostTip = sites.isEmpty && initialPath == nil && !target.offline
+    sites = next
+    load(target, path: initialPath)
   }
   func setup(profile: Bool = false) {
     guard !busy, save(true) else { return }
@@ -117,6 +131,7 @@ enum Mode: String, CaseIterable {
   @Published var unpushed: [Site: Set<String>] = [:]
 
   func changeCount(_ target: Site) -> Int {
+    if target.offline { return 0 }
     let paths = unpushed[target] ?? []
     guard target == site, let p = selected else { return paths.count }
     let edited = changed && draft.text != draft.base && draft.text != draft.sent
@@ -271,10 +286,16 @@ enum Mode: String, CaseIterable {
         if started && !refresh && pendingReviews[target]?.isEmpty == false { checkForMerges() }
       }
       do {
-        if refresh { try await Task.detached { try Git(target).fetch() }.value }
+        if refresh && !target.offline { try await Task.detached { try Git(target).fetch() }.value }
         var list = try await repositories.posts(target)
         list.insert(
           contentsOf: try store.localPosts(target, excluding: Set(list.map { $0.path })), at: 0)
+        if target.offline && list.isEmpty {
+          let draft = Draft(base: "", text: "", isNew: true)
+          let file = "Get Started.md"
+          try store.save(draft, target.folder + "/" + file + ".json")
+          list = [.placeholder(file, draft)]
+        }
         let changes = try store.libraryChanges(target, list, reconcile: true)
         if let path, !list.contains(where: { $0.path == path }) {
           throw Failure("This file is no longer available. Refresh the repository and try again.")
@@ -335,7 +356,7 @@ enum Mode: String, CaseIterable {
       checkpoint = d.text
       prefix = post.meta
       mode = conflict ? .changes : mode == .split ? .split : .write
-      status = changed ? "Local draft" : "On " + site.branch
+      status = site.offline ? "Saved locally" : changed ? "Local draft" : "On " + site.branch
       warm(delay: .milliseconds(180))
       analyze()
     } catch { self.error = error.localizedDescription }
@@ -425,7 +446,7 @@ enum Mode: String, CaseIterable {
           try recordCheckpoint(revision)
           checkpoint = draft.text
         }
-        status = changed ? "Saved locally" : "On " + site.branch
+        status = site.offline || changed ? "Saved locally" : "On " + site.branch
       }
       return true
     } catch {

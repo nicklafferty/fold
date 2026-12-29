@@ -18,30 +18,301 @@ struct Onboarding: View {
   @State var problem = ""
   @State var working = ""
   @State var goals: VoiceProgress?
-  let stages = ["Repository", "Content", "Samples", "Voice profile", "Blind comparison"]
+  @State var accessHelp = false
+  @State var projects: [URL] = []
+  var connecting: Bool { step < 2 && !m.profileOnly }
+  var emptyAddress: Bool { address.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+  let stages = ["Connect a site", "Choose folders", "Samples", "Voice profile", "Blind comparison"]
   let titles = [
-    "Connect your writing", "Where do you publish?", "Which pieces sound like you?",
+    "Add a website", "Choose what to open", "Which pieces sound like you?",
     "Make it yours", "Your next milestones",
   ]
+  @Environment(\.accessibilityReduceMotion) var reduceMotion
+  @State var started = false
+  @State var showFolders = false
+  var firstRun: Bool { m.sites.isEmpty && connecting }
+  enum Stage: Int { case folders = 2, practice, editing, evals, providers, tools, ready }
+  @State var stage = Stage.folders
+  @State private var revealed: Stage?
+  @State var index = [ArticleHit]()
+  @State var picked: ArticleHit?
+  @State var localSetup = false
+  @State var jevSetup = false
+  @State var profileReady = false
+  @State var framework: String?
+  @State var counts = [Int]()
+  @AppStorage("provider") var provider = Provider.codex
+  var lesson: Bool { stage == .practice || stage == .editing || stage == .evals }
+  var waitingForShortcut: Bool { lesson && revealed != stage }
+  var lessonTransition: AnyTransition {
+    reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.975)).combined(with: .offset(y: 10))
+  }
+  var page: Int { step == 1 ? stage.rawValue : started ? 1 : 0 }
+
   var body: some View {
+    Group {
+      if firstRun {
+        welcome
+          .frame(width: min(1080, (NSScreen.main?.visibleFrame.width ?? 1200) - 70),
+                 height: min(650, (NSScreen.main?.visibleFrame.height ?? 800) - 90))
+      } else {
+        setupPanel.frame(width: 812, height: 572)
+      }
+    }.background(look.canvas).foregroundStyle(look.text)
+      .tint(look.accent).preferredColorScheme(look == .midnight ? .dark : .light)
+      .disabled(!working.isEmpty).interactiveDismissDisabled(!working.isEmpty)
+      .onAppear {
+        if m.profileOnly {
+          site = m.site
+          prepare(m.posts)
+        }
+      }
+  }
+  var welcome: some View {
+    ZStack(alignment: .bottom) {
+      RadialGradient(colors: [look.accent.opacity(page == 0 ? 0.14 : 0.06), .clear],
+        center: UnitPoint(x: 0.5, y: 0.4), startRadius: 0, endRadius: 340)
+      VStack(spacing: 16) {
+        if page == 0 {
+          WelcomeRibbon(look: look).padding(.bottom, 40)
+          headline("Welcome to Fold")
+          Text("A Markdown editor for Mac and GitHub.").foregroundStyle(look.subtle)
+        } else if page == 1 {
+          headline("Where do you write?")
+          Text("Choose a project you’ve cloned from GitHub.").foregroundStyle(look.subtle)
+          VStack(spacing: 16) {
+            repositoryField
+            if accessHelp { privateHelp }
+          }.font(.body).frame(width: 460).padding(.top, 18)
+          Button("Start writing without GitHub") {
+            site = .notebook
+            picked = nil
+            profileReady = false
+            finish(skip: true)
+          }.buttonStyle(.plain).foregroundStyle(look.accent).padding(.top, 12)
+        } else if lesson {
+          ZStack {
+            if waitingForShortcut {
+              practicePrompt.transition(lessonTransition)
+            } else if stage == .practice {
+              tourPalette.transition(lessonTransition)
+            } else {
+              WelcomeExamples(look: look, eval: stage == .evals).transition(lessonTransition)
+            }
+          }.animation(reduceMotion ? nil : .smooth(duration: 0.44), value: revealed)
+        } else if stage == .providers {
+          headline("Your AI connections")
+          ModelSetupPage(look: look, selected: $provider, catalog: m.catalog, onboarding: true)
+            .font(.body).multilineTextAlignment(.leading).frame(width: 460).fixedSize(horizontal: false, vertical: true)
+        } else if stage == .tools {
+          tools
+        } else if stage == .ready {
+          WritingChart(look: look, counts: Array(counts.prefix(24)))
+            .padding(.bottom, 12)
+          headline("Time to start writing")
+          Text([framework, "\(posts.count) files", "\(counts.reduce(0,+).formatted()) words"].compactMap { $0 }.joined(separator: " · "))
+            .foregroundStyle(look.accent)
+          Text(site.slug).foregroundStyle(look.subtle).lineLimit(1)
+        } else {
+          Text(site.slug).foregroundStyle(look.accent).lineLimit(1).truncationMode(.middle)
+          headline(framework.map { "Your site uses " + $0 } ?? "We found your Markdown files")
+          if showFolders {
+            selection.frame(height: 245).font(.body)
+          } else {
+            let chosen = options.filter { folders.contains($0.id) }
+            Text("Fold will open \(chosen.reduce(0) { $0 + $1.paths.count }) files in \(chosen.map(\.label).joined(separator: ", "))")
+              .lineLimit(2).truncationMode(.middle).foregroundStyle(look.subtle)
+            Button("Change folders…") { showFolders = true }.buttonStyle(.plain)
+              .foregroundStyle(look.accent).font(.body)
+          }
+        }
+        if !problem.isEmpty {
+          ScrollView { Text(problem).foregroundStyle(.orange).textSelection(.enabled) }
+            .font(.body).frame(height: 48)
+        }
+      }.font(.system(size: 16)).multilineTextAlignment(.center)
+        .frame(width: 530).padding(.bottom, 36)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .id(page).transition(lessonTransition)
+      HStack(spacing: 8) {
+        if page > 0 {
+          Button {
+            previousPage()
+          } label: {
+            Image(systemName: "chevron.left").frame(width: 34, height: 34)
+              .background(look.text.opacity(0.09), in: Circle())
+          }.buttonStyle(.plain).accessibilityLabel("Back").padding(.trailing, 8)
+        }
+        ForEach(0...Stage.ready.rawValue, id: \.self) { number in
+          Capsule().fill(page == number ? look.accent : look.text.opacity(0.18))
+            .frame(width: page == number ? 42 : 13, height: 4)
+        }
+        Spacer()
+        if working.isEmpty {
+          if !waitingForShortcut && page != 1 {
+            if stage == .practice {
+              Button("Continue") { nextPage() }.buttonStyle(.foldPrimary)
+            } else {
+              Button { nextPage() } label: {
+                HStack(spacing: 12) {
+                  Text(nextTitle)
+                  Image(systemName: "return").imageScale(.small)
+                }.padding(.vertical, 5).padding(.horizontal, 6)
+              }.buttonStyle(.foldPrimary).keyboardShortcut(.defaultAction)
+                .disabled(page == 2 && folders.isEmpty)
+            }
+          }
+        } else {
+          ProgressView().controlSize(.small)
+          Text(working)
+        }
+      }.padding(22)
+    }.onExitCommand { if lesson { previousPage() } else if working.isEmpty { dismiss() } }.background(look == .midnight ? Color(white: 0.043) : look.canvas)
+      .animation(reduceMotion ? nil : .smooth(duration: 0.4), value: page)
+      .animation(reduceMotion ? nil : .smooth(duration: 0.35), value: waitingForShortcut)
+  }
+  var practicePrompt: some View {
+    let letter = stage == .evals ? "E" : "K"
+    return VStack(spacing: 18) {
+      switch stage {
+      case .practice:
+        headline("Find any command")
+        Text("Press ⌘K to explore commands and search your posts.")
+      case .editing:
+        headline("Edit a single line")
+        Text("With text selected, press ⌘K to ask AI for a rewrite.")
+      default:
+        headline("Compare AI rewrites")
+        Text("Press ⌘E to compare three responses and pick your favorite.")
+      }
+      if stage != .practice {
+        Text(stage == .editing ? "I was able to check 48 pages." : "Of the 48 pages I checked, 11 had no incoming links.")
+          .font(.system(size: 18)).foregroundStyle(look.text)
+          .padding(.horizontal, 5).padding(.vertical, 3)
+          .background(look.accent.opacity(0.23), in: RoundedRectangle(cornerRadius: 4))
+          .padding(.top, 12)
+      }
+      HStack(spacing: 10) {
+        ForEach(["⌘", letter], id: \.self) { key in
+          Text(key).font(.system(size: 31, weight: .medium))
+            .frame(width: 68, height: 62)
+            .background(look.selection, in: RoundedRectangle(cornerRadius: 12))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(look.accent.opacity(0.5)))
+        }
+      }.foregroundStyle(look.text).padding(.top, 16)
+        .accessibilityElement(children: .ignore).accessibilityLabel("Command " + letter)
+        .background {
+          Button("") { revealed = stage }
+            .keyboardShortcut(KeyEquivalent(Character(letter.lowercased())))
+            .buttonStyle(.plain).frame(width: 0, height: 0).clipped()
+            .allowsHitTesting(false).accessibilityHidden(true)
+        }
+    }
+  }
+  var tourPalette: some View {
+    var commands = CommandSearch()
+    commands.articles = index
+    return CommandPalette(look: look, tourArticle: { hit in
+      picked = hit
+      nextPage()
+    }, choose: { action in
+      if action == nil { revealed = nil } else { nextPage() }
+    }, search: commands)
+    .font(.body).multilineTextAlignment(.leading)
+    .clipShape(RoundedRectangle(cornerRadius: 15))
+    .overlay(RoundedRectangle(cornerRadius: 15).stroke(look.text.opacity(0.12)))
+    .shadow(color: .black.opacity(0.24), radius: 24, y: 10)
+  }
+  @ViewBuilder var tools: some View {
+    headline("Optional AI tools")
+    Text("You can write and review with local rules for free.").foregroundStyle(look.subtle)
+    VStack(spacing: 18) {
+      tool("Review on your Mac", "Decider checks your writing locally. The model download is 5.8 GB.", "Decider…") { localSetup = true }
+      Divider()
+      tool("Find internal links", "Jev uses a TypeSafe API key to evaluate links. Usage may cost money.", "Jev…") { jevSetup = true }
+      Divider()
+      tool("Write in your voice", "Build a voice profile from posts you choose.", profileReady ? "Edit profile…" : "Set up…") {
+        prepare(posts)
+      }
+    }.frame(width: 480).padding(.top, 20)
+      .sheet(isPresented: $localSetup) {
+        VStack(alignment: .leading, spacing: 20) {
+          DeciderSetup(site: site)
+          HStack { Spacer(); Button("Done") { localSetup = false }.keyboardShortcut(.cancelAction) }
+        }.padding(26).frame(width: 480).background(look.canvas)
+      }
+      .sheet(isPresented: $jevSetup) { WritingSettings(m: m, tab: .jev, keyOnly: true) }
+  }
+  func tool(_ title: String, _ detail: String, _ label: String, _ action: @escaping () -> Void) -> some View {
+    HStack(spacing: 22) {
+      VStack(alignment: .leading, spacing: 5) {
+        Text(title).font(.headline)
+        hint(detail)
+      }.multilineTextAlignment(.leading)
+      Spacer()
+      Button(label, action: action)
+    }
+  }
+  var nextTitle: String {
+    switch page {
+    case 0: return "Get Started"
+    case Stage.ready.rawValue: return "Open editor"
+    default: return "Continue"
+    }
+  }
+  func nextPage() {
+    guard !waitingForShortcut else { return }
+    revealed = nil
+    switch page {
+    case 0: started = true
+    case Stage.ready.rawValue: finish(skip: !profileReady)
+    case 3...: if let next = Stage(rawValue: page + 1) { stage = next }
+    default: advance()
+    }
+  }
+  func previousPage() {
+    problem = ""
+    projects = []
+    if revealed != nil { revealed = nil; return }
+    switch stage {
+    case .ready, .tools, .providers, .evals, .editing, .practice:
+      stage = Stage(rawValue: page - 1) ?? .folders
+    case .folders:
+      if step == 1 { step = 0; showFolders = false } else { started = false }
+    }
+  }
+  func headline(_ title: String) -> some View {
+    Text(title).font(.custom("InterVariable", size: 34).weight(.semibold))
+  }
+  var setupPanel: some View {
     HStack(spacing: 0) {
       VStack(alignment: .leading, spacing: 22) {
         HStack {
           Bookplate(color: look.accent)
           Text("Fold").font(.title2.bold())
         }.padding(.bottom, 22)
-        ForEach((m.profileOnly ? 2 : 0)..<5, id: \.self) { i in
+        ForEach((connecting ? 0 : 2)..<(connecting ? 2 : 5), id: \.self) { i in
           HStack(spacing: 10) {
             Image(
-              systemName: i < step ? "checkmark.circle.fill" : "\(i+1-(m.profileOnly ? 2:0)).circle"
+              systemName: i < step ? "checkmark.circle.fill" : "\(i+1-(connecting ? 0:2)).circle"
             ).font(.title3)
             Text(stages[i]).fontWeight(i == step ? .semibold : .regular)
           }.foregroundStyle(i == step ? look.accent : look.subtle)
         }
         Spacer()
-        VoiceWave(look: look, fraction: Double(step + 1) / 5).frame(height: 65)
-        Image(systemName: "lock").foregroundStyle(look.subtle)
-        hint("Voice analysis stays on this Mac until you choose to send it.")
+        if connecting {
+          Text("In the editor").font(.headline)
+          ForEach([("Find a post", "⌘K"), ("Split preview", "⌘]"), ("Save locally", "⌘S")], id: \.0) { pair in
+            HStack {
+              Text(pair.0).foregroundStyle(look.subtle)
+              Spacer()
+              Text(pair.1).fontWeight(.medium).foregroundStyle(look.accent)
+            }
+          }
+        } else {
+          VoiceWave(look: look, fraction: Double(step - 1) / 3).frame(height: 65)
+          hint("Voice analysis stays on this Mac until you choose to send it.")
+        }
       }.padding(24).frame(width: 202).background(look.rail)
       VStack(alignment: .leading, spacing: 16) {
         if step > 0 { Text(site.slug).foregroundStyle(look.accent).lineLimit(1) }
@@ -70,7 +341,7 @@ struct Onboarding: View {
         }
         Divider()
         HStack {
-          Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+          Button("Cancel") { if m.sites.isEmpty && step >= 2 { step = 1 } else { dismiss() } }.keyboardShortcut(.cancelAction)
           if step > (m.profileOnly ? 2 : 0) {
             Button("Back") {
               step -= 1
@@ -83,32 +354,26 @@ struct Onboarding: View {
             ProgressView().controlSize(.small)
             Text(working).foregroundStyle(look.subtle)
           } else {
-            if step == 4 && !m.profileOnly { Button("Open library") { finish(skip: false) } }
-            if step == 2 && !m.profileOnly { Button("Skip voice setup") { finish(skip: true) } }
+            if step == 1 {
+              Button("Set up my voice…") { loadPosts(voice: true) }.disabled(folders.isEmpty)
+            }
+            if step == 4 && !m.profileOnly && !m.sites.isEmpty { Button("Open library") { finish(skip: false) } }
+            if step == 2 && !m.profileOnly { Button("Skip voice setup") { if m.sites.isEmpty { step = 1 } else { finish(skip: true) } } }
             Button(
               [
-                "Find content", "Load posts", "Build profile",
-                "See milestones", m.profileOnly ? "Save profile" : "Open voice studio",
+                "Find content", "Open editor", "Build profile",
+                "See milestones", m.profileOnly || m.sites.isEmpty ? "Save profile" : "Open voice studio",
               ][step]
             ) { advance() }
             .buttonStyle(.foldPrimary).keyboardShortcut(.defaultAction)
             .disabled(
-              (step == 0 && address.isEmpty) || (step == 1 && folders.isEmpty)
+              (step == 0 && emptyAddress) || (step == 1 && folders.isEmpty)
                 || (step == 2 && samples.isEmpty)
                 || (step == 3 && summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty))
           }
         }.controlSize(.large)
       }.padding(30).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    }.frame(width: 812, height: 572).background(look.canvas).foregroundStyle(look.text).tint(
-      look.accent
-    ).preferredColorScheme(look == .midnight ? .dark : .light)
-      .disabled(!working.isEmpty).interactiveDismissDisabled(!working.isEmpty)
-      .onAppear {
-        if m.profileOnly {
-          site = m.site
-          prepare(m.posts)
-        }
-      }
+    }
   }
   func hint(_ s: String) -> some View {
     Text(s).font(.callout).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
@@ -116,37 +381,74 @@ struct Onboarding: View {
   }
   var source: some View {
     VStack(alignment: .leading, spacing: 16) {
-      hint(
-        "Fold looks for Markdown and MDX on the default branch. You’ll choose which folders to keep in your library."
-      )
-      Text("GitHub repository").font(.headline).padding(.top, 14)
-      TextField("https://github.com/owner/repository", text: $address).textFieldStyle(.plain)
-        .padding(12).background(look.rail, in: RoundedRectangle(cornerRadius: 8))
-      Button {
-        let panel = NSOpenPanel()
-        panel.canChooseFiles = false
-        panel.canChooseDirectories = true
-        panel.allowsMultipleSelection = false
-        if panel.runModal() == .OK, let url = panel.url { inspect(url) }
-      } label: {
-        Label("Choose a local GitHub checkout…", systemImage: "folder")
-      }.buttonStyle(.plain).foregroundStyle(look.accent)
-      Divider().padding(.vertical, 10)
-      Text("Private repository?").font(.headline)
-      hint(
-        "Fold uses Git credentials on this Mac. You can also sign in with GitHub CLI in Terminal, then return here."
-      )
-      HStack {
-        Text("gh auth login").font(.body.monospaced()).textSelection(.enabled)
-        Spacer()
-        Link("Get GitHub CLI ↗", destination: URL(string: "https://cli.github.com/")!)
+      hint("Edit Markdown from GitHub on your Mac. Your drafts stay local until you choose Push.")
+      Text("GitHub repository").font(.headline).padding(.top, 8)
+      repositoryField
+      if accessHelp { privateHelp }
+    }
+  }
+  func chooseFolder() {
+    let panel = NSOpenPanel()
+    panel.message = "Choose your GitHub project or a folder inside it."
+    panel.canChooseFiles = false
+    panel.canChooseDirectories = true
+    panel.allowsMultipleSelection = false
+    if panel.runModal() == .OK, let url = panel.url { inspect(url) }
+  }
+
+  @ViewBuilder var repositoryField: some View {
+    Button(action: chooseFolder) {
+      Label("Choose local folder", systemImage: "folder")
+        .padding(.vertical, 6).frame(maxWidth: .infinity)
+    }.buttonStyle(.foldPrimary)
+    if !projects.isEmpty {
+      Menu {
+        ForEach(projects, id: \.self) { project in
+          Button(project.lastPathComponent) { inspect(project) }
+        }
+      } label: { Label("Choose a project in this folder", systemImage: "folder.badge.questionmark") }
+      .foldMenu()
+    }
+    HStack {
+      Rectangle().fill(look.subtle.opacity(0.24)).frame(height: 1)
+      Text("or").foregroundStyle(look.subtle).font(.callout)
+      Rectangle().fill(look.subtle.opacity(0.24)).frame(height: 1)
+    }
+    HStack(spacing: 10) {
+      Image(systemName: "link").foregroundStyle(look.subtle)
+      TextField("Paste a GitHub URL", text: $address).textFieldStyle(.plain)
+        .multilineTextAlignment(.leading)
+        .accessibilityLabel("GitHub repository")
+        .onChange(of: address) { problem = ""; projects = [] }
+        .onSubmit { if working.isEmpty { inspect(nil) } }
+      if firstRun && !emptyAddress {
+        Button { inspect(nil) } label: { Image(systemName: "arrow.right.circle.fill").font(.title2) }
+          .buttonStyle(.plain).foregroundStyle(look.accent).accessibilityLabel("Find content")
+      }
+    }.padding(12).background(look.selection, in: RoundedRectangle(cornerRadius: 8))
+    if !emptyAddress {
+      if let name = try? Connect.pastedSlug(address) {
+        hint("Open " + name + " on its default branch")
+      } else {
+        hint("Use a link like https://github.com/owner/project")
       }
     }
+    Button("Private repo?", systemImage: accessHelp ? "chevron.up" : "chevron.down") {
+      accessHelp.toggle()
+    }.buttonStyle(.plain).foregroundStyle(look.accent)
+  }
+  @ViewBuilder var privateHelp: some View {
+        hint("Fold uses Git credentials on this Mac. Sign in with GitHub CLI in Terminal, then try again.")
+        HStack {
+          Text("gh auth login").font(.body.monospaced()).textSelection(.enabled)
+          Spacer()
+          Link("Get GitHub CLI ↗", destination: URL(string: "https://cli.github.com/")!)
+        }
   }
   var selection: some View {
     VStack(alignment: .leading, spacing: 12) {
       hint(
-        "Found \(options.count) groups on \(site.branch). Each file belongs to one group. Only selected groups appear in the editor."
+        "Fold found \(options.reduce(0) { $0 + $1.paths.count }) Markdown files on \(site.branch). Choose folders for your library. You can add a voice profile later from the File menu."
       )
       ScrollView {
         LazyVStack(alignment: .leading, spacing: 0) {
@@ -223,17 +525,30 @@ struct Onboarding: View {
       )
     }
   }
+  func loadPosts(voice: Bool) {
+    site.folders = folders.sorted()
+    let current = site
+    run("Opening posts…") {
+      let loaded = try await m.repositories.posts(current)
+      guard !loaded.isEmpty else { throw Failure("No posts found. Select a different folder.") }
+      if voice { prepare(loaded) }
+      else if firstRun {
+        if index.first?.site != current { picked = nil; profileReady = false }
+        posts = loaded
+        let stats = await Task.detached {
+          (loaded.map { ArticleHit($0, site: current) },
+           loaded.map { $0.body.split(whereSeparator: \.isWhitespace).count })
+        }.value
+        index = stats.0
+        counts = stats.1
+        stage = .practice
+      } else { finish(skip: true) }
+    }
+  }
   func advance() {
     switch step {
     case 0: inspect(nil)
-    case 1:
-      site.folders = folders.sorted()
-      let current = site
-      run("Loading posts…") {
-        let loaded = try await Task.detached { try Git(current).posts() }.value
-        guard !loaded.isEmpty else { throw Failure("No posts found. Select a different folder.") }
-        prepare(loaded)
-      }
+    case 1: loadPosts(voice: false)
     case 2:
       let chosen = posts.filter { samples.contains($0.path) }
       run("Reading samples…") {
@@ -260,17 +575,40 @@ struct Onboarding: View {
         step = 4
       }
     default:
+      if m.sites.isEmpty && !m.profileOnly {
+        profileReady = true
+        step = 1
+        return
+      }
       m.afterSetup = !m.profileOnly
       finish(skip: false)
     }
   }
   func inspect(_ url: URL?) {
-    let text = address
+    guard working.isEmpty, url != nil || !emptyAddress else { return }
+    projects = []
+    if url == nil && (try? Connect.pastedSlug(address)) == nil {
+      problem = "Check the GitHub link and leave out passwords or tokens."
+      return
+    }
+    let text = address.trimmingCharacters(in: .whitespacesAndNewlines)
     let known = m.sites
     run("Finding content…") {
       let (target, choices) = try await Task.detached {
-        try Connect.inspect(text, local: url, sites: known)
+        do { return try Connect.inspect(text, local: url, sites: known) }
+        catch let error as Failure {
+          let message = error.localizedDescription
+          if message.contains("fatal:") || message.contains("error:") {
+            throw Failure("Fold couldn’t load the repository. Check your connection and GitHub access, then try again.")
+          }
+          throw error
+        }
       }.value
+      framework = await Task.detached {
+        guard let tree = try? Git(target).run(["ls-tree", "-rz", "--name-only", Git(target).ref]) else { return nil as String? }
+        return SiteFramework.detect(tree.components(separatedBy: "\0"), near: choices[0].id)
+      }.value
+      if url == nil { address = text }
       site = target
       options = choices
       if let old = known.first(where: { $0.slug == target.slug }) {
@@ -278,6 +616,8 @@ struct Onboarding: View {
       } else {
         folders = [choices[0].id]
       }
+      if folders.isEmpty { folders = [choices[0].id] }
+      showFolders = false
       step = 1
     }
   }
@@ -296,7 +636,9 @@ struct Onboarding: View {
     problem = ""
     Task {
       defer { working = "" }
-      do { try await action() } catch { problem = error.localizedDescription }
+      do { try await action() }
+      catch let choices as Connect.FolderChoices { projects = choices.folders }
+      catch { problem = error.localizedDescription }
     }
   }
   func finish(skip: Bool) {
@@ -313,17 +655,62 @@ struct Onboarding: View {
         m.settings = settings
       }
       if !m.profileOnly {
-        var sites = m.sites
-        if let i = sites.firstIndex(where: { $0.slug == site.slug }) {
-          sites[i] = site
-        } else {
-          sites.append(site)
-        }
-        try RepositoryList().save(sites)
-        m.sites = sites
-        m.load(site)
+        try m.connectSite(site, initialPath: picked?.path)
       }
       dismiss()
     } catch { problem = error.localizedDescription }
+  }
+}
+
+// Draw the same four physical surfaces as the app icon. No movie or continuous timer.
+private struct WelcomeRibbon: View {
+  let look: Look
+  @State private var unfolded = false
+  @Environment(\.accessibilityReduceMotion) private var reduce
+  var body: some View {
+    let icon = FoldIcon(rawValue: look.rawValue) ?? .midnight
+    RibbonDrawing(layers: (0..<4).map { Image(decorative: icon.image(480, tile: false, ribbonLayer: $0), scale: 3) },
+                  progress: reduce || unfolded ? 1 : 0)
+      .frame(width: 146, height: 146)
+      .accessibilityHidden(true)
+      .onAppear {
+        if !reduce { withAnimation(.linear(duration: 1.48)) { unfolded = true } }
+      }
+  }
+}
+
+private struct RibbonDrawing: View, Animatable {
+  let layers: [Image]
+  var progress: Double
+  var animatableData: Double {
+    get { progress }
+    set { progress = newValue }
+  }
+  var body: some View {
+    Canvas { context, size in
+      let rect = CGRect(origin: .zero, size: size)
+      // The hinge stays fixed where each surface meets the previous fold.
+      for (i, layer) in layers.enumerated() {
+        let start = [0.0, 0.31, 0.48, 0.14][i]
+        let t = min(1, max(0, (progress - start) / 0.52))
+        if t == 0 { continue }
+        let angle = pow(1 - t, 3) * (i == 1 ? -1.5 : 1.5)
+        let hinge = size.height * [0.92, 0.54, 0.42, 0.8][i]
+        var face = context
+        face.translateBy(x: 0, y: hinge)
+        face.concatenate(CGAffineTransform(a: 1, b: 0, c: 0.36 * sin(angle),
+                                           d: cos(angle), tx: 0, ty: 0))
+        face.translateBy(x: 0, y: -hinge)
+        face.opacity = min(1, t * 4)
+        face.draw(layer, in: rect)
+        if t < 1 {
+          face.clipToLayer { $0.draw(layer, in: rect) }
+          let x = CGFloat(t * 1.5 - 0.25) * size.width
+          face.fill(Path(rect), with: .linearGradient(
+            Gradient(colors: [.clear, .white.opacity(0.32), .clear]),
+            startPoint: CGPoint(x: x - 42, y: 0), endPoint: CGPoint(x: x + 42, y: 25)))
+        }
+      }
+    }
   }
 }

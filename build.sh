@@ -1,7 +1,7 @@
 #!/bin/bash
 set -eu
 cd "$(dirname "$0")"
-VERSION=${VERSION:-0.6.10}
+VERSION=${VERSION:-0.7.0}
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
 if [[ -f website/previews.mjs ]]; then node website/previews.mjs --write; fi
 export MACOSX_DEPLOYMENT_TARGET=26.0

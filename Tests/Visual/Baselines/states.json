@@ -2,12 +2,27 @@
   {
     "flow" : "Connect a repository",
     "id" : "setup-start",
-    "title" : "Choose a GitHub repository"
+    "title" : "Welcome to Fold"
+  },
+  {
+    "flow" : "Connect a repository",
+    "id" : "setup-example",
+    "title" : "Choose a repository or start writing locally"
   },
   {
     "flow" : "Connect a repository",
     "id" : "setup-address",
     "title" : "Enter the repository URL"
+  },
+  {
+    "flow" : "Connect a repository",
+    "id" : "setup-plain-folder",
+    "title" : "Recover from choosing a regular folder"
+  },
+  {
+    "flow" : "Connect a repository",
+    "id" : "setup-parent-folder",
+    "title" : "Choose a nested repository"
   },
   {
     "flow" : "Connect a repository",
@@ -18,6 +33,56 @@
     "flow" : "Connect a repository",
     "id" : "setup-folders",
     "title" : "Review detected folders"
+  },
+  {
+    "flow" : "Connect a repository",
+    "id" : "setup-practice",
+    "title" : "Practice Command K"
+  },
+  {
+    "flow" : "Connect a repository",
+    "id" : "setup-search-posts",
+    "title" : "Explore the command palette"
+  },
+  {
+    "flow" : "Connect a repository",
+    "id" : "setup-edit-shortcut",
+    "title" : "Practice Command K on a selection"
+  },
+  {
+    "flow" : "Connect a repository",
+    "id" : "setup-editing",
+    "title" : "Try an inline edit in Split"
+  },
+  {
+    "flow" : "Connect a repository",
+    "id" : "setup-eval-shortcut",
+    "title" : "Practice Command E"
+  },
+  {
+    "flow" : "Connect a repository",
+    "id" : "setup-evals-demo",
+    "title" : "Compare three named models"
+  },
+  {
+    "flow" : "Connect a repository",
+    "id" : "setup-providers",
+    "title" : "See connected providers"
+  },
+  {
+    "flow" : "Connect a repository",
+    "id" : "setup-tools",
+    "title" : "Optional AI tools"
+  },
+  {
+    "flow" : "Connect a repository",
+    "id" : "setup-ready",
+    "title" : "Confirm before opening the editor"
+  },
+  {
+    "flow" : "Connect a repository",
+    "id" : "setup-suggested",
+    "title" : "Open the suggested folder"
   },
   {
     "flow" : "Connect a repository",
@@ -43,6 +108,11 @@
     "flow" : "Connect a repository",
     "id" : "setup-milestones",
     "title" : "See the next milestones"
+  },
+  {
+    "flow" : "Connect a repository",
+    "id" : "setup-editor",
+    "title" : "Try the command shortcut on the first post"
   },
   {
     "flow" : "Find a post",

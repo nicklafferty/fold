@@ -4,6 +4,14 @@
 
 ## Writing
 
+On first launch, press Return and select **Start writing without GitHub** for a blank **Get Started** draft in **On My Mac**. Fold saves local drafts in its application data. Use ⇧⌘O to add a website later. Connecting a site leaves local drafts in their own library.
+
+Select **Choose local folder** to open a GitHub project. You can choose a folder inside the project or pick from projects directly inside a parent folder. Alternatively, paste a GitHub repository, folder or file URL and press Return. Fold reads the repository’s default branch. Fold checks the repository for framework configuration files. Confirm the suggested content folders or adjust them with **Change folders**.
+
+Press ⌘K to explore the command palette. You can search for a post by title or URL and choose it to open after setup. Commands in the tour advance to the next lesson without running. Press ⌘K again with the sample line selected to try an inline edit in Split. Then press ⌘E to compare three sample rewrites. Turn on Blind comparison to hide the model names until you pick your favorite. These examples use no AI requests. Review which chat providers are signed in, then optionally set up Decider, Jev or a voice profile. Fold stays in setup until you choose **Open editor** on the final screen.
+
+Fold edits Markdown files directly. It recognizes common blog and docs folders, including Jekyll’s dated posts, Hugo and Gatsby bundles, and Next.js MDX routes. New drafts follow the first saved example in the group for file extensions and nested entry filenames. Check your project’s required front matter in Source before pushing. Generic previews render Markdown. They do not execute JSX or install dependencies.
+
 Use ⇧⌘O to connect a GitHub.com URL, owner/repo or existing GitHub checkout. The two original sites migrate when their local origins match. Fold uses system Git, existing credentials and optionally GitHub CLI. For private access sign in with gh auth login or choose an authenticated checkout. Pushing requires write access and a Git identity.
 
 Fold scans the default branch for UTF-8 .md, .mdx and .markdown files. Review detected groups before loading. A URL creates a shallow repository cache without a working tree under ~/Library/Application Support/Folio/Repositories. Cached content remains on disk even if you cancel. Select an existing checkout for local image previews. Uncommitted work stays separate. Use ⌘R to refresh. Reconnect to change the folder selection.
@@ -147,7 +155,7 @@ Review the highlighted words, source line and exact Markdown. Apply link wraps a
 
 ## Visual regression tests
 
-Run `./visual-tests.sh` on this development Mac. It compiles a separate native harness, captures 153 states and compares them to `Tests/Visual/Baselines`. The script exits nonzero on a missing, added, resized or changed state. Open `VisualReport/index.html` to filter by flow or inspect differences. The report embeds its screenshots. Magenta pixels show changes when a state fails. Changes of 12 or less per channel and at most 20 changed pixels per image are tolerated to accommodate drawing noise.
+Run `./visual-tests.sh` on this development Mac. It compiles a separate native harness, captures 167 states and compares them to `Tests/Visual/Baselines`. The script exits nonzero on a missing, added, resized or changed state. Open `VisualReport/index.html` to filter by flow or inspect differences. The report embeds its screenshots. Magenta pixels show changes when a state fails. Changes of 12 or less per channel and at most 20 changed pixels per image are tolerated to accommodate drawing noise.
 
 Add `--video` to export the silent walkthrough and fast reel. Use `--record` only after inspecting intentional changes, then rerun without that flag to verify independently. The test runner installs Pillow and NumPy into a project-local virtual environment. FFmpeg is required for the videos. The harness also requires a macOS desktop session, Xcode and the two trusted local website checkouts with their build tools. It builds local templates on synthetic posts. A change in the default branch templates, installed fonts or macOS rendering can legitimately require review.
 

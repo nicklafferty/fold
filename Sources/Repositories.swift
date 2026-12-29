@@ -6,16 +6,16 @@ struct FolderOption: Identifiable {
   var label: String { id.isEmpty ? "Repository root" : id }
   var score: Int {
     let parts = id.lowercased().split(separator: "/")
-    if parts.contains(where: { ["blog", "posts", "_posts", "articles", "writing"].contains($0) }) {
+    if parts.contains(where: { ["blog", "post", "posts", "_posts", "articles", "writing"].contains($0) }) {
       return 4
     }
-    if parts.contains(where: { ["content", "pages", "newsletter", "docs"].contains($0) }) {
+    if parts.contains(where: { ["content", "pages", "newsletter", "docs", "guide", "guides", "tutorials", "notes", "handbook", "knowledge-base"].contains($0) }) {
       return 3
     }
     return 1
   }
   static func detect(_ paths: [String]) -> [FolderOption] {
-    let grouped = Dictionary(grouping: paths, by: Site.contentGroup)
+    let grouped = Dictionary(grouping: paths) { Site.contentGroup($0) }
     return grouped.map { FolderOption(id: $0.key, paths: $0.value) }.sorted {
       if $0.score != $1.score { return $0.score > $1.score }
       if $0.paths.count != $1.paths.count { return $0.paths.count > $1.paths.count }
@@ -66,6 +66,59 @@ enum Connect {
     }
     return text
   }
+  // Only normalize pasted browser links. Keep Git remote validation strict.
+  static func pastedSlug(_ raw: String) throws -> String {
+    let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+    if let parts = URLComponents(string: value), parts.scheme?.lowercased() == "https",
+       parts.host?.lowercased() == "github.com", parts.user == nil, parts.password == nil, parts.port == nil {
+      let path = parts.percentEncodedPath.split(separator: "/")
+      if path.count == 2 || (path.count >= 4 && ["tree", "blob"].contains(String(path[2]))) {
+        return try slug(path.prefix(2).joined(separator: "/"))
+      }
+    }
+    return try slug(value)
+  }
+
+  struct FolderChoices: Error {
+    let folders: [URL]
+  }
+
+  static func checkout(_ folder: URL) throws -> (root: URL, origin: String) {
+    let manager = FileManager.default
+    guard manager.isReadableFile(atPath: folder.path) else {
+      throw Failure("Fold can’t read this folder. Choose a folder you have permission to open.")
+    }
+    let path: String
+    do {
+      path = try Git(.empty, dir: folder).run(["rev-parse", "--show-toplevel"])
+        .trimmingCharacters(in: .newlines)
+    } catch {
+      let message = error.localizedDescription.lowercased()
+      if message.contains("xcode-select") || message.contains("developer tools") {
+        throw Failure("Install Apple’s Command Line Tools to open a GitHub project.")
+      }
+      guard message.contains("not a git repository") else {
+        throw Failure("Fold couldn’t read this project. Try its GitHub URL instead.")
+      }
+      let children = (try? manager.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey], options: .skipsHiddenFiles)) ?? []
+      let projects = children.filter { child in
+        guard let values = try? child.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey]),
+              values.isDirectory == true, values.isSymbolicLink != true else { return false }
+        return manager.fileExists(atPath: child.appendingPathComponent(".git").path)
+      }.sorted { $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending }
+      if !projects.isEmpty { throw FolderChoices(folders: projects) }
+      throw Failure("This folder isn’t a Git project. Choose a folder you cloned from GitHub or paste its GitHub URL.")
+    }
+    let root = URL(fileURLWithPath: path, isDirectory: true)
+    guard let origin = try? Git(.empty, dir: root).run(["remote", "get-url", "origin"]) else {
+      throw Failure("This project has no GitHub connection. Paste its GitHub URL or choose another folder.")
+    }
+    guard (try? slug(origin)) != nil else {
+      throw Failure("Fold needs a GitHub repository. Choose a project hosted on github.com or paste its URL.")
+    }
+    return (root, origin)
+  }
+
   static func branch(_ git: Git) throws -> String {
     let output = try git.run(["ls-remote", "--symref", git.destination, "HEAD"])
     guard
@@ -80,17 +133,13 @@ enum Connect {
   static func inspect(_ raw: String, local: URL? = nil, sites: [Site], storage: URL = library)
     throws -> (Site, [FolderOption])
   {
-    let origin: String
-    if let local {
-      origin = try Git(.empty, dir: local).run(["remote", "get-url", "origin"])
-    } else {
-      origin = raw
-    }
-    let id = try slug(origin)
+    let checkout = try local.map { try Self.checkout($0) }
+    let origin = checkout?.origin ?? raw
+    let id = try local == nil ? pastedSlug(raw) : slug(origin)
     let known = sites.first { $0.slug.lowercased() == id.lowercased() }
     let folder =
       known?.folder ?? "github-" + id.lowercased().replacingOccurrences(of: "/", with: "+")
-    let url = local ?? known?.repo ?? storage.appendingPathComponent("Repositories/" + folder)
+    let url = checkout?.root ?? known?.repo ?? storage.appendingPathComponent("Repositories/" + folder)
     var site = Site(
       name: known?.name ?? id, folder: folder, slug: known?.slug ?? id, branch: "", root: "",
       location: url.path, managed: local == nil && (known?.managed ?? true))
@@ -100,8 +149,22 @@ enum Connect {
         at: url.deletingLastPathComponent(), withIntermediateDirectories: true,
         attributes: [.posixPermissions: 0o700])
     }
+    guard FileManager.default.isExecutableFile(atPath: "/usr/bin/git") else {
+      throw Failure("Install Git on this Mac, then try again.")
+    }
     let probe = Git(site, dir: site.managed ? url.deletingLastPathComponent() : url)
-    let branch = try branch(probe)
+    let branch: String
+    do { branch = try Self.branch(probe) }
+    catch {
+      let message = error.localizedDescription.lowercased()
+      if ["authentication failed", "repository not found", "could not read username", "permission denied"].contains(where: message.contains) {
+        throw Failure("Can’t access " + id + ". Check the name or sign in with GitHub CLI for private access.")
+      }
+      if message.contains("xcode-select") || message.contains("developer tools") {
+        throw Failure("Git needs Apple’s Command Line Tools. Run xcode-select --install in Terminal, then try again.")
+      }
+      throw error
+    }
     site = Site(
       name: site.name, folder: folder, slug: site.slug, branch: branch, root: "", ssh: site.ssh,
       location: url.path, managed: site.managed)
@@ -190,5 +253,33 @@ enum VoiceAnalysis {
 
       In these samples, \(pct(first))% of sentences use first person, \(pct(reader))% address the reader directly, \(pct(questions))% ask a question and \(pct(numbers))% include a number. The samples have \(headings) Markdown headings. Treat these patterns as cues, never quotas. Keep the draft’s facts and point of view.
       """
+  }
+}
+
+enum SiteFramework {
+  static func detect(_ paths: [String], near folder: String) -> String? {
+    let files = Set(paths)
+    var root = folder
+    while true {
+      func has(_ file: String) -> Bool { files.contains(root + file) }
+      func config(_ name: String) -> Bool {
+        ["js","mjs","cjs","ts","mts"].contains { has(name + ".config." + $0) }
+      }
+      if config("astro") { return "Astro" }
+      if config("next") { return "Next.js" }
+      if config("nuxt") { return "Nuxt" }
+      if config("svelte") { return "SvelteKit" }
+      if config("docusaurus") { return "Docusaurus" }
+      if config("eleventy") || has(".eleventy.js") { return "Eleventy" }
+      if has("gatsby-config.js") || has("gatsby-config.ts") { return "Gatsby" }
+      if has("mkdocs.yml") || has("mkdocs.yaml") { return "MkDocs" }
+      if config(".vitepress/config") || has(".vitepress/config.ts") || has(".vitepress/config.js") { return "VitePress" }
+      if has("_config.yml") && paths.contains(where: { $0.hasPrefix(root + "_posts/") }) { return "Jekyll" }
+      if ["toml","yaml","yml","json"].contains(where: { has("hugo." + $0) || has("config/_default/hugo." + $0) }) ||
+          (has("config.toml") && paths.contains(where: { $0.hasPrefix(root + "layouts/") })) { return "Hugo" }
+      if root.isEmpty { return nil }
+      let parent = root.split(separator: "/").dropLast().joined(separator: "/")
+      root = parent.isEmpty ? "" : parent + "/"
+    }
   }
 }
