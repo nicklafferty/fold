@@ -59,16 +59,13 @@ To test packaging locally without publishing, use `VERSION=0.2.0 SIGN_IDENTITY="
 
 ## Website
 
-Run `cd website && wrangler deploy` with the authenticated Cloudflare account to update the static site. Only public/ is uploaded. The site checks GitHub for the latest stable Fold.zip on load. If the API cannot respond, the button uses the latest stable download URL. No website deploy is required for a release.
+Run `website/publish.sh` to validate and deploy the static site. Only public/ is uploaded. The site checks GitHub for the latest stable Fold.zip on load and falls back to the latest stable download URL.
 
-To refresh the product tour, use the published Growth Circuit Markdown and the existing local Astro setup. Review all five images in .build/tour before copying them to website/public. The sample revision and voice scores use temporary data.
+## Feature previews
 
-```sh
-mkdir -p .build
-git -C ../growth-circuit show HEAD:src/content/blog/how-ai-pilled-marketers-use-ai.md > .build/article.md
-Tests/Visual/compile.sh
-SWIFT_DETERMINISTIC_HASHING=1 TZ=UTC .build/visual/capture --tour
-```
+Add a button with `data-view` and one matching `data-preview` panel in website/public/index.html, in the same order. Add a caption in site.js. Use the shared classes in previews.css and the generated theme variables. Keep the first panel visible and mark the others hidden. Use sample copy without personal data. Update the relevant panel when the native layout changes.
+
+The full checkout build and release generator run website/previews.mjs using Node.js. They validate tab coverage and sync preview-colors.css from Look.swift and Highlights.swift. Commit that stylesheet when colors change. Release notes and deployment reject stale colors. Check narrow and wide views in each theme, including opening a preview and closing it with Escape. The gallery needs no screenshot export. Keep the standalone README and social images and native visual regression fixtures separate.
 
 ## Changelog screenshots
 
@@ -79,11 +76,5 @@ For each UI release, use a sanitized fixture from Tests/Visual/Baselines. Put th
 * For a release without visible changes, use `"no-ui"`.
 
 Inspect the images for private content before publishing. Run the generator before committing. The release check validates the filenames, labels and PNG headers. Keep previous screenshots in their version folders.
-
-## Retina gallery
-
-Use the released Swift sources with the approved Growth Circuit article in `.build/article.md`. Set `FOLD_IMAGE_TOUR` to a private folder with sanitized `before.png` and `after.jpg` chart fixtures. Run `bash website/screenshots.sh`. This renders 2× full windows and 3× small panels, including a separate WebKit capture for Split. The site chooser uses 2× at its native display size. Inspect the output before publishing. The deploy script rejects missing or undersized images. Regression baselines remain at 1×.
-
-For the homepage, capture the smallest native view that demonstrates the feature. Inline diff uses the suggestion and its three actions, Evals uses the comparison grid with model names, and Write uses the editor with its color key. Keep full windows for features that depend on the surrounding layout, such as Split. The social preview uses the full editor in `fold-editor.png`. Check the close-ups at phone and desktop widths, including text wrapping, all four highlight colors and the names of all three models.
 
 All changelog captures use Midnight, including both sides of every comparison. Re-render historical views from their original tags using the Midnight appearance when the baseline uses another theme. The release generator checks each PNG for Midnight canvas or rail colors and rejects light screenshots. Verify that each thumbnail opens in the modal, the arrow keys switch between versions and Escape restores focus to the thumbnail.

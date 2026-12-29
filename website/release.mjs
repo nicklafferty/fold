@@ -1,3 +1,4 @@
+import {checkPreviews} from './previews.mjs'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
@@ -15,6 +16,7 @@ const escape = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll(
 const date = new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})
 // Existing releases predate the screenshot requirement. New releases must
 // include a feature capture, a before/after pair, or explicitly be non-visual.
+checkPreviews(!mode)
 const captures = []
 function gallery(v, shots) {
   if (v.localeCompare('0.6.4','en',{numeric:true}) < 0 || shots === 'no-ui') return ''

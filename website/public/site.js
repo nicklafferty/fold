@@ -1,5 +1,5 @@
 const controls = document.querySelector('.controls')
-const screenImage = document.querySelector('#screen')
+const screenPanel = document.querySelector('#screen')
 const captions = {
   evals: 'Compare rewrites from different AI models side by side and apply your favorite in one click.',
   'chat-images': 'Fix a chart headline with Codex and compare both versions before you replace the image.',
@@ -11,33 +11,40 @@ const captions = {
   'push': 'Save time by sending updates to several posts in one GitHub pull request.',
   'history': 'Track your changes line by line across every document and restore an earlier version when you need it.',
 }
-const descriptions = {
-  'inline-diff': screenImage.alt,
-  'write-highlights': 'A paragraph with color-coded highlights and counts for long sentences, passive voice, adverbs and filler.',
-  evals: 'Fold comparing rewrites from GPT-6.3-Astra, Opus 5.6 and Gemini Neon side by side'
+const previews = [...document.querySelectorAll('[data-preview]')]
+const zoom = document.querySelector('#zoom')
+const dialog = document.querySelector('#expanded')
+zoom.hidden = false
+zoom.onclick = () => {
+  zoom.parentElement.style.minHeight = screenPanel.offsetHeight + "px"
+  dialog.append(screenPanel)
+  dialog.showModal()
 }
-const captureVersion = new URL(screenImage.src).search
+dialog.querySelector('button').onclick = () => dialog.close()
+dialog.onclick = event => { if (event.target === dialog) dialog.close() }
+dialog.onclose = () => {
+  zoom.before(screenPanel)
+  zoom.parentElement.style.minHeight = ""
+  zoom.focus({preventScroll:true})
+}
 const themes = document.querySelector('.themes')
-const themedImages = [...document.querySelectorAll('.logo img, .libraries img, img.polish')]
-  .map(image => [image, image.getAttribute('src')])
-let prefix = ''
 function setTheme(name) {
   const selected = themes.querySelector('[data-look="' + name + '"]')
   if (!selected) return
   document.body.dataset.theme = name
-  prefix = name === 'midnight' ? '' : '/' + name
+  const prefix = name === 'midnight' ? '' : '/' + name
   for (const item of themes.children) item.setAttribute('aria-pressed', item === selected)
-  for (const [image, src] of themedImages) image.src = prefix + src
+  document.querySelector('.logo img').src = prefix + '/fold.png'
   document.querySelector('link[rel="icon"]').href = prefix + '/fold.png'
-  controls.querySelector('[aria-pressed="true"]').click()
+
 }
 controls.hidden = false
 for (const button of controls.children) {
   button.onclick = () => {
     for (const item of controls.children) item.setAttribute('aria-pressed', item === button)
     const view = button.dataset.view
-    screenImage.src = document.querySelector('#zoom').href = prefix + '/' + view + '.png' + captureVersion
-    screenImage.alt = descriptions[view] || 'Fold in ' + button.textContent + ' view'
+    for (const panel of previews) panel.hidden = panel.dataset.preview !== view
+    zoom.setAttribute('aria-label', 'Enlarge ' + button.textContent.trim() + ' preview')
     document.querySelector('figcaption').textContent = captions[view]
   }
 }
