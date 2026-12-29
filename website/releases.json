@@ -1,4 +1,10 @@
 [
+  ["0.7.2", "2026-12-29", "Preview X posts and YouTube videos", [
+    "Open Split or Preview and choose Embeds to check an X post or play a YouTube clip at its linked start time. Fold opens the media in a separate viewer and keeps scripts off in your article.",
+    "Click the title in the toolbar to copy the public link when Fold can find the post’s URL.",
+    "The text cursor now follows the size of your type in all three themes and leaves a little space after the last letter.",
+    "Search the new help center, try interactive examples or download the full manual in Markdown."
+  ], "embeds", ["preview-embeds", "write"]],
   ["0.7.1", "2026-12-29", "Keep line spacing steady as you edit", [
     "Typing at the start of a paragraph could squeeze its lines together. Fold now keeps your spacing consistent when you type, paste, accept a rewrite or undo an edit.",
     "Try the new interactive demos on the Fold homepage. Compare rewrites, review suggested edits and build a sample pull request without signing in."

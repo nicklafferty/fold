@@ -232,8 +232,8 @@ const markup = `<!doctype html>
 <meta name="description" content="Get started with Fold for Mac. Search every feature, try examples and download plain Markdown guides.">
 <link rel="canonical" href="${url}/docs"><link rel="icon" href="/fold.png">
 <link rel="alternate" type="text/markdown" href="/fold-manual.md">
-${['style', 'preview-colors', 'previews', 'demos', 'docs'].map((f) => '<link rel="stylesheet" href="/' + f + '.css?examples=1&v=' + version + '">').join('\n')}
-${['theme', 'demos', 'docs'].map((f) => '<script defer src="/' + f + '.js?examples=1&v=' + version + '"></script>').join('\n')}
+${['style', 'preview-colors', 'previews', 'demos', 'practice', 'docs'].map((f) => '<link rel="stylesheet" href="/' + f + '.css?examples=1&v=' + version + '">').join('\n')}
+${['theme', 'demos', 'practice', 'docs'].map((f) => '<script defer src="/' + f + '.js?examples=1&v=' + version + '"></script>').join('\n')}
 </head><body class="manual">
 <header><a class="logo" href="/"><img src="/fold.png" width="36" height="36" alt="">Fold</a><a class="home" href="/docs">Docs</a>${themes}</header>
 <div class="layout">

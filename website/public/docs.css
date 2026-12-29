@@ -436,58 +436,6 @@ body.manual main h2 {
 .featured {
   margin: 0 0 22px;
 }
-.practice-head,
-.sample-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-.practice-head {
-  padding: 12px 18px;
-  border-bottom: 1px solid var(--edge-ui);
-  background: var(--rail);
-}
-.practice-head [role='group'] {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-.manual .practice-head button {
-  font: 550 13px system-ui;
-  padding: 7px 11px;
-  border-radius: 7px;
-  color: var(--ink);
-  background: var(--picked);
-  box-shadow: none;
-}
-.manual .practice-head button:hover {
-  outline: 1px solid var(--focus);
-}
-.manual .practice-head button[aria-pressed='true'] {
-  background: var(--focus);
-  color: var(--rail);
-}
-.sample-body {
-  padding: 16px 18px;
-  display: grid;
-  gap: 10px;
-  grid-template-columns: minmax(0, 1fr);
-}
-.sample-row {
-  padding: 4px 0;
-  flex-wrap: nowrap;
-}
-.sample-row span:last-child {
-  color: var(--focus);
-  text-align: right;
-}
-.sample-quote {
-  border-radius: 8px;
-  background: var(--picked);
-  padding: 12px;
-}
 .sample-page {
   font: 16px/1.65 var(--writing);
   padding: 8px;

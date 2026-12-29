@@ -3,7 +3,7 @@ const screenPanel = document.querySelector('#screen')
 const captions = {
   evals: 'Compare rewrites from different AI models side by side and apply your favorite in one click.',
   'chat-images': 'Fix a chart headline with Codex and compare both versions before you replace the image.',
-  'live-astro': 'Catch formatting issues before you publish with a live preview of your site as you type.',
+  'live-astro': 'Preview your site as you type. Choose Embeds to check X posts and YouTube clips.',
   'write-highlights': 'Spot adverbs, long sentences, and passive voice so you can tighten up your writing.',
   'inline-diff': document.querySelector('figcaption').textContent,
   'voice-results': 'Find out which writing profile sounds more like you with a blind comparison of two rewrites.',
@@ -25,7 +25,7 @@ fetch('https://api.github.com/repos/nicklafferty/fold/releases/latest', {referre
   .then(response => response.ok ? response.json() : null)
   .then(release => {
     if (!release || !/^v\d+\.\d+\.\d+$/.test(release.tag_name)) return
-    if (release.tag_name.localeCompare('v0.7.1', 'en', {numeric:true}) < 0) return
+    if (release.tag_name.localeCompare('v0.7.2', 'en', {numeric:true}) < 0) return
     const zip = release.assets.find(asset => asset.name === 'Fold.zip' && asset.state === 'uploaded')
     if (!zip) return
     const link = document.querySelector('#get')

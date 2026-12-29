@@ -40,17 +40,6 @@
       )
     b.setAttribute('aria-expanded', topic === topics[0])
   }
-  for (const scene of document.querySelectorAll('.practice')) {
-    const controls = [...scene.querySelectorAll('button')]
-    const panels = scene.querySelectorAll('.sample-body')
-    controls.forEach(
-      (button, i) =>
-        (button.onclick = () => {
-          controls.forEach((b, j) => b.setAttribute('aria-pressed', i === j))
-          panels.forEach((panel, j) => (panel.hidden = i !== j))
-        }),
-    )
-  }
   function filter() {
     const terms = clean(search.value).trim().split(/\s+/).filter(Boolean)
     document.querySelector('.intro-doc').hidden =

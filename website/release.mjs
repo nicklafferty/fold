@@ -1,3 +1,4 @@
+import scenes from './guide-examples.mjs'
 import {checkPreviews} from './previews.mjs'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
@@ -30,6 +31,7 @@ const onboarding = `<div class="fold-ui lessons">
 const captures = []
 function gallery(v, shots) {
   if (v.localeCompare('0.6.4','en',{numeric:true}) < 0 || shots === 'no-ui') return ''
+  if (shots === 'embeds') return scenes['preview-embeds']
   if (shots === 'spacing') {
     const example = 'I surveyed 40 marketers. Almost all of them build tools, automations, or agents with AI.'
     return '<div class="spacing-pair">'+['Before','After'].map(label =>
@@ -92,8 +94,10 @@ update('public/changelog.html',`<!doctype html>
 <link rel="stylesheet" href="/style.css?v=${version}">
 <link rel="stylesheet" href="/preview-colors.css?v=${version}">
 <link rel="stylesheet" href="/previews.css?v=${version}">
+<link rel="stylesheet" href="/practice.css?v=${version}">
 <link rel="stylesheet" href="/changelog.css?v=${version}">
 <script defer src="/onboarding.js?v=${version}"></script>
+<script defer src="/practice.js?v=${version}"></script>
 <script defer src="/changelog.js?v=${version}"></script>
 </head><body>
 <header class="loghead"><a class="logo" href="/"><img src="/fold.png" alt="" width="36" height="36">Fold</a>

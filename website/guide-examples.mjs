@@ -362,4 +362,8 @@ set('quote-images', 'Chat', {
   Attached: image + cover('16/9') + line('✓ survey.jpg', '1 image'),
   Exclude: image + line('☐ survey.jpg', '0 images'),
 })
+set('preview-embeds', 'Embeds (2)', {
+  'X post': line('X post', '@davidsenra') + quote('Tobi Lütke on the David Senra podcast'),
+  YouTube: line('YouTube clip', 'Starts at 1:30') + quote('▶  1:30 / 4:00 · How marketers use AI'),
+})
 export default scenes
