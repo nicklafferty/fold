@@ -18,15 +18,6 @@
 #screen {border:5px solid var(--edge-ui);box-shadow:0 24px 42px -16px #24155155,0 2px 6px #251a4933;font-size:clamp(14px,1.55vw,17px)}
 .fold-ui {user-select:text;-webkit-user-select:text;cursor:text}
 .fold-ui ::selection {background:#b2d8ff;color:#11203c;text-decoration:none}
-#zoom {display:block;margin:12px 0 0 auto;padding:9px 13px;background:var(--bg,#faf9f6);color:var(--accent,#6043a2);font-size:13px;box-shadow:0 1px 5px #20173524}
-#zoom[hidden] {display:none}
-#zoom:hover {text-decoration:underline}
-#zoom:focus-visible {outline:3px solid var(--accent,#6344b4);outline-offset:4px}
-#expanded {width:min(96vw,1400px);max-height:95dvh;background:transparent;border:0;padding:0;color:white}
-#expanded::backdrop {background:#12111bd9}
-#expanded button {display:block;position:sticky;top:0;margin:0 0 6px auto;background:#252433;color:white;font-size:24px;padding:5px 13px}
-#expanded #screen {font-size:clamp(16px,2vw,23px)}
-body:has(#expanded[open]) {overflow:hidden}
 .fold-ui .muted {color:var(--secondary)}
 .fold-ui :is(.accent,u,.columns>div>strong:not(.heading)){color:var(--focus)}
 .fold-ui .heading {font-size:1.42em;line-height:1.2;letter-spacing:-.035em}

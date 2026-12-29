@@ -282,7 +282,25 @@ struct Manuscript: NSViewRepresentable {
   let style: HighlightStyle
   let stats: Analysis
   let analyzed: String
-  @MainActor class Delegate: NSObject, NSTextViewDelegate {
+  @MainActor class Delegate: NSObject, NSTextViewDelegate, @MainActor NSTextStorageDelegate {
+    // AppKit may insert a paragraph with its own spacing, even in plain text.
+    // Normalize it before layout so the lines never jump while analysis is pending.
+    let paragraph: NSParagraphStyle
+    func textStorage(_ storage: NSTextStorage, willProcessEditing mask: NSTextStorageEditActions,
+                     range edited: NSRange, changeInLength delta: Int) {
+      guard mask.contains(.editedCharacters), storage.length > 0 else { return }
+      let paragraphs = (storage.string as NSString).paragraphRange(for: edited)
+      guard paragraphs.length > 0 else { return }
+      var needsStyle = false
+      storage.enumerateAttribute(.paragraphStyle, in: paragraphs) { value, _, stop in
+        if (value as? NSParagraphStyle) != paragraph {
+          needsStyle = true
+          stop.pointee = true
+        }
+      }
+      if needsStyle { storage.addAttribute(.paragraphStyle, value: paragraph, range: paragraphs) }
+    }
+
     private let inline = InlinePlacement()
     private var placed: UUID?
     @objc func resized(_ note: Notification) {
@@ -309,7 +327,12 @@ struct Manuscript: NSViewRepresentable {
     var lastStyle: HighlightStyle?
     var marked = [UUID]()
     var owner: Manuscript
-    init(_ owner: Manuscript) { self.owner = owner }
+    init(_ owner: Manuscript) {
+      self.owner = owner
+      let style = NSMutableParagraphStyle()
+      style.lineSpacing = owner.source ? 4 : 7
+      paragraph = style.copy() as! NSParagraphStyle
+    }
     private var lastY: CGFloat?
     private var scheduled = false
     private var lastSize = NSSize.zero
@@ -426,9 +449,9 @@ struct Manuscript: NSViewRepresentable {
     view.backgroundColor = .white
     view.textColor = NSColor(white: 0.1, alpha: 1)
     view.font = source ? .monospacedSystemFont(ofSize: 14, weight: .regular) : look.font
-    let style = NSMutableParagraphStyle()
-    style.lineSpacing = source ? 4 : 7
-    view.defaultParagraphStyle = style
+    view.defaultParagraphStyle = context.coordinator.paragraph
+    view.typingAttributes[.paragraphStyle] = context.coordinator.paragraph
+    view.textStorage?.delegate = context.coordinator
     view.string = text
     view.delegate = context.coordinator
     scroll.contentView.postsBoundsChangedNotifications = true

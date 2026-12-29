@@ -12,21 +12,6 @@ const captions = {
   'history': 'Track your changes line by line across every document and restore an earlier version when you need it.',
 }
 const previews = [...document.querySelectorAll('[data-preview]')]
-const zoom = document.querySelector('#zoom')
-const dialog = document.querySelector('#expanded')
-zoom.hidden = false
-zoom.onclick = () => {
-  zoom.parentElement.style.minHeight = zoom.parentElement.offsetHeight + "px"
-  dialog.append(screenPanel)
-  dialog.showModal()
-}
-dialog.querySelector('button').onclick = () => dialog.close()
-dialog.onclick = event => { if (event.target === dialog) dialog.close() }
-dialog.onclose = () => {
-  zoom.before(screenPanel)
-  zoom.parentElement.style.minHeight = ""
-  zoom.focus({preventScroll:true})
-}
 const themes = document.querySelector('.themes')
 function setTheme(name) {
   const selected = themes.querySelector('[data-look="' + name + '"]')
@@ -44,7 +29,6 @@ for (const button of controls.children) {
     for (const item of controls.children) item.setAttribute('aria-pressed', item === button)
     const view = button.dataset.view
     for (const panel of previews) panel.hidden = panel.dataset.preview !== view
-    zoom.setAttribute('aria-label', 'Enlarge ' + button.textContent.trim() + ' preview')
     document.querySelector('figcaption').textContent = captions[view]
   }
 }
@@ -64,7 +48,7 @@ fetch('https://api.github.com/repos/nicklafferty/fold/releases/latest', {referre
   .then(response => response.ok ? response.json() : null)
   .then(release => {
     if (!release || !/^v\d+\.\d+\.\d+$/.test(release.tag_name)) return
-    if (release.tag_name.localeCompare('v0.7.0', 'en', {numeric:true}) < 0) return
+    if (release.tag_name.localeCompare('v0.7.1', 'en', {numeric:true}) < 0) return
     const zip = release.assets.find(asset => asset.name === 'Fold.zip' && asset.state === 'uploaded')
     if (!zip) return
     const link = document.querySelector('#get')
@@ -72,7 +56,7 @@ fetch('https://api.github.com/repos/nicklafferty/fold/releases/latest', {referre
     link.textContent = 'Download for Mac ↓'
     if (zip.size > 0) {
       const size = (zip.size / 1048576).toFixed(1)
-      document.querySelector('#status').textContent = size + ' MB · macOS 26+ · Apple silicon'
+      document.querySelector('#status strong').textContent = size + ' MB'
     }
   }).catch(() => {}) // Keep the latest download link when the release API is unavailable.
 

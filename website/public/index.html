@@ -6,17 +6,18 @@
 <title>Fold | A Markdown editor for Mac and GitHub</title>
 <meta name="description" content="Write Markdown on your Mac, preview your site, and send several posts in one GitHub pull request. Teach Fold your voice with edits you approve.">
 <link rel="canonical" href="https://writewithfold.com/">
-<meta property="og:image" content="https://writewithfold.com/fold-editor.png?v=070&retina=1&focus=1">
+<meta property="og:image" content="https://writewithfold.com/fold-editor.png?v=071&retina=1&focus=1">
 <link rel="icon" href="/fold.png">
-<link rel="stylesheet" href="/style.css?v=070&tour=css1">
-<script defer src="/site.js?v=070&tour=css1"></script>
-<link rel="stylesheet" href="/preview-colors.css?v=070">
-<link rel="stylesheet" href="/previews.css?v=070">
-<script defer src="/onboarding.js?v=070"></script>
+<link rel="stylesheet" href="/style.css?v=071&tour=css1">
+<script defer src="/site.js?v=071&tour=css1"></script>
+<link rel="stylesheet" href="/preview-colors.css?v=071">
+<link rel="stylesheet" href="/previews.css?v=071">
+<link rel="stylesheet" href="/demos.css?v=071">
+<script defer src="/demos.js?v=071"></script>
 </head>
 <body>
 <header><a class="logo" href="/"><img src="/fold.png" alt="" width="36" height="36">Fold</a>
-<nav><a href="#decider">Review</a><a href="#guide">How it works</a><a href="/changelog">Changelog</a><a href="https://github.com/nicklafferty/fold">GitHub ↗</a></nav>
+<nav><a href="#tour">Features</a><a href="#guide">How it works</a><a href="/changelog">Changelog</a><a href="https://github.com/nicklafferty/fold">GitHub ↗</a></nav>
 <div class="themes" role="group" aria-label="Preview a Fold theme" hidden>
 <button data-look="midnight" aria-pressed="true">Midnight</button>
 <button data-look="paper" aria-pressed="false">Paper</button>
@@ -25,11 +26,23 @@
 <main>
 <section class="hero">
 <h1>Write in <em>your voice.</em></h1>
-<p>A Markdown editor for Mac that connects to GitHub.<br> Write content, polish individual lines with AI, and blindly evaluate <span>AI-rewrites</span> across OpenAI, Claude, and Gemini models. <span>Everything is a <kbd>⌘K</kbd> hotkey away.</span></p>
+<p>A Markdown editor for Mac that learns how you write. Use AI to edit individual lines and compare the outputs of multiple models to pick the most natural sounding one. Then publish straight to GitHub.</p>
 <a class="cta" id="get" href="https://github.com/nicklafferty/fold/releases/latest/download/Fold.zip">Download for Mac <span>↓</span></a>
-<small id="status">4.5 MB · macOS 26+ · Apple silicon</small>
+<small id="status"><strong>4.5 MB</strong><span>macOS 26+ · Apple silicon</span></small>
 </section>
+<section id="trial"><div class="fold-ui contest">
+<div class="intro"><strong>Which line would you keep?</strong><span class="muted">Sample Eval　·　⌘E</span></div>
+<div class="draft"><span class="muted">Original</span> Out of the 40 marketers I surveyed, a total of 37 said they use AI to build tools, automations, or agents.</div>
+<div class="picks">
+<button><span>A</span>37 of the 40 marketers I surveyed build tools, automations, or agents with AI.</button>
+<button><span>B</span>I surveyed 40 marketers. All but three use AI to build tools, automations, or agents.</button>
+<button><span>C</span>Who’s building tools, automations, or agents with AI? In my survey, 37 out of 40 marketers.</button>
+</div>
+<div class="verdict"><span aria-live="polite">Pick a rewrite to see it in the draft.</span><button hidden>Try again ↻</button></div>
+</div></section>
 <section id="tour" aria-label="Explore Fold">
+<h2>From draft to <em>published.</em></h2>
+<div class="phases"><button>Write</button><button>Edit</button><button>Compare</button><button>Publish</button></div>
 <div class="controls" hidden>
 <button aria-pressed="true" data-view="inline-diff"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M3 7h7m-3.5-3.5v7M14 7h7M3 17h7m4 0h7"/></svg>Inline diff</button>
 <button aria-pressed="false" data-view="evals"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M9 4v16m6-16v16"/></svg>Evals</button>
@@ -46,16 +59,16 @@
 <div id="stage">
 <div class="fold-ui" id="screen">
   <div data-preview="inline-diff">
-    <div class="change remove"><span>−</span><div><del>I had to manually go through</del> all 48 posts <del>one at a time in order to figure out which ones had no incoming links.</del></div></div>
-    <div class="change add"><span>+</span><div><ins>I checked</ins> all 48 posts <ins>by hand. Eleven had no incoming links.</ins></div></div>
+    <div class="change remove"><span>−</span><div><del>Out of the</del> 40 marketers I surveyed, <del>a total of</del> 37 <del>said they</del> use AI to build tools, automations, or agents.</div></div>
+    <div class="change add"><span>+</span><div><ins>Of the</ins> 40 marketers I surveyed, 37 use AI to build tools, automations, or agents.</div></div>
     <div class="bar"><span class="muted">Suggested edit</span><span class="accent">Refine</span> Reject <span class="primary">Accept</span></div>
   </div>
   <div data-preview="evals" hidden>
     <div class="bar"><strong>Compare rewrites</strong><span class="accent">▥　All versions</span></div>
     <div class="columns">
-      <div><strong>A · GPT-6.3-Astra</strong><div class="prose">I checked all 48 posts by hand. Eleven had no incoming links.</div><span class="primary">Pick A</span></div>
-      <div><strong>B · Opus 5.6</strong><div class="prose">Eleven of my 48 posts had no links pointing to them. I checked every one.</div><span class="primary">Pick B</span></div>
-      <div><strong>C · Gemini Neon</strong><div class="prose">I went through 48 posts and found 11 that nobody could reach from another article.</div><span class="primary">Pick C</span></div>
+      <div><strong>A · GPT-6.3-Astra</strong><div class="prose">37 of the 40 marketers I surveyed build tools, automations, or agents with AI.</div><span class="primary">Pick A</span></div>
+      <div><strong>B · Opus 5.6</strong><div class="prose">I surveyed 40 marketers. All but three use AI to build tools, automations, or agents.</div><span class="primary">Pick B</span></div>
+      <div><strong>C · Gemini Neon</strong><div class="prose">Who’s building tools, automations, or agents with AI? In my survey, 37 out of 40 marketers.</div><span class="primary">Pick C</span></div>
     </div>
   </div>
   <div data-preview="chat-images" hidden>
@@ -69,18 +82,18 @@
   <div data-preview="live-astro" hidden>
     <div class="bar"><strong>Write　<span class="accent">Split</span></strong><span class="muted">✓ Live preview</span></div>
     <div class="columns">
-      <div><strong class="heading">The posts I couldn’t find</strong><div class="prose">I spent Friday looking for a post I wrote two years ago. I had to Google my own website to find it.<br><br>## What I found<br><br>Eleven posts had **no incoming links**.</div></div>
-      <div class="webpage"><strong class="heading">The posts I couldn’t find</strong>I spent Friday looking for a post I wrote two years ago. I had to Google my own website to find it.<strong class="heading">What I found</strong><div>Eleven posts had <strong>no incoming links</strong>.</div></div>
+      <div><strong class="heading">How AI is splitting marketers into builders and tastemakers</strong><div class="prose">37 of the 40 marketers I surveyed build tools, automations, or agents with AI.<br><br>## How often do the agents run?<br><br>**60%** have agents running on a schedule.</div></div>
+      <div class="webpage"><strong class="heading">How AI is splitting marketers into builders and tastemakers</strong>37 of the 40 marketers I surveyed build tools, automations, or agents with AI.<strong class="heading">How often do the agents run?</strong><div><strong>60%</strong> have agents running on a schedule.</div></div>
     </div>
   </div>
   <div data-preview="library" hidden>
     <div class="columns">
-      <div class="rail"><strong>All sites　⌄</strong><div class="field muted">⌕　Search all sites</div><strong class="accent">Working Set　⌄</strong><div class="muted">Pinned</div><div class="picked">The posts I couldn’t find</div><div>My first month writing online</div><div class="muted">Recently opened</div><div>A field guide to internal links</div></div>
-      <div><strong class="heading">The posts I couldn’t find</strong><div class="prose">I spent Friday looking for a post I wrote two years ago. I had to Google my own website to find it.<br><br>That was a pretty good sign I had a problem.</div></div>
+      <div class="rail"><strong>All sites　⌄</strong><div class="field muted">⌕　Search all sites</div><strong class="accent">Working Set　⌄</strong><div class="muted">Pinned</div><div class="picked">How AI is splitting marketers into builders and tastemakers</div><div>How We Run Growth Circuit With Grok Bot</div><div class="muted">Recently opened</div><div>AI marketing workshops and demo nights in NYC</div></div>
+      <div><strong class="heading">How AI is splitting marketers into builders and tastemakers</strong><div class="prose">37 of the 40 marketers I surveyed build tools, automations, or agents with AI.<br><br>I also went back through 17 podcast interviews.</div></div>
     </div>
   </div>
   <div data-preview="write-highlights" hidden>
-    <div class="prose pad">The first version <span class="passive">was built</span> <span class="adverb">quickly</span>. <span class="long">I <span class="filler">basically</span> sorted every page by traffic and then I <span class="adverb">manually</span> worked through the list one article at a time until I had reviewed every single recommendation.</span></div>
+    <div class="prose pad">The survey <span class="passive">was completed</span> by 40 marketers who use AI <span class="adverb">heavily</span>. <span class="long">I <span class="filler">basically</span> wanted to know how many of them were <span class="adverb">actively</span> building tools, automations, or agents with AI and what they used those tools for at work.</span></div>
     <div class="bar key"><span>Highlights</span><span>Long 1</span><span>Passive 1</span><span>Adverb 2</span><span>Filler 1</span></div>
   </div>
   <div data-preview="voice-results" hidden>
@@ -93,45 +106,45 @@
   <div data-preview="history" hidden>
     <div class="bar"><strong>Revision history</strong><span class="accent">Changes</span> Git diff</div>
     <div class="columns"><div class="rail"><div class="picked">Today · 10:35 AM<br><span class="muted">You</span></div><div>Yesterday · 9:35 AM<br><span class="muted">You</span></div><div>Dec 24 · 4:16 PM<br><span class="muted">You</span></div></div>
-      <div><strong>The posts I couldn’t find</strong><div class="prose"><del>That was a pretty good sign I had a problem.</del><br><br><ins>That’s when I knew I had a problem.</ins></div><span class="accent">Restore earlier version</span></div>
+      <div><strong>How AI is splitting marketers into builders and tastemakers</strong><div class="prose"><del>I also went back through 17 podcast interviews.</del><br><br><ins>I reread 17 podcast interviews.</ins></div><span class="accent">Restore earlier version</span></div>
     </div>
   </div>
   <div data-preview="push" hidden>
-    <div class="bar"><strong>New pull request</strong><span class="muted">@writer</span></div>
-    <div class="pad rail"><div class="muted">nicklafferty/Lafferty.co-v2　→　master</div>
-      <div class="field"><strong>Update 3 posts on nicklafferty.com</strong></div>
+    <div class="bar"><strong>New pull request</strong><span class="muted">@nicklafferty</span></div>
+    <div class="pad rail"><div class="muted">Growth-Circuit/growth-circuit → main</div>
+      <div class="field"><strong>Update 3 posts on Growth Circuit</strong></div>
       <div class="field">Add links between related posts and tighten the introductions.</div>
       <div class="muted">3 of 3 selected</div>
-      <div class="field"><span class="accent">☑</span>　The posts I couldn’t find<br><span class="accent">☑</span>　A field guide to internal links<br><span class="accent">☑</span>　What changed after six edits</div>
+      <div class="field pr-files"><div><span class="accent">☑</span>How AI is splitting marketers into builders and tastemakers</div><div><span class="accent">☑</span>AI marketing workshops and demo nights in NYC</div><div><span class="accent">☑</span>How We Run Growth Circuit With Grok Bot</div></div>
     </div>
     <div class="bar"><span>Cancel</span><span class="primary">Create pull request</span></div>
   </div>
 </div>
-<button id="zoom" aria-label="Enlarge preview" aria-haspopup="dialog" hidden>⤢　Enlarge preview</button>
+
 </div>
-<dialog id="expanded" aria-label="Expanded feature preview"><button autofocus aria-label="Close preview">×</button></dialog>
+
 </figure>
 </section>
 <section id="decider" aria-labelledby="review-title">
 <div class="review-intro">
 <div>
 <h2 id="review-title">Get to <em>the point.</em></h2>
-<p>Sometimes the best sentence in a draft is buried under a paragraph of setup. Fold looks at what you’ve cut before and suggests lines you could drop. Read it both ways and keep the version you like.</p>
+<p>Fold learns from your previous edits and suggests lines you can drop. Powered by <span class="provider"><img src="/perplexity.svg" alt="">Perplexity’s</span> free Decider model that runs locally on your machine.</p>
 </div>
 <div class="example">
 <div class="example-head"><strong>Try a sample edit</strong><span>Fold</span></div>
-<p id="passage"><mark>It’s worth noting that we saw some interesting results.</mark> <span>37 of 40 people came back.</span></p>
+<p id="passage"><mark>It’s worth noting that we saw some interesting results.</mark> <span>37 of the 40 marketers I surveyed build tools, automations, or agents with AI.</span></p>
 <div class="decision" hidden>
-<span id="reason" role="status">The number makes the point.</span>
+<span id="reason" role="status"></span>
 <div><button id="cut">Cut</button><button id="keep">Keep</button><button id="undo" hidden>Undo</button></div>
 </div>
 </div>
 </div>
 </section>
 <section id="guide">
-<h2>From first draft to <em>pull request.</em></h2>
+<h2>How Fold <em>works.</em></h2>
 <article><b>01</b><div><h3>Start with a blank page or your whole site</h3>
-<p>Open a local draft without signing in. If you already have a blog, choose its folder or paste a GitHub URL. Fold finds your posts and walks you through three shortcuts using sample text. You can try them before connecting an AI account.</p>
+<p>Open a local draft without signing in. If you already have a blog, choose its folder or paste a GitHub URL. Fold finds your posts. Watch the shortcuts below or click a tab to replay it.</p>
 <!-- onboarding --><div class="fold-ui lessons">
   <div role="group" aria-label="Explore the shortcut tour">
     <button aria-pressed="true">Commands</button><button aria-pressed="false">Edit a line</button><button aria-pressed="false">Evals</button>
@@ -148,72 +161,37 @@
 <div class="fold-ui sites"><div>All sites <span>⌘0</span></div><div>nicklafferty.com <span>4</span></div><div>Growth Circuit <span>1</span></div><div class="accent">＋ Add new website</div></div>
 </div></article>
 <article><b>03</b><div><h3>Rewrite just the words you select</h3>
-<p>Select a word or several paragraphs and press <kbd>⌘K</kbd>. Fold includes nearby text for context. Ask for a rewrite, then choose <strong>Refine</strong> to give more direction or start fresh in your voice. Accept the version you like. Press <kbd>⌘Z</kbd> in the editor to undo. If the reply has fewer paragraphs than you selected, Fold asks you to review the shorter edit before replacing anything. Works with your existing <span class="provider"><img src="data:image/svg+xml;base64,PHN2ZyBoZWlnaHQ9IjFlbSIgc3R5bGU9ImZsZXg6bm9uZTtsaW5lLWhlaWdodDoxIiB2aWV3Qm94PSIwIDAgMjQgMjQiIHdpZHRoPSIxZW0iIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PHRpdGxlPkNsYXVkZTwvdGl0bGU+PHBhdGggZD0iTTQuNzA5IDE1Ljk1NWw0LjcyLTIuNjQ3LjA4LS4yMy0uMDgtLjEyOEg5LjJsLS43OS0uMDQ4LTIuNjk4LS4wNzMtMi4zMzktLjA5Ny0yLjI2Ni0uMTIyLS41NzEtLjEyMUwwIDExLjc4NGwuMDU1LS4zNTIuNDgtLjMyMS42ODYuMDYgMS41Mi4xMDMgMi4yNzguMTU4IDEuNjUyLjA5NyAyLjQ0OS4yNTVoLjM4OWwuMDU1LS4xNTctLjEzNC0uMDk4LS4xMDMtLjA5Ny0yLjM1OC0xLjU5Ni0yLjU1Mi0xLjY4OC0xLjMzNi0uOTcyLS43MjQtLjQ5MS0uMzY0LS40NjItLjE1OC0xLjAwOC42NTYtLjcyMi44ODEuMDYuMjI1LjA2MS44OTMuNjg2IDEuOTA4IDEuNDc2IDIuNDkxIDEuODMzLjM2NS4zMDQuMTQ1LS4xMDMuMDE5LS4wNzMtLjE2NC0uMjc0LTEuMzU1LTIuNDQ2LTEuNDQ2LTIuNDktLjY0NC0xLjAzMi0uMTctLjYxOWEyLjk3IDIuOTcgMCAwMS0uMTA0LS43MjlMNi4yODMuMTM0IDYuNjk2IDBsLjk5Ni4xMzQuNDIuMzY0LjYyIDEuNDE0IDEuMDAyIDIuMjI5IDEuNTU1IDMuMDMuNDU2Ljg5OC4yNDMuODMyLjA5MS4yNTVoLjE1OFY5LjAxbC4xMjgtMS43MDYuMjM3LTIuMDk1LjIzLTIuNjk1LjA4LS43Ni4zNzYtLjkxLjc0Ny0uNDkyLjU4NC4yOC40OC42ODUtLjA2Ny40NDQtLjI4NiAxLjg1MS0uNTU5IDIuOTAzLS4zNjQgMS45NDJoLjIxMmwuMjQzLS4yNDIuOTg1LTEuMzA2IDEuNjUyLTIuMDY0LjczLS44Mi44NS0uOTA0LjU0Ny0uNDMxaDEuMDMzbC43NiAxLjEyOS0uMzQgMS4xNjYtMS4wNjQgMS4zNDctLjg4MSAxLjE0Mi0xLjI2NCAxLjctLjc5IDEuMzYuMDczLjExLjE4OC0uMDIgMi44NTYtLjYwNiAxLjU0My0uMjggMS44NDEtLjMxNS44MzMuMzg4LjA5MS4zOTUtLjMyOC44MDctMS45NjkuNDg2LTIuMzA5LjQ2Mi0zLjQzOS44MTMtLjA0Mi4wMy4wNDkuMDYxIDEuNTQ5LjE0Ni42NjIuMDM2aDEuNjIybDMuMDIuMjI1Ljc5LjUyMi40NzQuNjM4LS4wNzkuNDg1LTEuMjE1LjYyLTEuNjQtLjM4OS0zLjgyOS0uOTEtMS4zMTItLjMyOWgtLjE4MnYuMTFsMS4wOTMgMS4wNjggMi4wMDYgMS44MSAyLjUwOSAyLjMzLjEyNy41NzgtLjMyMi40NTUtLjM0LS4wNDktMi4yMDUtMS42NTctLjg1MS0uNzQ3LTEuOTI2LTEuNjJoLS4xMjh2LjE3bC40NDQuNjQ5IDIuMzQ1IDMuNTIxLjEyMiAxLjA4LS4xNy4zNTMtLjYwOC4yMTMtLjY2OC0uMTIyLTEuMzc0LTEuOTI1LTEuNDE1LTIuMTY3LTEuMTQzLTEuOTQzLS4xNC4wOC0uNjc0IDcuMjU0LS4zMTYuMzctLjcyOS4yOC0uNjA3LS40NjEtLjMyMi0uNzQ3LjMyMi0xLjQ3Ni4zODktMS45MjQuMzE1LTEuNTMuMjg2LTEuOS4xNy0uNjMyLS4wMTItLjA0Mi0uMTQuMDE4LTEuNDM0IDEuOTY3LTIuMTggMi45NDUtMS43MjYgMS44NDUtLjQxNC4xNjQtLjcxNy0uMzcuMDY3LS42NjIuNDAxLS41ODkgMi4zODgtMy4wMzYgMS40NC0xLjg4Mi45My0xLjA4Ni0uMDA2LS4xNThoLS4wNTVMNC4xMzIgMTguNTZsLTEuMTMuMTQ2LS40ODctLjQ1Ni4wNjEtLjc0Ni4yMzEtLjI0MyAxLjkwOC0xLjMxMi0uMDA2LjAwNnoiIGZpbGw9IiNEOTc3NTciIGZpbGwtcnVsZT0ibm9uemVybyI+PC9wYXRoPjwvc3ZnPg==" alt="">Claude</span>, <span class="provider"><img src="data:image/svg+xml;base64,PHN2ZyBmaWxsPSJjdXJyZW50Q29sb3IiIGZpbGwtcnVsZT0iZXZlbm9kZCIgaGVpZ2h0PSIxZW0iIHN0eWxlPSJmbGV4Om5vbmU7bGluZS1oZWlnaHQ6MSIgdmlld0JveD0iMCAwIDI0IDI0IiB3aWR0aD0iMWVtIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjx0aXRsZT5PcGVuQUk8L3RpdGxlPjxwYXRoIGQ9Ik05LjIwNSA4LjY1OHYtMi4yNmMwLS4xOS4wNzItLjMzMy4yMzgtLjQyOGw0LjU0My0yLjYxNmMuNjE5LS4zNTcgMS4zNTYtLjUyMyAyLjExNy0uNTIzIDIuODU0IDAgNC42NjIgMi4yMTIgNC42NjIgNC41NjYgMCAuMTY3IDAgLjM1Ny0uMDI0LjU0N2wtNC43MS0yLjc1OWEuNzk3Ljc5NyAwIDAwLS44NTYgMGwtNS45NyAzLjQ3M3ptMTAuNjA5IDguOFYxMi4wNmMwLS4zMzMtLjE0My0uNTctLjQyOS0uNzM3bC01Ljk3LTMuNDczIDEuOTUtMS4xMThhLjQzMy40MzMgMCAwMS40NzYgMGw0LjU0MyAyLjYxN2MxLjMwOS43NiAyLjE4OSAyLjM3OCAyLjE4OSAzLjk0OCAwIDEuODA4LTEuMDcgMy40NzMtMi43NiA0LjE2M3pNNy44MDIgMTIuNzAzbC0xLjk1LTEuMTQyYy0uMTY3LS4wOTUtLjIzOS0uMjM4LS4yMzktLjQyOFY1Ljg5OWMwLTIuNTQ1IDEuOTUtNC40NzIgNC41OTEtNC40NzIgMSAwIDEuOTI3LjMzMyAyLjcxMi45MjhMOC4yMyA1LjA2N2MtLjI4NS4xNjYtLjQyOC40MDQtLjQyOC43Mzd2Ni44OTh6TTEyIDE1LjEyOGwtMi43OTUtMS41N3YtMy4zM0wxMiA4LjY1OGwyLjc5NSAxLjU3djMuMzNMMTIgMTUuMTI4em0xLjc5NiA3LjIzYy0xIDAtMS45MjctLjMzMi0yLjcxMi0uOTI3bDQuNjg2LTIuNzEyYy4yODUtLjE2Ni40MjgtLjQwNC40MjgtLjczN3YtNi44OThsMS45NzQgMS4xNDJjLjE2Ny4wOTUuMjM4LjIzOC4yMzguNDI4djUuMjMzYzAgMi41NDUtMS45NzQgNC40NzItNC42MTQgNC40NzJ6bS01LjYzNy01LjMwM2wtNC41NDQtMi42MTdjLTEuMzA4LS43NjEtMi4xODgtMi4zNzgtMi4xODgtMy45NDhBNC40ODIgNC40ODIgMCAwMTQuMjEgNi4zMjd2NS40MjNjMCAuMzMzLjE0My41NzEuNDI4LjczOGw1Ljk0NyAzLjQ0OS0xLjk1IDEuMTE4YS40MzIuNDMyIDAgMDEtLjQ3NiAwem0tLjI2MiAzLjljLTIuNjg4IDAtNC42NjItMi4wMjEtNC42NjItNC41MTkgMC0uMTkuMDI0LS4zOC4wNDctLjU3bDQuNjg2IDIuNzFjLjI4Ni4xNjcuNTcxLjE2Ny44NTYgMGw1Ljk3LTMuNDQ4djIuMjZjMCAuMTktLjA3LjMzMy0uMjM3LjQyOGwtNC41NDMgMi42MTZjLS42MTkuMzU3LTEuMzU2LjUyMy0yLjExNy41MjN6bTUuODk5IDIuODNhNS45NDcgNS45NDcgMCAwMDUuODI3LTQuNzU2QzIyLjI4NyAxOC4zMzkgMjQgMTUuODQgMjQgMTMuMjk2YzAtMS42NjUtLjcxMy0zLjI4Mi0xLjk5OC00LjQ0OC4xMTktLjUuMTktLjk5OS4xOS0xLjQ5OCAwLTMuNDAxLTIuNzU5LTUuOTQ3LTUuOTQ2LTUuOTQ3LS42NDIgMC0xLjI2LjA5NS0xLjg4LjMxQTUuOTYyIDUuOTYyIDAgMDAxMC4yMDUgMGE1Ljk0NyA1Ljk0NyAwIDAwLTUuODI3IDQuNzU3QzEuNzEzIDUuNDQ3IDAgNy45NDUgMCAxMC40OWMwIDEuNjY2LjcxMyAzLjI4MyAxLjk5OCA0LjQ0OC0uMTE5LjUtLjE5IDEtLjE5IDEuNDk5IDAgMy40MDEgMi43NTkgNS45NDYgNS45NDYgNS45NDYuNjQyIDAgMS4yNi0uMDk1IDEuODgtLjMwOWE1Ljk2IDUuOTYgMCAwMDQuMTYyIDEuNzEzeiI+PC9wYXRoPjwvc3ZnPg==" alt="">OpenAI</span>, or <span class="provider"><img src="data:image/svg+xml;base64,PHN2ZyBoZWlnaHQ9IjFlbSIgc3R5bGU9ImZsZXg6bm9uZTtsaW5lLWhlaWdodDoxIiB2aWV3Qm94PSIwIDAgMjQgMjQiIHdpZHRoPSIxZW0iIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PHRpdGxlPkdlbWluaTwvdGl0bGU+PHBhdGggZD0iTTIwLjYxNiAxMC44MzVhMTQuMTQ3IDE0LjE0NyAwIDAxLTQuNDUtMy4wMDEgMTQuMTExIDE0LjExMSAwIDAxLTMuNjc4LTYuNDUyLjUwMy41MDMgMCAwMC0uOTc1IDAgMTQuMTM0IDE0LjEzNCAwIDAxLTMuNjc5IDYuNDUyIDE0LjE1NSAxNC4xNTUgMCAwMS00LjQ1IDMuMDAxYy0uNjUuMjgtMS4zMTguNTA1LTIuMDAyLjY3OGEuNTAyLjUwMiAwIDAwMCAuOTc1Yy42ODQuMTcyIDEuMzUuMzk3IDIuMDAyLjY3N2ExNC4xNDcgMTQuMTQ3IDAgMDE0LjQ1IDMuMDAxIDE0LjExMiAxNC4xMTIgMCAwMTMuNjc5IDYuNDUzLjUwMi41MDIgMCAwMC45NzUgMGMuMTcyLS42ODUuMzk3LTEuMzUxLjY3Ny0yLjAwM2ExNC4xNDUgMTQuMTQ1IDAgMDEzLjAwMS00LjQ1IDE0LjExMyAxNC4xMTMgMCAwMTYuNDUzLTMuNjc4LjUwMy41MDMgMCAwMDAtLjk3NSAxMy4yNDUgMTMuMjQ1IDAgMDEtMi4wMDMtLjY3OHoiIGZpbGw9IiMzMTg2RkYiPjwvcGF0aD48cGF0aCBkPSJNMjAuNjE2IDEwLjgzNWExNC4xNDcgMTQuMTQ3IDAgMDEtNC40NS0zLjAwMSAxNC4xMTEgMTQuMTExIDAgMDEtMy42NzgtNi40NTIuNTAzLjUwMyAwIDAwLS45NzUgMCAxNC4xMzQgMTQuMTM0IDAgMDEtMy42NzkgNi40NTIgMTQuMTU1IDE0LjE1NSAwIDAxLTQuNDUgMy4wMDFjLS42NS4yOC0xLjMxOC41MDUtMi4wMDIuNjc4YS41MDIuNTAyIDAgMDAwIC45NzVjLjY4NC4xNzIgMS4zNS4zOTcgMi4wMDIuNjc3YTE0LjE0NyAxNC4xNDcgMCAwMTQuNDUgMy4wMDEgMTQuMTEyIDE0LjExMiAwIDAxMy42NzkgNi40NTMuNTAyLjUwMiAwIDAwLjk3NSAwYy4xNzItLjY4NS4zOTctMS4zNTEuNjc3LTIuMDAzYTE0LjE0NSAxNC4xNDUgMCAwMTMuMDAxLTQuNDUgMTQuMTEzIDE0LjExMyAwIDAxNi40NTMtMy42NzguNTAzLjUwMyAwIDAwMC0uOTc1IDEzLjI0NSAxMy4yNDUgMCAwMS0yLjAwMy0uNjc4eiIgZmlsbD0idXJsKCNsb2JlLWljb25zLWdlbWluaS0wLV9SXzBfKSI+PC9wYXRoPjxwYXRoIGQ9Ik0yMC42MTYgMTAuODM1YTE0LjE0NyAxNC4xNDcgMCAwMS00LjQ1LTMuMDAxIDE0LjExMSAxNC4xMTEgMCAwMS0zLjY3OC02LjQ1Mi41MDMuNTAzIDAgMDAtLjk3NSAwIDE0LjEzNCAxNC4xMzQgMCAwMS0zLjY3OSA2LjQ1MiAxNC4xNTUgMTQuMTU1IDAgMDEtNC40NSAzLjAwMWMtLjY1LjI4LTEuMzE4LjUwNS0yLjAwMi42NzhhLjUwMi41MDIgMCAwMDAgLjk3NWMuNjg0LjE3MiAxLjM1LjM5NyAyLjAwMi42NzdhMTQuMTQ3IDE0LjE0NyAwIDAxNC40NSAzLjAwMSAxNC4xMTIgMTQuMTEyIDAgMDEzLjY3OSA2LjQ1My41MDIuNTAyIDAgMDAuOTc1IDBjLjE3Mi0uNjg1LjM5Ny0xLjM1MS42NzctMi4wMDNhMTQuMTQ1IDE0LjE0NSAwIDAxMy4wMDEtNC40NSAxNC4xMTMgMTQuMTEzIDAgMDE2LjQ1My0zLjY3OC41MDMuNTAzIDAgMDAwLS45NzUgMTMuMjQ1IDEzLjI0NSAwIDAxLTIuMDAzLS42Nzh6IiBmaWxsPSJ1cmwoI2xvYmUtaWNvbnMtZ2VtaW5pLTEtX1JfMF8pIj48L3BhdGg+PHBhdGggZD0iTTIwLjYxNiAxMC44MzVhMTQuMTQ3IDE0LjE0NyAwIDAxLTQuNDUtMy4wMDEgMTQuMTExIDE0LjExMSAwIDAxLTMuNjc4LTYuNDUyLjUwMy41MDMgMCAwMC0uOTc1IDAgMTQuMTM0IDE0LjEzNCAwIDAxLTMuNjc5IDYuNDUyIDE0LjE1NSAxNC4xNTUgMCAwMS00LjQ1IDMuMDAxYy0uNjUuMjgtMS4zMTguNTA1LTIuMDAyLjY3OGEuNTAyLjUwMiAwIDAwMCAuOTc1Yy42ODQuMTcyIDEuMzUuMzk3IDIuMDAyLjY3N2ExNC4xNDcgMTQuMTQ3IDAgMDE0LjQ1IDMuMDAxIDE0LjExMiAxNC4xMTIgMCAwMTMuNjc5IDYuNDUzLjUwMi41MDIgMCAwMC45NzUgMGMuMTcyLS42ODUuMzk3LTEuMzUxLjY3Ny0yLjAwM2ExNC4xNDUgMTQuMTQ1IDAgMDEzLjAwMS00LjQ1IDE0LjExMyAxNC4xMTMgMCAwMTYuNDUzLTMuNjc4LjUwMy41MDMgMCAwMDAtLjk3NSAxMy4yNDUgMTMuMjQ1IDAgMDEtMi4wMDMtLjY3OHoiIGZpbGw9InVybCgjbG9iZS1pY29ucy1nZW1pbmktMi1fUl8wXykiPjwvcGF0aD48ZGVmcz48bGluZWFyR3JhZGllbnQgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiIGlkPSJsb2JlLWljb25zLWdlbWluaS0wLV9SXzBfIiB4MT0iNyIgeDI9IjExIiB5MT0iMTUuNSIgeTI9IjEyIj48c3RvcCBzdG9wLWNvbG9yPSIjMDhCOTYyIj48L3N0b3A+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMDhCOTYyIiBzdG9wLW9wYWNpdHk9IjAiPjwvc3RvcD48L2xpbmVhckdyYWRpZW50PjxsaW5lYXJHcmFkaWVudCBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSIgaWQ9ImxvYmUtaWNvbnMtZ2VtaW5pLTEtX1JfMF8iIHgxPSI4IiB4Mj0iMTEuNSIgeTE9IjUuNSIgeTI9IjExIj48c3RvcCBzdG9wLWNvbG9yPSIjRjk0NTQzIj48L3N0b3A+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjRjk0NTQzIiBzdG9wLW9wYWNpdHk9IjAiPjwvc3RvcD48L2xpbmVhckdyYWRpZW50PjxsaW5lYXJHcmFkaWVudCBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSIgaWQ9ImxvYmUtaWNvbnMtZ2VtaW5pLTItX1JfMF8iIHgxPSIzLjUiIHgyPSIxNy41IiB5MT0iMTMuNSIgeTI9IjEyIj48c3RvcCBzdG9wLWNvbG9yPSIjRkFCQzEyIj48L3N0b3A+PHN0b3Agb2Zmc2V0PSIuNDYiIHN0b3AtY29sb3I9IiNGQUJDMTIiIHN0b3Atb3BhY2l0eT0iMCI+PC9zdG9wPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjwvc3ZnPg==" alt="">Gemini</span> subscriptions.</p></div></article>
+<p>Select a passage, press <kbd>⌘K</kbd> and ask for a rewrite. Read the changes in your draft, refine them or accept them. Press <kbd>⌘Z</kbd> to undo. Works with your existing <span class="provider"><img src="data:image/svg+xml;base64,PHN2ZyBoZWlnaHQ9IjFlbSIgc3R5bGU9ImZsZXg6bm9uZTtsaW5lLWhlaWdodDoxIiB2aWV3Qm94PSIwIDAgMjQgMjQiIHdpZHRoPSIxZW0iIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PHRpdGxlPkNsYXVkZTwvdGl0bGU+PHBhdGggZD0iTTQuNzA5IDE1Ljk1NWw0LjcyLTIuNjQ3LjA4LS4yMy0uMDgtLjEyOEg5LjJsLS43OS0uMDQ4LTIuNjk4LS4wNzMtMi4zMzktLjA5Ny0yLjI2Ni0uMTIyLS41NzEtLjEyMUwwIDExLjc4NGwuMDU1LS4zNTIuNDgtLjMyMS42ODYuMDYgMS41Mi4xMDMgMi4yNzguMTU4IDEuNjUyLjA5NyAyLjQ0OS4yNTVoLjM4OWwuMDU1LS4xNTctLjEzNC0uMDk4LS4xMDMtLjA5Ny0yLjM1OC0xLjU5Ni0yLjU1Mi0xLjY4OC0xLjMzNi0uOTcyLS43MjQtLjQ5MS0uMzY0LS40NjItLjE1OC0xLjAwOC42NTYtLjcyMi44ODEuMDYuMjI1LjA2MS44OTMuNjg2IDEuOTA4IDEuNDc2IDIuNDkxIDEuODMzLjM2NS4zMDQuMTQ1LS4xMDMuMDE5LS4wNzMtLjE2NC0uMjc0LTEuMzU1LTIuNDQ2LTEuNDQ2LTIuNDktLjY0NC0xLjAzMi0uMTctLjYxOWEyLjk3IDIuOTcgMCAwMS0uMTA0LS43MjlMNi4yODMuMTM0IDYuNjk2IDBsLjk5Ni4xMzQuNDIuMzY0LjYyIDEuNDE0IDEuMDAyIDIuMjI5IDEuNTU1IDMuMDMuNDU2Ljg5OC4yNDMuODMyLjA5MS4yNTVoLjE1OFY5LjAxbC4xMjgtMS43MDYuMjM3LTIuMDk1LjIzLTIuNjk1LjA4LS43Ni4zNzYtLjkxLjc0Ny0uNDkyLjU4NC4yOC40OC42ODUtLjA2Ny40NDQtLjI4NiAxLjg1MS0uNTU5IDIuOTAzLS4zNjQgMS45NDJoLjIxMmwuMjQzLS4yNDIuOTg1LTEuMzA2IDEuNjUyLTIuMDY0LjczLS44Mi44NS0uOTA0LjU0Ny0uNDMxaDEuMDMzbC43NiAxLjEyOS0uMzQgMS4xNjYtMS4wNjQgMS4zNDctLjg4MSAxLjE0Mi0xLjI2NCAxLjctLjc5IDEuMzYuMDczLjExLjE4OC0uMDIgMi44NTYtLjYwNiAxLjU0My0uMjggMS44NDEtLjMxNS44MzMuMzg4LjA5MS4zOTUtLjMyOC44MDctMS45NjkuNDg2LTIuMzA5LjQ2Mi0zLjQzOS44MTMtLjA0Mi4wMy4wNDkuMDYxIDEuNTQ5LjE0Ni42NjIuMDM2aDEuNjIybDMuMDIuMjI1Ljc5LjUyMi40NzQuNjM4LS4wNzkuNDg1LTEuMjE1LjYyLTEuNjQtLjM4OS0zLjgyOS0uOTEtMS4zMTItLjMyOWgtLjE4MnYuMTFsMS4wOTMgMS4wNjggMi4wMDYgMS44MSAyLjUwOSAyLjMzLjEyNy41NzgtLjMyMi40NTUtLjM0LS4wNDktMi4yMDUtMS42NTctLjg1MS0uNzQ3LTEuOTI2LTEuNjJoLS4xMjh2LjE3bC40NDQuNjQ5IDIuMzQ1IDMuNTIxLjEyMiAxLjA4LS4xNy4zNTMtLjYwOC4yMTMtLjY2OC0uMTIyLTEuMzc0LTEuOTI1LTEuNDE1LTIuMTY3LTEuMTQzLTEuOTQzLS4xNC4wOC0uNjc0IDcuMjU0LS4zMTYuMzctLjcyOS4yOC0uNjA3LS40NjEtLjMyMi0uNzQ3LjMyMi0xLjQ3Ni4zODktMS45MjQuMzE1LTEuNTMuMjg2LTEuOS4xNy0uNjMyLS4wMTItLjA0Mi0uMTQuMDE4LTEuNDM0IDEuOTY3LTIuMTggMi45NDUtMS43MjYgMS44NDUtLjQxNC4xNjQtLjcxNy0uMzcuMDY3LS42NjIuNDAxLS41ODkgMi4zODgtMy4wMzYgMS40NC0xLjg4Mi45My0xLjA4Ni0uMDA2LS4xNThoLS4wNTVMNC4xMzIgMTguNTZsLTEuMTMuMTQ2LS40ODctLjQ1Ni4wNjEtLjc0Ni4yMzEtLjI0MyAxLjkwOC0xLjMxMi0uMDA2LjAwNnoiIGZpbGw9IiNEOTc3NTciIGZpbGwtcnVsZT0ibm9uemVybyI+PC9wYXRoPjwvc3ZnPg==" alt="">Claude</span>, <span class="provider"><img src="data:image/svg+xml;base64,PHN2ZyBmaWxsPSJjdXJyZW50Q29sb3IiIGZpbGwtcnVsZT0iZXZlbm9kZCIgaGVpZ2h0PSIxZW0iIHN0eWxlPSJmbGV4Om5vbmU7bGluZS1oZWlnaHQ6MSIgdmlld0JveD0iMCAwIDI0IDI0IiB3aWR0aD0iMWVtIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjx0aXRsZT5PcGVuQUk8L3RpdGxlPjxwYXRoIGQ9Ik05LjIwNSA4LjY1OHYtMi4yNmMwLS4xOS4wNzItLjMzMy4yMzgtLjQyOGw0LjU0My0yLjYxNmMuNjE5LS4zNTcgMS4zNTYtLjUyMyAyLjExNy0uNTIzIDIuODU0IDAgNC42NjIgMi4yMTIgNC42NjIgNC41NjYgMCAuMTY3IDAgLjM1Ny0uMDI0LjU0N2wtNC43MS0yLjc1OWEuNzk3Ljc5NyAwIDAwLS44NTYgMGwtNS45NyAzLjQ3M3ptMTAuNjA5IDguOFYxMi4wNmMwLS4zMzMtLjE0My0uNTctLjQyOS0uNzM3bC01Ljk3LTMuNDczIDEuOTUtMS4xMThhLjQzMy40MzMgMCAwMS40NzYgMGw0LjU0MyAyLjYxN2MxLjMwOS43NiAyLjE4OSAyLjM3OCAyLjE4OSAzLjk0OCAwIDEuODA4LTEuMDcgMy40NzMtMi43NiA0LjE2M3pNNy44MDIgMTIuNzAzbC0xLjk1LTEuMTQyYy0uMTY3LS4wOTUtLjIzOS0uMjM4LS4yMzktLjQyOFY1Ljg5OWMwLTIuNTQ1IDEuOTUtNC40NzIgNC41OTEtNC40NzIgMSAwIDEuOTI3LjMzMyAyLjcxMi45MjhMOC4yMyA1LjA2N2MtLjI4NS4xNjYtLjQyOC40MDQtLjQyOC43Mzd2Ni44OTh6TTEyIDE1LjEyOGwtMi43OTUtMS41N3YtMy4zM0wxMiA4LjY1OGwyLjc5NSAxLjU3djMuMzNMMTIgMTUuMTI4em0xLjc5NiA3LjIzYy0xIDAtMS45MjctLjMzMi0yLjcxMi0uOTI3bDQuNjg2LTIuNzEyYy4yODUtLjE2Ni40MjgtLjQwNC40MjgtLjczN3YtNi44OThsMS45NzQgMS4xNDJjLjE2Ny4wOTUuMjM4LjIzOC4yMzguNDI4djUuMjMzYzAgMi41NDUtMS45NzQgNC40NzItNC42MTQgNC40NzJ6bS01LjYzNy01LjMwM2wtNC41NDQtMi42MTdjLTEuMzA4LS43NjEtMi4xODgtMi4zNzgtMi4xODgtMy45NDhBNC40ODIgNC40ODIgMCAwMTQuMjEgNi4zMjd2NS40MjNjMCAuMzMzLjE0My41NzEuNDI4LjczOGw1Ljk0NyAzLjQ0OS0xLjk1IDEuMTE4YS40MzIuNDMyIDAgMDEtLjQ3NiAwem0tLjI2MiAzLjljLTIuNjg4IDAtNC42NjItMi4wMjEtNC42NjItNC41MTkgMC0uMTkuMDI0LS4zOC4wNDctLjU3bDQuNjg2IDIuNzFjLjI4Ni4xNjcuNTcxLjE2Ny44NTYgMGw1Ljk3LTMuNDQ4djIuMjZjMCAuMTktLjA3LjMzMy0uMjM3LjQyOGwtNC41NDMgMi42MTZjLS42MTkuMzU3LTEuMzU2LjUyMy0yLjExNy41MjN6bTUuODk5IDIuODNhNS45NDcgNS45NDcgMCAwMDUuODI3LTQuNzU2QzIyLjI4NyAxOC4zMzkgMjQgMTUuODQgMjQgMTMuMjk2YzAtMS42NjUtLjcxMy0zLjI4Mi0xLjk5OC00LjQ0OC4xMTktLjUuMTktLjk5OS4xOS0xLjQ5OCAwLTMuNDAxLTIuNzU5LTUuOTQ3LTUuOTQ2LTUuOTQ3LS42NDIgMC0xLjI2LjA5NS0xLjg4LjMxQTUuOTYyIDUuOTYyIDAgMDAxMC4yMDUgMGE1Ljk0NyA1Ljk0NyAwIDAwLTUuODI3IDQuNzU3QzEuNzEzIDUuNDQ3IDAgNy45NDUgMCAxMC40OWMwIDEuNjY2LjcxMyAzLjI4MyAxLjk5OCA0LjQ0OC0uMTE5LjUtLjE5IDEtLjE5IDEuNDk5IDAgMy40MDEgMi43NTkgNS45NDYgNS45NDYgNS45NDYuNjQyIDAgMS4yNi0uMDk1IDEuODgtLjMwOWE1Ljk2IDUuOTYgMCAwMDQuMTYyIDEuNzEzeiI+PC9wYXRoPjwvc3ZnPg==" alt="">OpenAI</span>, or <span class="provider"><img src="data:image/svg+xml;base64,PHN2ZyBoZWlnaHQ9IjFlbSIgc3R5bGU9ImZsZXg6bm9uZTtsaW5lLWhlaWdodDoxIiB2aWV3Qm94PSIwIDAgMjQgMjQiIHdpZHRoPSIxZW0iIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PHRpdGxlPkdlbWluaTwvdGl0bGU+PHBhdGggZD0iTTIwLjYxNiAxMC44MzVhMTQuMTQ3IDE0LjE0NyAwIDAxLTQuNDUtMy4wMDEgMTQuMTExIDE0LjExMSAwIDAxLTMuNjc4LTYuNDUyLjUwMy41MDMgMCAwMC0uOTc1IDAgMTQuMTM0IDE0LjEzNCAwIDAxLTMuNjc5IDYuNDUyIDE0LjE1NSAxNC4xNTUgMCAwMS00LjQ1IDMuMDAxYy0uNjUuMjgtMS4zMTguNTA1LTIuMDAyLjY3OGEuNTAyLjUwMiAwIDAwMCAuOTc1Yy42ODQuMTcyIDEuMzUuMzk3IDIuMDAyLjY3N2ExNC4xNDcgMTQuMTQ3IDAgMDE0LjQ1IDMuMDAxIDE0LjExMiAxNC4xMTIgMCAwMTMuNjc5IDYuNDUzLjUwMi41MDIgMCAwMC45NzUgMGMuMTcyLS42ODUuMzk3LTEuMzUxLjY3Ny0yLjAwM2ExNC4xNDUgMTQuMTQ1IDAgMDEzLjAwMS00LjQ1IDE0LjExMyAxNC4xMTMgMCAwMTYuNDUzLTMuNjc4LjUwMy41MDMgMCAwMDAtLjk3NSAxMy4yNDUgMTMuMjQ1IDAgMDEtMi4wMDMtLjY3OHoiIGZpbGw9IiMzMTg2RkYiPjwvcGF0aD48cGF0aCBkPSJNMjAuNjE2IDEwLjgzNWExNC4xNDcgMTQuMTQ3IDAgMDEtNC40NS0zLjAwMSAxNC4xMTEgMTQuMTExIDAgMDEtMy42NzgtNi40NTIuNTAzLjUwMyAwIDAwLS45NzUgMCAxNC4xMzQgMTQuMTM0IDAgMDEtMy42NzkgNi40NTIgMTQuMTU1IDE0LjE1NSAwIDAxLTQuNDUgMy4wMDFjLS42NS4yOC0xLjMxOC41MDUtMi4wMDIuNjc4YS41MDIuNTAyIDAgMDAwIC45NzVjLjY4NC4xNzIgMS4zNS4zOTcgMi4wMDIuNjc3YTE0LjE0NyAxNC4xNDcgMCAwMTQuNDUgMy4wMDEgMTQuMTEyIDE0LjExMiAwIDAxMy42NzkgNi40NTMuNTAyLjUwMiAwIDAwLjk3NSAwYy4xNzItLjY4NS4zOTctMS4zNTEuNjc3LTIuMDAzYTE0LjE0NSAxNC4xNDUgMCAwMTMuMDAxLTQuNDUgMTQuMTEzIDE0LjExMyAwIDAxNi40NTMtMy42NzguNTAzLjUwMyAwIDAwMC0uOTc1IDEzLjI0NSAxMy4yNDUgMCAwMS0yLjAwMy0uNjc4eiIgZmlsbD0idXJsKCNsb2JlLWljb25zLWdlbWluaS0wLV9SXzBfKSI+PC9wYXRoPjxwYXRoIGQ9Ik0yMC42MTYgMTAuODM1YTE0LjE0NyAxNC4xNDcgMCAwMS00LjQ1LTMuMDAxIDE0LjExMSAxNC4xMTEgMCAwMS0zLjY3OC02LjQ1Mi41MDMuNTAzIDAgMDAtLjk3NSAwIDE0LjEzNCAxNC4xMzQgMCAwMS0zLjY3OSA2LjQ1MiAxNC4xNTUgMTQuMTU1IDAgMDEtNC40NSAzLjAwMWMtLjY1LjI4LTEuMzE4LjUwNS0yLjAwMi42NzhhLjUwMi41MDIgMCAwMDAgLjk3NWMuNjg0LjE3MiAxLjM1LjM5NyAyLjAwMi42NzdhMTQuMTQ3IDE0LjE0NyAwIDAxNC40NSAzLjAwMSAxNC4xMTIgMTQuMTEyIDAgMDEzLjY3OSA2LjQ1My41MDIuNTAyIDAgMDAuOTc1IDBjLjE3Mi0uNjg1LjM5Ny0xLjM1MS42NzctMi4wMDNhMTQuMTQ1IDE0LjE0NSAwIDAxMy4wMDEtNC40NSAxNC4xMTMgMTQuMTEzIDAgMDE2LjQ1My0zLjY3OC41MDMuNTAzIDAgMDAwLS45NzUgMTMuMjQ1IDEzLjI0NSAwIDAxLTIuMDAzLS42Nzh6IiBmaWxsPSJ1cmwoI2xvYmUtaWNvbnMtZ2VtaW5pLTEtX1JfMF8pIj48L3BhdGg+PHBhdGggZD0iTTIwLjYxNiAxMC44MzVhMTQuMTQ3IDE0LjE0NyAwIDAxLTQuNDUtMy4wMDEgMTQuMTExIDE0LjExMSAwIDAxLTMuNjc4LTYuNDUyLjUwMy41MDMgMCAwMC0uOTc1IDAgMTQuMTM0IDE0LjEzNCAwIDAxLTMuNjc5IDYuNDUyIDE0LjE1NSAxNC4xNTUgMCAwMS00LjQ1IDMuMDAxYy0uNjUuMjgtMS4zMTguNTA1LTIuMDAyLjY3OGEuNTAyLjUwMiAwIDAwMCAuOTc1Yy42ODQuMTcyIDEuMzUuMzk3IDIuMDAyLjY3N2ExNC4xNDcgMTQuMTQ3IDAgMDE0LjQ1IDMuMDAxIDE0LjExMiAxNC4xMTIgMCAwMTMuNjc5IDYuNDUzLjUwMi41MDIgMCAwMC45NzUgMGMuMTcyLS42ODUuMzk3LTEuMzUxLjY3Ny0yLjAwM2ExNC4xNDUgMTQuMTQ1IDAgMDEzLjAwMS00LjQ1IDE0LjExMyAxNC4xMTMgMCAwMTYuNDUzLTMuNjc4LjUwMy41MDMgMCAwMDAtLjk3NSAxMy4yNDUgMTMuMjQ1IDAgMDEtMi4wMDMtLjY3OHoiIGZpbGw9InVybCgjbG9iZS1pY29ucy1nZW1pbmktMi1fUl8wXykiPjwvcGF0aD48ZGVmcz48bGluZWFyR3JhZGllbnQgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiIGlkPSJsb2JlLWljb25zLWdlbWluaS0wLV9SXzBfIiB4MT0iNyIgeDI9IjExIiB5MT0iMTUuNSIgeTI9IjEyIj48c3RvcCBzdG9wLWNvbG9yPSIjMDhCOTYyIj48L3N0b3A+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMDhCOTYyIiBzdG9wLW9wYWNpdHk9IjAiPjwvc3RvcD48L2xpbmVhckdyYWRpZW50PjxsaW5lYXJHcmFkaWVudCBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSIgaWQ9ImxvYmUtaWNvbnMtZ2VtaW5pLTEtX1JfMF8iIHgxPSI4IiB4Mj0iMTEuNSIgeTE9IjUuNSIgeTI9IjExIj48c3RvcCBzdG9wLWNvbG9yPSIjRjk0NTQzIj48L3N0b3A+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjRjk0NTQzIiBzdG9wLW9wYWNpdHk9IjAiPjwvc3RvcD48L2xpbmVhckdyYWRpZW50PjxsaW5lYXJHcmFkaWVudCBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSIgaWQ9ImxvYmUtaWNvbnMtZ2VtaW5pLTItX1JfMF8iIHgxPSIzLjUiIHgyPSIxNy41IiB5MT0iMTMuNSIgeTI9IjEyIj48c3RvcCBzdG9wLWNvbG9yPSIjRkFCQzEyIj48L3N0b3A+PHN0b3Agb2Zmc2V0PSIuNDYiIHN0b3AtY29sb3I9IiNGQUJDMTIiIHN0b3Atb3BhY2l0eT0iMCI+PC9zdG9wPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjwvc3ZnPg==" alt="">Gemini</span> subscriptions.</p><div class="fold-ui guide-shot">
+    <div class="change remove"><span>−</span><div><del>Out of the</del> 40 marketers I surveyed, <del>a total of</del> 37 <del>said they</del> use AI to build tools, automations, or agents.</div></div>
+    <div class="change add"><span>+</span><div><ins>Of the</ins> 40 marketers I surveyed, 37 use AI to build tools, automations, or agents.</div></div>
+    <div class="bar"><span class="muted">Suggested edit</span><span class="accent">Refine</span> Reject <span class="primary">Accept</span></div></div></div></article>
 <article><b>04</b><div><h3>Review &amp; Polish</h3>
 <p>Trim filler and find claims that need a source. Fold also finds places to link to older posts and spots where those posts could point readers to your new one. Keep the edits you like. Fold learns which suggestions you skip so you see fewer of them next time.</p><div class="fold-ui review rail">
 <div class="bar"><strong>Review &amp; Polish</strong><span class="accent">What gets checked?</span></div>
 <div class="pad">
-<strong class="accent">AI tells · 1</strong><div class="field">☑　<del>It’s worth noting that clicks fell by 15%.</del><br>　 　Clicks fell by 15%.</div>
-<strong class="accent">Links to older posts · 1</strong><div class="field">☑　I checked the <u>internal links</u> on all 48 pages.</div>
-<strong class="accent">Links from older posts · 1</strong><div class="field">☑　The pages with the fewest clicks still get <u>search traffic</u>.</div>
+<strong class="accent">AI tells · 1</strong><div class="field">☑　<del>It’s worth noting that 60% run agents on a schedule.</del><br>　 　60% run agents on a schedule.</div>
+<strong class="accent">Links to older posts · 1</strong><div class="field">☑　We use <u>Grok Bot</u> to run Growth Circuit.</div>
+<strong class="accent">Links from older posts · 1</strong><div class="field">☑　In our <u>survey of 40 marketers</u>, 37 build with AI.</div>
 </div><div class="bar"><span>Local rules ⌄</span><span class="primary">Apply 3 to drafts</span></div></div></div></article>
 <article><b>05</b><div><h3>Batch edits into one pull request</h3>
-<p>The number on Push shows how many posts on this site have edits you haven’t pushed. Press <kbd>⌘P</kbd> to review the changes, choose the posts, and edit the title and description. With GitHub CLI signed in, press <kbd>⌘Return</kbd> to create the pull request.</p></div></article>
+<p>Press <kbd>⌘P</kbd> to see what changed. Choose the posts you want to send together, then press <kbd>⌘Return</kbd> to create a pull request with GitHub CLI.</p><div class="fold-ui guide-shot">
+    <div class="bar"><strong>New pull request</strong><span class="muted">@nicklafferty</span></div>
+    <div class="pad rail"><div class="muted">Growth-Circuit/growth-circuit → main</div>
+      <div class="field"><strong>Update 3 posts on Growth Circuit</strong></div>
+      <div class="field">Add links between related posts and tighten the introductions.</div>
+      <div class="muted">3 of 3 selected</div>
+      <div class="field pr-files"><div><span class="accent">☑</span>How AI is splitting marketers into builders and tastemakers</div><div><span class="accent">☑</span>AI marketing workshops and demo nights in NYC</div><div><span class="accent">☑</span>How We Run Growth Circuit With Grok Bot</div></div>
+    </div>
+    <div class="bar"><span>Cancel</span><span class="primary">Create pull request</span></div></div></div></article>
 </section>
 <section id="faq" class="review-notes" aria-labelledby="faq-title">
 <h2 id="faq-title">Frequently asked <em>questions.</em></h2>
-<details><summary>Do I need GitHub to start writing?</summary>
-<p>No. Choose <strong>Start writing without GitHub</strong> to open a blank Get Started draft in On My Mac. To add a website later, press ⇧⌘O. Your local drafts stay in their own library.</p></details>
-<details><summary>Which folders can I open?</summary>
-<p>Choose a GitHub project you’ve cloned to your Mac or a folder inside it. Fold looks for Markdown and MDX on the default branch. You can change the suggested folders before opening your library.</p></details>
-<details><summary>How do I find the next highlighted word?</summary>
-<p>Click a highlight count at the bottom of the editor. Fold frames the next match in the color you chose in <strong>Settings → Highlights</strong>. If you can already see the match, the page stays put.</p></details>
-<details><summary>How do I change the theme or Dock icon?</summary>
-<p>Press <kbd>⌘K</kbd> with no text selected and choose <strong>Change theme</strong>. Pick Paper, Studio or Midnight. You can also choose a separate icon in <strong>Settings → Appearance</strong>. It appears in the Dock while Fold is running.</p></details>
-<details><summary>How much of my post does the AI see?</summary>
-<p>For inline edits and Evals, <strong>Nearby</strong> is the default. Fold includes your selection, a nearby heading when available and up to 500 characters on each side. Only the selected text can change.</p>
-<p>Choose <strong>+</strong> in chat to switch to <strong>Selection</strong> for a small fix or <strong>Full post</strong> to check consistency across sections. Change the default in <strong>Settings → AI chat → What to send</strong>. Voice examples, references and chat history have separate controls. A rewrite without a selection uses the whole post.</p></details>
-<details><summary>Can I use Fold without AI?</summary>
-<p>Yes. Write, preview and push your posts without connecting an AI account. Review &amp; Polish can also check common phrases and suggest internal links using rules on your Mac.</p></details>
-<details><summary>How do I connect my AI subscription?</summary>
-<p>Open <strong>Settings → Models</strong>. Fold checks for Codex, Claude and Antigravity on your Mac. Choose <strong>Install</strong> if you need the provider’s command-line tool, then <strong>Sign in</strong> and finish in your browser. Choose <strong>Use in chat</strong> to switch. Your plan must include access to that command-line tool. Your provider’s usage limits apply.</p>
-<p>Highlight a passage and press <kbd>⌘K</kbd> to add it to chat. Choose your model and ask for an edit. Fold includes nearby text by default for inline edits. Your request can also include the post title, selected passages, checked images, recent chat history and any context you enable. If you change the draft while you wait, select the passage again before applying an edit.</p></details>
-<details><summary>What does Auto mean in chat?</summary>
-<p>Fold reads your request to decide which writing guidance and context to send. For example, Proofread focuses on spelling and grammar, while Voice uses your writing samples when available. Click <strong>Auto</strong> to see the options and choose one yourself.</p>
-<p>To change providers, click the logo beside the message box. Choose a model above it and adjust effort if the model supports it.</p></details>
-<details><summary>How can I compare rewrites from different models?</summary>
-<p>Place your cursor in a paragraph and press <kbd>⌘E</kbd> to open <strong>Compare models</strong>. To compare a specific passage, select it first. Use the suggested edit instructions or write your own. Fold starts with one model per signed-in provider. You can add or remove models before sending.</p>
-<p>Each model gets the same selection, instructions and enabled context, including checked images. Each request counts toward your usage. When you pick a rewrite, Fold applies it and switches back to one model for your next message. You can also click × beside <strong>Evals on</strong> to leave comparison mode before sending.</p>
-<p>Chat stays open so you can check each rewrite against your prompt. Use the arrow keys to switch versions. A checkmark shows which one you’re reading. Choose <strong>Original</strong> to revisit your draft or <strong>All versions</strong> to compare rewrites side by side.</p>
-<p>Both views show model names. Turn on <strong>Blind comparison</strong> to hide them until you pick or skip. Press <kbd>⌘K</kbd> with no text selected and choose <strong>Model scorecard</strong> to see your results. Fold tracks blind and named picks separately on your Mac. Skips don’t count.</p></details>
-<details><summary>Can I change a chart without replacing the original?</summary>
-<p>Select the Markdown image and press <kbd>⌘K</kbd>. Try “Change the headline of this graph to Quarterly reports.” Fold detects the request on your Mac and selects <strong>Edit image</strong>. You can switch back to Ask or Rewrite before sending.</p>
-<p>Choose one image. Codex receives the image and instruction, and image generation counts toward your usage. Check the numbers, labels and layout in the preview. Fold requests the original pixel dimensions and resizes matching proportions when needed. If the shape changes, Fold asks you to try again. Applying saves a new JPEG at the original size and changes just that link. The original file stays in your repository.</p>
-<p>Image replacement currently works on nicklafferty.com and Growth Circuit blog posts.</p></details>
-<details><summary>Can AI see the images in my draft?</summary>
-<p>When you select text that includes a Markdown image, Fold looks for the file in your connected GitHub repository. You’ll see a checked thumbnail for each image that will go to Codex, Claude or Antigravity. Uncheck a thumbnail to send just the Markdown for that image.</p>
-<p>Fold can attach up to four images per message. It supports PNG, JPEG, WebP and the first frame of a GIF. Large images may be resized. If Fold can’t find a supported file, it sends the description and path in your selection.</p></details>
-<details><summary>How do I rewrite several paragraphs at once?</summary>
-<p>Select the paragraphs together and press <kbd>⌘K</kbd> once. If you add separate quotes, Fold edits the first and uses the rest for context. Click <strong>Expand</strong> on a shortened message to check the full text you sent.</p></details>
-<details><summary>Can Fold tell if AI wrote my post?</summary>
-<p>A phrase can sound generic even if you wrote it yourself. Fold shows you the words it spotted and suggests a shorter version where it can. For a claim like “experts agree,” it asks you to name the source. You decide what to change.</p></details>
-<details><summary>What does Perplexity Decider do?</summary>
-<p>Decider is an optional model that runs on your Mac. It can weigh a shorter sentence against your original, choose link text or suggest cuts based on past edits. Install <a href="https://docs.perplexity.ai/docs/decisions/decider-for-mac">Decider for Mac</a> separately, then enable it in Fold’s Settings under Optional tools. Once enabled for a site, Decider is the first choice for Review &amp; Polish.</p></details>
-<details><summary>What happens when my Mac runs low on memory?</summary>
-<p>Fold slows down Decider when your Mac gets busy. If memory gets too tight, Fold finishes the review with local rules and tells you why. It checks again the next time you review a post.</p></details>
-<details><summary>How do I see what changed in a draft?</summary>
-<p>Click the clock or press ⇧⌘H and choose a save. Words highlights the phrases you changed. Git diff shows numbered additions and deletions. Full text opens the whole draft as it was then. Restore lets you go back without losing your current draft.</p></details>
-<details><summary>How do I know if Decider is running?</summary>
-<p>Look beside the word count for Decider’s memory use. When Fold has scheduled a shutdown, you’ll also see a countdown. Both disappear when Decider quits.</p></details>
-<details><summary>Can Fold quit Decider when I’m done?</summary>
-<p>Yes. In Settings → Optional tools → Decider → Connection options, turn on automatic quitting. If Fold opened Decider, it can close it after five idle minutes, or 60 seconds when your Mac runs low on memory. Fold reopens Decider when you need it. Leave this off if other apps use Decider too.</p></details>
-<details><summary>How does Fold learn from my edits?</summary>
-<p>When you apply changes, Fold remembers what you checked and what you left out. Reject the same wording or link three more times than you accept it and Fold stops suggesting it. Canceling records nothing. Open What gets checked? in Review &amp; Polish to see your approval rate by reviewer or reset this site’s feedback. Your choices stay on your Mac.</p></details>
-<details><summary>Can I skip the review?</summary>
-<p>Yes. Turn off individual checks in Review &amp; Polish. Fold remembers your choices for each site. You can also go straight to Push. Applying edits saves local drafts, so nothing goes to GitHub until you push.</p></details>
-<details><summary>How does Fold connect to GitHub?</summary>
-<p>Connect a repository and sign in with GitHub CLI to create a pull request inside Fold. You can also finish the pull request in your browser. Each batch covers one repository. Merge on GitHub and Fold checks for the published changes when you return.</p></details>
+<details><summary>Do I need GitHub or an AI account?</summary><p>No. Start with a blank page or open a local Markdown folder. Connect GitHub when you want to publish. Sign in with GitHub CLI to create pull requests in Fold, or finish them in your browser.</p></details>
+<details><summary>What’s in the 4.5 MB download?</summary><p>The Fold app. AI models and command-line tools are separate, optional downloads. For example, Decider runs locally and downloads about 5.8 GB of model data.</p></details>
+<details><summary>Can I use my existing AI subscription?</summary><p>Open Settings → Models to connect Codex, Claude or Antigravity. Your plan needs to cover the provider’s command-line tool. Comparing three models sends three requests.</p></details>
+<details><summary>How much of my draft does AI see?</summary><p>For rewrites and Evals, Fold includes your selection, a nearby heading when available and up to 500 characters on each side. Choose Selection or Full post in chat to change that. Only the selected text gets replaced.</p></details>
+<details><summary>Can I review a draft offline?</summary><p>Yes. Fold can check your writing and suggest internal links on your Mac. For suggestions based on your past edits, install <a href="https://docs.perplexity.ai/docs/decisions/decider-for-mac">Decider for Mac</a> and enable it in Settings → Optional tools.</p></details>
 </section>
 </main>
-<footer><span>Made by <a href="https://nicklafferty.com/">Nick Lafferty</a></span><a href="/changelog">Fold 0.7.0 changelog →</a></footer>
+<footer><span>Made by <a href="https://nicklafferty.com/">Nick Lafferty</a></span><a href="/changelog">Fold 0.7.1 changelog →</a></footer>
 </body></html>

@@ -1,4 +1,8 @@
 [
+  ["0.7.1", "2026-12-29", "Keep line spacing steady as you edit", [
+    "Typing at the start of a paragraph could squeeze its lines together. Fold now keeps your spacing consistent when you type, paste, accept a rewrite or undo an edit.",
+    "Try the new interactive demos on the Fold homepage. Compare rewrites, review suggested edits and build a sample pull request without signing in."
+  ], "spacing"],
   ["0.7.0", "2026-12-29", "Start writing with or without GitHub", [
     "Open a blank Get Started draft on your Mac, choose a local GitHub project or paste a GitHub link. Fold finds your Markdown files and suggests folders to open.",
     "Choose a folder inside a project and Fold finds the repository. Choose a folder that holds several projects and you can pick one from a list.",

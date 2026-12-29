@@ -30,6 +30,12 @@ const onboarding = `<div class="fold-ui lessons">
 const captures = []
 function gallery(v, shots) {
   if (v.localeCompare('0.6.4','en',{numeric:true}) < 0 || shots === 'no-ui') return ''
+  if (shots === 'spacing') {
+    const example = 'I surveyed 40 marketers. Almost all of them build tools, automations, or agents with AI.'
+    return '<div class="spacing-pair">'+['Before','After'].map(label =>
+      `<div class="fold-ui"><strong class="accent">${label}</strong><div class="prose">${example}</div></div>`
+    ).join('')+'</div>'
+  }
   if (shots === 'onboarding') return onboarding
   if (shots === 'nearby') {
     return `<div class="fold-ui context-demo">

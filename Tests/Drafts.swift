@@ -945,7 +945,11 @@ extension Drafts {
     m.posts = [file]
     m.open(file)
     m.sidebar = false
-    let root = NSHostingView(rootView: Desk(m: m).frame(width: 1050, height: 680))
+    let domain = UUID().uuidString
+    let defaults = UserDefaults(suiteName: domain)!
+    defer { defaults.removePersistentDomain(forName: domain) }
+    defaults.set(Look.paper.rawValue, forKey: "folioLook")
+    let root = NSHostingView(rootView: Desk(m: m).defaultAppStorage(defaults).frame(width: 1050, height: 680))
     let window = NSWindow(contentRect: NSMakeRect(-5000, 10, 1050, 680),
                           styleMask: [.borderless], backing: .buffered, defer: false)
     window.contentView = root
@@ -959,6 +963,13 @@ extension Drafts {
     m.accept(turn)
     try await Task.sleep(for: .milliseconds(450))
     let view = m.editor!, manager = view.undoManager!
+    func checkSpacing() {
+      let storage = view.textStorage!
+      storage.enumerateAttribute(.paragraphStyle, in: NSRange(location: 0, length: storage.length)) { value, _, _ in
+        precondition((value as? NSParagraphStyle)?.lineSpacing == 7, "Editing changed paragraph spacing")
+      }
+    }
+    checkSpacing()
     let accepted = "blue 🍎 green."
     precondition(manager.canUndo && view.string == accepted)
     view.insertText("!", replacementRange: NSRange(location: accepted.utf16.count, length: 0))
@@ -966,11 +977,13 @@ extension Drafts {
     for expected in [accepted, file.body] {
       manager.undo()
       try await Task.sleep(for: .milliseconds(450))
+      checkSpacing()
       precondition(view.string == expected && m.post.body == expected)
     }
     for expected in [accepted, accepted + "!"] {
       manager.redo()
       try await Task.sleep(for: .milliseconds(450))
+      checkSpacing()
       precondition(view.string == expected && m.post.body == expected)
     }
     let second = Post("content/blog/second.md","An entirely different body.")
@@ -978,6 +991,21 @@ extension Drafts {
     try await Task.sleep(for:.milliseconds(180))
     precondition(m.editor === view && view.string == second.body && !manager.canUndo && !manager.canRedo)
     precondition(m.post.path == second.path && m.analyzed == second.body)
+    window.makeFirstResponder(view)
+    let start = NSRange(location: 0, length: 0)
+    view.setSelectedRange(start)
+    view.insertText("X", replacementRange: start)
+    checkSpacing()
+    view.insertNewline(nil)
+    checkSpacing()
+    let sample = "A [link](https://example.org) and **bold**.\n\nA second paragraph.\n\n"
+    view.insertText(NSAttributedString(string: sample, attributes: [.paragraphStyle: NSParagraphStyle.default]),
+                    replacementRange: view.selectedRange())
+    checkSpacing()
+    try await Task.sleep(for: .milliseconds(450))
+    checkSpacing()
+    precondition(view.string == "X\n" + sample + second.body)
+    print("Paper spacing survives typing, newline, attributed insertion, AI edits, undo and redo")
     m.chat.request = "Keep this unsent instruction"
     m.open(file)
     m.open(second)

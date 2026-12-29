@@ -50,3 +50,8 @@ html:has(#viewer[open]){overflow:hidden}
 .context-demo button:hover {text-decoration:underline}
 .context-demo .muted {font-size:14px;min-height:4.5em}
 @media(max-width:400px){.context-demo{padding:12px}}
+
+.spacing-pair {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;margin-top:24px}
+.spacing-pair .fold-ui {padding:18px;font-size:14px}
+.spacing-pair .prose {margin-top:12px;line-height:1.65}
+.spacing-pair .fold-ui:first-child .prose {line-height:1.18}
