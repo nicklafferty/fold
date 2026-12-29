@@ -6,15 +6,15 @@
 <title>Fold | A Markdown editor for Mac and GitHub</title>
 <meta name="description" content="Write Markdown on your Mac, preview your site, and send several posts in one GitHub pull request. Teach Fold your voice with edits you approve.">
 <link rel="canonical" href="https://writewithfold.com/">
-<meta property="og:image" content="https://writewithfold.com/fold-editor.png?v=072&retina=1&focus=1">
+<meta property="og:image" content="https://writewithfold.com/fold-editor.png?v=073&retina=1&focus=1">
 <link rel="icon" href="/fold.png">
-<link rel="stylesheet" href="/style.css?v=072&tour=css1">
-<script defer src="/theme.js?v=072"></script>
-<script defer src="/site.js?v=072&docs=1"></script>
-<link rel="stylesheet" href="/preview-colors.css?v=072">
-<link rel="stylesheet" href="/previews.css?v=072">
-<link rel="stylesheet" href="/demos.css?v=072&logos=1">
-<script defer src="/demos.js?v=072&docs=1"></script>
+<link rel="stylesheet" href="/style.css?v=073&tour=css1">
+<script defer src="/theme.js?v=073"></script>
+<script defer src="/site.js?v=073&docs=1"></script>
+<link rel="stylesheet" href="/preview-colors.css?v=073">
+<link rel="stylesheet" href="/previews.css?v=073">
+<link rel="stylesheet" href="/demos.css?v=073&logos=1">
+<script defer src="/demos.js?v=073&docs=1"></script>
 </head>
 <body>
 <header><a class="logo" href="/"><img src="/fold.png" alt="" width="36" height="36">Fold</a>
@@ -29,7 +29,7 @@
 <h1>Write in <em>your voice.</em></h1>
 <p>A Markdown editor for Mac that learns how you write. Use AI to edit individual lines and compare the outputs of multiple models to pick the most natural sounding one. Then publish straight to GitHub.</p>
 <a class="cta" id="get" href="https://github.com/nicklafferty/fold/releases/latest/download/Fold.zip">Download for Mac <span>↓</span></a>
-<small id="status"><strong>4.5 MB</strong><span>macOS 26+ · Apple silicon</span></small>
+<small id="status"><strong>4.6 MB</strong><span>macOS 26+ · Apple silicon</span></small>
 <div class="hero-models" role="group" aria-label="Supported AI tools">
   <span class="provider"><img src="/claude-color.svg" alt="">Claude</span>
   <span class="provider"><img src="/openai.svg" alt="">Codex</span>
@@ -193,13 +193,14 @@
 <section id="faq" class="review-notes" aria-labelledby="faq-title">
 <h2 id="faq-title">Frequently asked <em>questions.</em></h2>
 <details><summary>Do I need GitHub or an AI account?</summary><p>No. You can write and save drafts on your Mac without either account. Connect GitHub when you want to publish. Sign in with GitHub CLI to create pull requests in Fold, or finish them in your browser.</p></details>
-<details><summary>Can I preview X posts and YouTube videos?</summary><p>Yes. Open Split or Preview, choose Embeds and select a post or video. Fold opens it in a separate viewer. <a href="/docs#preview-embeds">Try the example</a>.</p></details>
-<details><summary>What’s in the 4.5 MB download?</summary><p>The 4.5 MB download contains just the Fold app. AI models and command-line tools are separate, optional downloads. For example, Decider runs locally and downloads about 5.8 GB of model data.</p></details>
+<details><summary>How does Fold handle long drafts?</summary><p>Fold updates the text and save status as you type without redrawing the whole window on every keystroke. In a 12,000-word draft on an M4 Mac, the first character after a save took 7.85 ms to process and draw, down from 14.34 ms at the median. <a href="/docs#autosave">How saving works</a>.</p></details>
+<details><summary>Can I preview X posts and YouTube videos?</summary><p>Yes. Open Split or Preview, choose Embeds and select a post or video. On supported Hugo sites, press <kbd>⌘K</kbd> and search for “embed” to insert one from a link. Fold opens it in a separate viewer. <a href="/docs#preview-embeds">Try the example</a>.</p></details>
+<details><summary>What’s in the 4.6 MB download?</summary><p>The 4.6 MB download contains just the Fold app. AI models and command-line tools are separate, optional downloads. For example, Decider runs locally and downloads about 5.8 GB of model data.</p></details>
 <details><summary>Which AI models does Fold support?</summary><p>Fold supports OpenAI models through Codex, Claude models through Claude Code and Gemini models through Antigravity. Your account and installed tools determine which models appear. Open Settings → Models to connect a provider, then click the model name in chat to see your choices. <a href="/docs#supported-models">See model options</a>.</p></details>
 <details><summary>Can I use my existing AI subscription?</summary><p>Yes, if your plan includes access to your provider’s command-line tool. Open Settings → Models to connect Claude, Codex or Gemini (via Antigravity). Comparing three models sends three requests.</p></details>
 <details><summary>How much of my draft does AI see?</summary><p>By default, AI sees your selection plus up to 500 characters on each side for inline edits and Evals. Fold also includes a nearby heading when available. Choose Selection or Full post in chat to change that. Only the selected text gets replaced.</p></details>
 <details><summary>Can I review a draft offline?</summary><p>Yes. Fold can check your writing and suggest internal links on your Mac. For suggestions based on your past edits, install <a href="https://docs.perplexity.ai/docs/decisions/decider-for-mac">Decider for Mac</a> and enable it in Settings → Optional tools.</p></details>
 </section>
 </main>
-<footer><span>Made by <a href="https://nicklafferty.com/">Nick Lafferty</a></span><a href="/changelog">Fold 0.7.2 changelog →</a></footer>
+<footer><span>Made by <a href="https://nicklafferty.com/">Nick Lafferty</a></span><a href="/changelog">Fold 0.7.3 changelog →</a></footer>
 </body></html>

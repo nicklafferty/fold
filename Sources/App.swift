@@ -59,6 +59,11 @@ struct MoreViews: View {
     }.padding(7).frame(width: 184).background(look.rail).foregroundStyle(look.text)
   }
 }
+private struct SaveLabel: View {
+  let status: Model.SaveStatus
+  var body: some View { Text(status.text) }
+}
+
 struct Desk: View {
   @State private var more = false
   @ObservedObject var m: Model
@@ -336,7 +341,7 @@ struct Desk: View {
       }
       Divider().frame(height: 14)
       if m.busy { ProgressView().controlSize(.small) }
-      Text(m.busy ? "Working with Git…" : m.status)
+      if m.busy { Text("Working with Git…") } else { SaveLabel(status: m.saveStatus) }
     }.font(.system(size: 12)).foregroundStyle(muted).padding(.horizontal, 20).frame(height: 42)
   }
   var body: some View {

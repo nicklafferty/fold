@@ -1002,6 +1002,35 @@ extension Drafts {
       checkSpacing()
       precondition(view.string == expected && m.post.body == expected)
     }
+    // Resume typing after a save. Check raw bytes, since Swift String equality
+    // alone would also accept a normalized version of the combining accent.
+    let unicode = String(repeating: "Cafe\u{301} 🐈‍⬛ 漢字 **test**.\n", count: 400)
+    let priorCount = m.changeCount(m.site)
+    let long = Post("content/blog/unicode.md", file.meta + unicode)
+    m.open(long)
+    try await Task.sleep(for: .milliseconds(200))
+    window.makeFirstResponder(view)
+    view.insertText("A", replacementRange: NSRange(location: 0, length: 0))
+    precondition(m.save(true))
+    let updates = Mutex(0)
+    let observer = m.objectWillChange.sink { updates.withLock { $0 += 1 } }
+    let label = Mutex(false)
+    withObservationTracking { _ = m.saveStatus.text } onChange: { label.withLock { $0 = true } }
+    view.setSelectedRange(NSRange(location: 1, length: 0))
+    view.insertText("🌍", replacementRange: NSRange(location: NSNotFound, length: 0))
+    precondition(m.status == "Editing" && label.withLock { $0 })
+    precondition(updates.withLock { $0 } == 0, "Typing refreshed the entire desk")
+    precondition(m.draft.text.utf8.elementsEqual((file.meta + "A🌍" + unicode).utf8))
+    precondition(view.selectedRange().location == 3, "Unexpected caret \(view.selectedRange())")
+    precondition(m.save(true))
+    let stored = try m.store.draft(m.site, long.path)
+    precondition(stored?.text.utf8.elementsEqual(m.draft.text.utf8) == true)
+    updates.withLock { $0 = 0 }
+    view.insertText("", replacementRange: NSRange(location: 0, length: 3))
+    precondition(!m.changed && updates.withLock { $0 } > 0)
+    observer.cancel()
+    precondition(m.save(true) && m.changeCount(m.site) == priorCount)
+    print("Unicode, immediate save, status, and returning to the clean draft passed")
     let second = Post("content/blog/second.md","An entirely different body.")
     m.open(second)
     try await Task.sleep(for:.milliseconds(180))

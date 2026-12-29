@@ -68,8 +68,10 @@ set('commands', 'Command palette', {
     line('Ask AI about this post', '↵') +
     line('Model scorecard') +
     line('Open Split', '⌘]'),
-  Search: quote('⌕  revision') + line('Revision history', '⇧⌘H'),
-  Return: line('Revision history', 'Today') + diff,
+  Search: quote('⌕  embed') + line('Embed tweet', '↵') + line('Embed YouTube video') + line('Embed Spotify episode'),
+  'Embed tweet': quote('https://x.com/davidsenra/status/2137652617824305626') +
+    writing('{{&lt; tweet user="davidsenra" id=&quot;2137652617824305626&quot; &gt;}}'),
+  Insert: writing('The prompt came from this interview.<br><br>{{&lt; tweet user="davidsenra" id=&quot;2137652617824305626&quot; &gt;}}') + line('Editing', '⌘Z to undo'),
 })
 set('new-post', 'New post', {
   Title:

@@ -163,7 +163,14 @@ enum Mode: String, CaseIterable {
     didSet { highlightStyle.save() }
   }
   #endif
-  @Published var status = ""
+  // A new typing burst changes the footer even when the draft was already
+  // dirty. Observe that label independently of the editor and library.
+  @Observable final class SaveStatus { var text = "" }
+  let saveStatus = SaveStatus()
+  var status: String {
+    get { saveStatus.text }
+    set { saveStatus.text = newValue }
+  }
   @Published var busy = false
   @Published var error: String?
   @Published var stats = Analysis("")
@@ -412,7 +419,8 @@ enum Mode: String, CaseIterable {
     if !reviewMarks.isEmpty { reviewMarks = [] }
     // TextKit already displays each keystroke. Keep the model current for
     // commands and saves, without rebuilding the whole window per character.
-    fromEditor = typing && mode.writing && status == "Editing" && !assistant
+    fromEditor = typing && mode.writing && !assistant
+      && (status == "Editing" || (changed && draft.sent == nil))
       && chat.evaluation == nil && chat.turns.isEmpty && changed == (text != selected?.text)
     draft.text = text
     fromEditor = false

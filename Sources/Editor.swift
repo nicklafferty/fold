@@ -449,8 +449,15 @@ struct Manuscript: NSViewRepresentable {
           in: nil, in: .defaultClient, completionHandler: nil)
       }
       edit = nil
-      if owner.text != view.string { owner.text = view.string }
+      let body = Manuscript.snapshot(view)
+      if owner.text != body { owner.text = body }
     }
+  }
+  // TextKit can bridge a document as a noncontiguous NSString. Copy its UTF-8
+  // in bulk before joining the body to front matter or comparing its bytes.
+  static func snapshot(_ view: NSTextView) -> String {
+    let text = view.string
+    return text.isContiguousUTF8 ? text : String(decoding: text.utf8, as: UTF8.self)
   }
   func makeCoordinator() -> Delegate { Delegate(self) }
   func makeNSView(context: Context) -> NSScrollView {
@@ -525,7 +532,7 @@ struct Manuscript: NSViewRepresentable {
         view.didChangeText()
       }
     }
-    if !view.string.utf8.elementsEqual(text.utf8) {
+    if !Self.snapshot(view).utf8.elementsEqual(text.utf8) {
       (view as? WritingView)?.clearMarkFocus()
       context.coordinator.lastStyled = nil
       view.string = text

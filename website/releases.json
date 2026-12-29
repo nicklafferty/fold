@@ -1,4 +1,8 @@
 [
+  ["0.7.3", "2026-12-29", "Keep typing after a save", [
+    "Long drafts respond faster when you start typing again. In a 12,000-word test draft on an M4 Mac, the median time to process and draw the first character after saving fell from 14.34 ms to 7.85 ms.",
+    "On supported Hugo sites, press ⌘K in Write or Split and search for “embed”. Paste an X post, YouTube video or Spotify episode link and check the shortcode before you insert it. Fold shows the formats it recognizes in your project."
+  ], "insert-embed", ["write", "autosave", "commands", "preview-embeds"]],
   ["0.7.2", "2026-12-29", "Preview X posts and YouTube videos", [
     "Open Split or Preview and choose Embeds to check an X post or play a YouTube clip at its linked start time. Fold opens the media in a separate viewer and keeps scripts off in your article.",
     "Click the title in the toolbar to copy the public link when Fold can find the post’s URL.",

@@ -31,6 +31,7 @@ const onboarding = `<div class="fold-ui lessons">
 const captures = []
 function gallery(v, shots) {
   if (v.localeCompare('0.6.4','en',{numeric:true}) < 0 || shots === 'no-ui') return ''
+  if (shots === 'insert-embed') return scenes.commands
   if (shots === 'embeds') return scenes['preview-embeds']
   if (shots === 'spacing') {
     const example = 'I surveyed 40 marketers. Almost all of them build tools, automations, or agents with AI.'
