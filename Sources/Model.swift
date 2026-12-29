@@ -187,6 +187,28 @@ enum Mode: String, CaseIterable {
   weak var previewWeb: WKWebView?
   @Published var palette = false
   var pendingCommand: DeskAction?
+  var embedCatalog = EmbedCatalog()
+  var pendingEmbed: (UUID, String, Int, String)?
+  @Published var clickedEmbed: PreviewEmbed?
+  func insertPendingEmbed() {
+    guard let (token, original, position, code) = pendingEmbed else { return }
+    pendingEmbed = nil
+    guard session == token, mode.writing || mode == .source, let view = editor,
+      view.isEditable, !view.hasMarkedText(), view.string.utf8.elementsEqual(original.utf8),
+      original.utf8.elementsEqual((mode == .source ? draft.text : post.body).utf8),
+      position >= (mode == .source ? post.meta.utf16.count : 0), position <= original.utf16.count
+    else { error = "Click in the article body and try inserting the embed again."; return }
+    if EmbedCatalog.needsIntro(original, at: position, hasHeader: !post.meta.isEmpty) {
+      error = "Hugo reads a leading brace as a file header. Add a heading or some text before the embed."
+      return
+    }
+    view.window?.makeFirstResponder(view)
+    view.breakUndoCoalescing()
+    view.insertText(EmbedCatalog.block(code, in: original, at: position),
+                    replacementRange: NSRange(location: position, length: 0))
+    view.breakUndoCoalescing()
+    view.undoManager?.setActionName("Insert Embed")
+  }
   func ask() {
     if captureSelection() { return }
     if assistant { assistant = false } else { perform(.chat) }
@@ -287,7 +309,8 @@ enum Mode: String, CaseIterable {
       }
       do {
         if refresh && !target.offline { try await Task.detached { try Git(target).fetch() }.value }
-        var list = try await repositories.posts(target)
+        let snapshot = try await repositories.library(target)
+        var list = snapshot.posts
         list.insert(
           contentsOf: try store.localPosts(target, excluding: Set(list.map { $0.path })), at: 0)
         if target.offline && list.isEmpty {
@@ -302,6 +325,7 @@ enum Mode: String, CaseIterable {
         }
         shelf = try Shelf.read(store, target)
         site = target
+        embedCatalog = snapshot.embeds
         posts = list
         pendingReviews[target] = changes.reviews
         dirty = changes.dirty

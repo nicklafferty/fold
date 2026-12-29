@@ -400,6 +400,15 @@ enum PreviewSelection {
           const target = c+(d-c)*(data.y-a)/(b-a);
           window.scrollTo({top:target,behavior:'instant'});
         };
+        for (const quote of document.querySelectorAll('blockquote.twitter-tweet')) {
+          const post = quote.querySelector('a[href*="/status/"]');
+          if (!post) continue;
+          const link = document.createElement('a');
+          link.href = post.href;
+          link.textContent = 'View media on X ↗';
+          link.style.display = 'block';
+          quote.append(link);
+        }
         let selected, outline;
         function clear(){
           if (selected) selected.style.outline = outline;
@@ -452,6 +461,10 @@ struct SitePage: NSViewRepresentable {
       _ webView: WKWebView, decidePolicyFor action: WKNavigationAction,
       decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
     ) {
+      if action.navigationType == .linkActivated, let raw = action.request.url?.absoluteString,
+         let item = PreviewEmbed.parse(raw) {
+        model?.clickedEmbed = item
+      }
       decisionHandler(
         action.navigationType == .other && action.request.url == current?.url
           && action.targetFrame?.isMainFrame == true ? .allow : .cancel)

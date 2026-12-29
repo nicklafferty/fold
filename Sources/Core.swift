@@ -162,13 +162,14 @@ struct Git {
       "refs/heads/" + site.branch + ":" + ref,
     ])
   }
-  func markdown(at commit:String? = nil) throws -> [(String, String)] {
+  func markdown(at commit:String? = nil, observe: ((String) -> Void)? = nil) throws -> [(String, String)] {
     let rows = try run(["ls-tree", "-rz", commit ?? ref]).split(separator: "\0")
     var files: [(String, String)] = []
     for row in rows where row.hasPrefix("100644 ") {
       let parts = row.split(separator: "\t", maxSplits: 1)
       guard parts.count == 2 else { continue }
       let path = String(parts[1])
+      observe?(path)
       let filename = (path as NSString).lastPathComponent.lowercased()
       let pieces = path.split(separator: "/")
       guard ["md", "mdx", "markdown"].contains((filename as NSString).pathExtension),
@@ -185,8 +186,8 @@ struct Git {
     }
     return files
   }
-  func posts(at commit:String? = nil) throws -> [Post] {
-    let files = try markdown(at:commit).filter { site.contains($0.0) }
+  func posts(at commit:String? = nil, observe: ((String) -> Void)? = nil) throws -> [Post] {
+    let files = try markdown(at:commit, observe:observe).filter { site.contains($0.0) }
     guard !files.isEmpty else { return [] }
     let input = files.map { $0.1 + "\n" }.joined()
     if site.managed {

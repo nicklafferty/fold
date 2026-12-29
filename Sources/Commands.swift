@@ -30,9 +30,15 @@ enum DeskAction: String, CaseIterable {
   case reviewCard = "Check the share card"
   case highlightSettings = "Customize highlights"
   case shortcuts = "Keyboard shortcuts"
+  case embedTweet = "Embed tweet"
+  case embedVideo = "Embed YouTube video"
+  case embedPodcast = "Embed Spotify episode"
   case settings = "Writing settings"
   var symbol: String {
     switch self {
+    case .embedTweet: return "quote.bubble"
+    case .embedVideo: return "play.rectangle"
+    case .embedPodcast: return "headphones"
     case .polish: return "wand.and.stars"
     case .push: return "arrow.up"
     case .theme: return "paintpalette"
@@ -61,6 +67,9 @@ enum DeskAction: String, CaseIterable {
     switch self {
     case .polish: return "ai tells filler checker internal links publish"
     case .push: return "publish pull request"
+    case .embedTweet: return "insert x post twitter shortcode"
+    case .embedVideo: return "insert clip video shortcode"
+    case .embedPodcast: return "insert podcast audio shortcode"
     case .shortcuts: return "hotkeys key bindings keys commands settings"
     case .highlightSettings: return "palette color colour adverbs passive filler long sentence settings"
     case .reviewCut: return "decider local review trim filler sentences"
@@ -104,7 +113,8 @@ struct CommandSearch {
   }
   var query = "" { didSet { index = 0; rebuild() } }
   var articles = [ArticleHit]() { didSet { rebuild() } }
-  private(set) var rows = DeskAction.allCases.map(Result.command)
+  var catalog = EmbedCatalog() { didSet { index = 0; rebuild() } }
+  private(set) var rows = DeskAction.allCases.filter(EmbedCatalog().supports).map(Result.command)
   var index = 0
   var selection: Result? { rows.indices.contains(index) ? rows[index] : nil }
   var current: DeskAction? {
@@ -120,7 +130,7 @@ struct CommandSearch {
     let words = query.lowercased().split(whereSeparator: { $0.isWhitespace })
     let posts = ArticleHit.matches(query, in: articles)
     var names = [Result](), aliases = [Result]()
-    for action in DeskAction.allCases {
+    for action in DeskAction.allCases where catalog.supports(action) {
       let label = action.rawValue.lowercased()
       if words.allSatisfy({ label.contains($0) }) {
         names.append(.command(action))
@@ -165,6 +175,7 @@ extension Model {
   }
   func perform(_ action: DeskAction) {
     switch action {
+    case .embedTweet, .embedVideo, .embedPodcast: break // Handled inside the palette.
     case .chat, .scorecard:
       if mode == .topics { navigate(.write) }
       if action == .scorecard { chat.requestedEvalSheet = .scorecard }
@@ -313,6 +324,7 @@ struct CommandPalette: View {
   @State private var missingSites = [String]()
   @State var search = CommandSearch()
   @State var themeIndex: Int?
+  @State private var embedding: DeskAction?
   @AppStorage("folioLook") private var selectedLook = Look.midnight
 
   private func open(_ article: ArticleHit) {
@@ -376,6 +388,10 @@ struct CommandPalette: View {
   }
 
   private func run(_ action: DeskAction) {
+    if [.embedTweet, .embedVideo, .embedPodcast].contains(action) {
+      embedding = action
+      return
+    }
     guard tourArticle == nil, action == .theme else { choose(action); return }
     themeIndex = ThemeChoices.themes.firstIndex(of: look)
   }
@@ -393,7 +409,14 @@ struct CommandPalette: View {
   @FocusState private var focused: Bool
   var body: some View {
     VStack(spacing: 0) {
-      if let themeIndex {
+      if let embedding, let model {
+        EmbedPrompt(action: embedding, catalog: search.catalog, back: { self.embedding = nil }) { code in
+          if let view = model.editor {
+            model.pendingEmbed = (model.session, view.string, view.selectedRange().location, code)
+          }
+          choose(nil)
+        }
+      } else if let themeIndex {
         HStack {
           Button { self.themeIndex = nil } label: { Label("Commands", systemImage: "chevron.left") }
             .buttonStyle(.plain).foregroundStyle(look.accent)
@@ -444,7 +467,12 @@ struct CommandPalette: View {
         }.font(.caption).foregroundStyle(look.subtle).padding(.horizontal, 20).frame(height: 36)
       }
     }.frame(width: 514).background(look.canvas).foregroundStyle(look.text).tint(look.accent)
-      .task { await loadArticles() }
+      .task {
+        if let model, model.mode.writing || model.mode == .source, model.editor != nil {
+          search.catalog = model.embedCatalog
+        }
+        await loadArticles()
+      }
       .onExitCommand { choose(nil) }
   }
 }

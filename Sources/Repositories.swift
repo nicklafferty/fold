@@ -258,6 +258,9 @@ enum VoiceAnalysis {
 
 enum SiteFramework {
   static func detect(_ paths: [String], near folder: String) -> String? {
+    project(paths, near: folder)?.name
+  }
+  static func project(_ paths: [String], near folder: String) -> (name: String, root: String)? {
     let files = Set(paths)
     var root = folder
     while true {
@@ -265,18 +268,18 @@ enum SiteFramework {
       func config(_ name: String) -> Bool {
         ["js","mjs","cjs","ts","mts"].contains { has(name + ".config." + $0) }
       }
-      if config("astro") { return "Astro" }
-      if config("next") { return "Next.js" }
-      if config("nuxt") { return "Nuxt" }
-      if config("svelte") { return "SvelteKit" }
-      if config("docusaurus") { return "Docusaurus" }
-      if config("eleventy") || has(".eleventy.js") { return "Eleventy" }
-      if has("gatsby-config.js") || has("gatsby-config.ts") { return "Gatsby" }
-      if has("mkdocs.yml") || has("mkdocs.yaml") { return "MkDocs" }
-      if config(".vitepress/config") || has(".vitepress/config.ts") || has(".vitepress/config.js") { return "VitePress" }
-      if has("_config.yml") && paths.contains(where: { $0.hasPrefix(root + "_posts/") }) { return "Jekyll" }
+      if config("astro") { return ("Astro", root) }
+      if config("next") { return ("Next.js", root) }
+      if config("nuxt") { return ("Nuxt", root) }
+      if config("svelte") { return ("SvelteKit", root) }
+      if config("docusaurus") { return ("Docusaurus", root) }
+      if config("eleventy") || has(".eleventy.js") { return ("Eleventy", root) }
+      if has("gatsby-config.js") || has("gatsby-config.ts") { return ("Gatsby", root) }
+      if has("mkdocs.yml") || has("mkdocs.yaml") { return ("MkDocs", root) }
+      if config(".vitepress/config") || has(".vitepress/config.ts") || has(".vitepress/config.js") { return ("VitePress", root) }
+      if has("_config.yml") && paths.contains(where: { $0.hasPrefix(root + "_posts/") }) { return ("Jekyll", root) }
       if ["toml","yaml","yml","json"].contains(where: { has("hugo." + $0) || has("config/_default/hugo." + $0) }) ||
-          (has("config.toml") && paths.contains(where: { $0.hasPrefix(root + "layouts/") })) { return "Hugo" }
+          (has("config.toml") && paths.contains(where: { $0.hasPrefix(root + "layouts/") })) { return ("Hugo", root) }
       if root.isEmpty { return nil }
       let parent = root.split(separator: "/").dropLast().joined(separator: "/")
       root = parent.isEmpty ? "" : parent + "/"

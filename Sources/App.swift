@@ -398,7 +398,8 @@ struct Desk: View {
       .sheet(
         isPresented: $m.palette,
         onDismiss: {
-          if let article = m.pendingArticle {
+          if m.pendingEmbed != nil { m.insertPendingEmbed() }
+          else if let article = m.pendingArticle {
             m.pendingArticle = nil
             m.jump(to: article)
           } else if let action = m.pendingCommand {
@@ -412,6 +413,7 @@ struct Desk: View {
           m.palette = false
         }
       }
+      .sheet(item: $m.clickedEmbed) { item in EmbedViewer(items: [item], initial: item) }
       .sheet(isPresented: $m.studio) { VoiceStudio(m: m) }
       .sheet(isPresented: $m.onboarding) { Onboarding(m: m) }
       .sheet(isPresented: $m.showSettings) { WritingSettings(m: m, tab: m.settingsTab) }

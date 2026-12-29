@@ -410,10 +410,26 @@ import SwiftUI
       """#)
     try check("Only supported embeds, deduplicated in order", media.map(\.id) == ["x:2137652617824305626:0","youtube:pgFqDXZTml4:74","youtube:HGxzd-eaLWs:0"])
     try check("Player receives only normalized media", media[1].html.contains("youtube-nocookie.com/embed/pgFqDXZTml4?start=74") && !media[0].html.contains("example"))
+    let formats = EmbedCatalog.detect(paths: ["config.toml", "layouts/shortcodes/youtube-clip.html", "layouts/shortcodes/spotify.html"], posts: [Post("content/a.md", """
+      {{< tweet user="example" id="123" >}}
+      {{< youtube HGxzd-eaLWs >}}
+      """)], folder: "content/")
+    var commands = CommandSearch()
+    commands.query = "embed"
+    try check("No unsupported embed commands", commands.rows.isEmpty)
+    commands.catalog = formats
+    try check("Three detected embeds", commands.rows.count == 3)
+    commands.query = "embed x"
+    try check("X alias", commands.current == .embedTweet)
+    try check("Named Hugo tweet", formats.markup(.embedTweet, "https://x.com/davidsenra/status/2137652617824305626?s=20") == #"{{< tweet user="davidsenra" id="2137652617824305626" >}}"#)
+    try check("YouTube clip", formats.markup(.embedVideo, "https://youtu.be/pgFqDXZTml4?t=74") == #"{{< youtube-clip id="pgFqDXZTml4" start="74" >}}"#)
+    try check("Spotify", formats.markup(.embedPodcast, "https://open.spotify.com/episode/2aB2swgyXqbFA06AxPlFmr") == #"{{< spotify "2aB2swgyXqbFA06AxPlFmr" >}}"#)
+    try check("Reject invalid handle", formats.markup(.embedTweet, "https://x.com/%22/status/123") == nil)
+    try check("Separate paragraphs", EmbedCatalog.block("test", in: "😊\n\nend", at: 4) == "test\n\n")
     let activeHits = try await jumpModel.commandArticles(for:jumpModel.site)
     var finder = CommandSearch()
     finder.articles = activeHits + [ArticleHit(otherPost,site:Site.all[1])]
-    try check("Palette hides posts until typing",finder.rows.count == DeskAction.allCases.count)
+    try check("Palette hides posts until typing",finder.rows.count == DeskAction.allCases.filter(EmbedCatalog().supports).count)
     finder.query = "cafe strat"
     try check("Palette • partial title ignoring accents",finder.article?.path == guide.path)
     finder.articles.append(ArticleHit(Post("content/blog/internal-links.md", "A guide"),site:site))
@@ -481,6 +497,15 @@ import SwiftUI
     model.editor = editor
     editor.string = post.body
     window.makeFirstResponder(editor)
+    editor.allowsUndo = true
+    try check("Headerless Hugo post needs an intro", EmbedCatalog.needsIntro("  ", at: 2, hasHeader: false))
+    model.pendingEmbed = (model.session, editor.string, editor.string.utf16.count, "{{< youtube HGxzd-eaLWs >}}")
+    model.insertPendingEmbed()
+    try check("Embed inserted below original", editor.string.hasPrefix(post.body) && editor.string.hasSuffix("{{< youtube HGxzd-eaLWs >}}"))
+    editor.undoManager?.undo()
+    try check("Embed undo", editor.string == post.body)
+    try check("YouTube minute timestamp", formats.markup(.embedVideo, "https://youtu.be/pgFqDXZTml4?t=1m14s")?.contains("start=\"74\"") == true)
+    try check("No commands for an unrelated site", EmbedCatalog.detect(paths: ["astro.config.mjs"], posts: [post], folder: "src/content/") == EmbedCatalog())
     let viewport = NSRect(x:0,y:400,width:500,height:300)
     for (top, height, expected) in [(430,40,400),(0,40,0),(900,40,795),(1490,10,1200),(950,400,950)] {
       let rect = NSRect(x:10,y:top,width:50,height:height)

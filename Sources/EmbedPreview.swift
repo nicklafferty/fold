@@ -44,9 +44,16 @@ struct PreviewEmbed: Hashable, Identifiable {
     }
     guard let value, value.range(of: #"^[a-zA-Z0-9_-]{11}$"#, options: .regularExpression) != nil
     else { return nil }
-    let time = (query("start") ?? query("t") ?? "0").trimmingCharacters(
-      in: CharacterSet(charactersIn: "s"))
-    return Self(video: true, key: value, start: max(0, Int(time) ?? 0))
+    let time = query("start") ?? query("t") ?? "0"
+    let seconds: Int
+    if let n = Int(time), n >= 0 {
+      seconds = n
+    } else if !time.isEmpty, let match = time.wholeMatch(of: #/(?:(\d{1,5})h)?(?:(\d{1,5})m)?(?:(\d{1,5})s)?/#) {
+      let hours = Int(match.1 ?? "0") ?? 0
+      let minutes = Int(match.2 ?? "0") ?? 0
+      seconds = hours * 3600 + minutes * 60 + (Int(match.3 ?? "0") ?? 0)
+    } else { return nil }
+    return Self(video: true, key: value, start: seconds)
   }
   static func find(_ body: String) -> [Self] {
     let pattern =
@@ -147,6 +154,10 @@ struct EmbedPlayer: NSViewRepresentable {
 struct EmbedViewer: View {
   let items: [PreviewEmbed]
   @State private var selected: PreviewEmbed?
+  init(items: [PreviewEmbed], initial: PreviewEmbed? = nil) {
+    self.items = items
+    _selected = State(initialValue: initial)
+  }
   @Environment(\.dismiss) private var dismiss
   var body: some View {
     VStack(spacing: 12) {
