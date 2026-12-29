@@ -465,7 +465,7 @@ struct Desk: View {
         if m.pendingEmbed != nil { m.insertPendingEmbed() }
         else if let article = m.pendingArticle {
           m.pendingArticle = nil
-          m.jump(to: article)
+          m.jump(to: article.hit, inNewTab: article.newTab)
         } else if let action = m.pendingCommand {
           m.pendingCommand = nil
           m.perform(action)
@@ -616,6 +616,8 @@ struct Desk: View {
         }
       }
       CommandGroup(replacing: .newItem) {
+        Button("Open Post in New Tab…") { model.commandT() }.keyboardShortcut("t")
+          .disabled(model.selected == nil || !model.canSwitchSite)
         Button("New Post…") { model.creating = true }.keyboardShortcut("n").disabled(
           model.site == .empty || model.busy || model.creating || model.onboarding
             || model.showSettings)

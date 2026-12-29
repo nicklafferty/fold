@@ -120,6 +120,7 @@ struct CommandSearch {
     case command(DeskAction)
     case article(ArticleHit)
   }
+  var postsOnly = false { didSet { index = 0; rebuild() } }
   var query = "" { didSet { index = 0; rebuild() } }
   var articles = [ArticleHit]() { didSet { rebuild() } }
   var catalog = EmbedCatalog() { didSet { index = 0; rebuild() } }
@@ -138,6 +139,10 @@ struct CommandSearch {
   private mutating func rebuild() {
     let words = query.lowercased().split(whereSeparator: { $0.isWhitespace })
     let posts = ArticleHit.matches(query, in: articles)
+    if postsOnly {
+      rows = (words.isEmpty ? Array(articles.prefix(20)) : posts).map(Result.article)
+      return
+    }
     var names = [Result](), aliases = [Result]()
     for action in DeskAction.allCases where catalog.supports(action) {
       let label = action.rawValue.lowercased()
@@ -243,7 +248,13 @@ extension Model {
     if captureSelection() { return }
     showPalette()
   }
-  private func showPalette() {
+  func commandT() {
+    guard selected != nil, canSwitchSite else { return }
+    firstPostTip = false
+    showPalette(newTab: true)
+  }
+  private func showPalette(newTab: Bool = false) {
+    paletteForTab = newTab
     paletteHandoff.begin(in: editor?.window ?? NSApp?.keyWindow)
     palette = true
   }
@@ -312,6 +323,7 @@ extension Model {
 // The field editor consumes up/down before SwiftUI key handlers see them.
 private struct PaletteField: NSViewRepresentable {
   let handoff: PaletteHandoff?
+  let newTab: Bool
   @Binding var query: String
   let move: (Int) -> Void
   let submit: () -> Void
@@ -354,8 +366,9 @@ private struct PaletteField: NSViewRepresentable {
     let input = Input()
     input.handoff = handoff
     input.stringValue = query
-    input.placeholderString = "Search commands, titles or URLs…"
-    input.setAccessibilityLabel("Search commands, titles or URLs")
+    let prompt = newTab ? "Search titles or URLs for a new tab" : "Search commands, titles or URLs"
+    input.placeholderString = prompt + "…"
+    input.setAccessibilityLabel(prompt)
     input.font = .systemFont(ofSize: 18)
     input.isBordered = false
     input.drawsBackground = false
@@ -385,7 +398,7 @@ struct CommandPalette: View {
 
   private func open(_ article: ArticleHit) {
     if let tourArticle { tourArticle(article); return }
-    model?.pendingArticle = article
+    model?.pendingArticle = (article, search.postsOnly)
     choose(nil)
   }
 
@@ -400,6 +413,9 @@ struct CommandPalette: View {
         guard !Task.isCancelled else { return }
         if site == active, let path = model.selected?.path, let i = hits.firstIndex(where: { $0.path == path }) {
           hits[i] = ArticleHit(model.post, site: site)
+        }
+        if search.postsOnly && site == active {
+          hits.removeAll { $0.path == model.selected?.path }
         }
         let selected = search.index == 0 ? nil : search.selection
         search.articles += hits
@@ -491,7 +507,7 @@ struct CommandPalette: View {
       } else {
         HStack(spacing: 12) {
           Image(systemName: "magnifyingglass").foregroundStyle(look.accent)
-          PaletteField(handoff: model?.paletteHandoff, query: Binding(get: { search.query }, set: { search.query = $0 }), move: { search.step($0) }) {
+          PaletteField(handoff: model?.paletteHandoff, newTab: model?.paletteForTab == true, query: Binding(get: { search.query }, set: { search.query = $0 }), move: { search.step($0) }) {
             if let article = search.article { open(article) }
             else if let current = search.current { run(current) }
           }.frame(maxWidth: .infinity)
@@ -503,7 +519,7 @@ struct CommandPalette: View {
           ScrollView {
             LazyVStack(spacing: 2) {
               if search.rows.isEmpty {
-                Text(loading ? "Searching sites…" : "No commands or posts found").foregroundStyle(look.subtle).padding(32)
+                Text(loading ? "Searching sites…" : search.postsOnly ? "No other posts found" : "No commands or posts found").foregroundStyle(look.subtle).padding(32)
               }
               ForEach(Array(search.rows.enumerated()), id: \.element) { index, result in
                 resultRow(result, selected: search.index == index).id(result)
@@ -519,11 +535,12 @@ struct CommandPalette: View {
         HStack {
           Text("↑ ↓  Navigate")
           Spacer()
-          Text(tourArticle != nil ? "↩  Continue tour" : search.article == nil ? "↩  Run command" : "↩  Open post")
+          Text(tourArticle != nil ? "↩  Continue tour" : search.postsOnly ? "↩  Open in new tab" : search.article == nil ? "↩  Run command" : "↩  Open post")
         }.font(.caption).foregroundStyle(look.subtle).padding(.horizontal, 20).frame(height: 36)
       }
     }.frame(width: 514).background(look.canvas).foregroundStyle(look.text).tint(look.accent)
       .task {
+        if model?.paletteForTab == true { search.postsOnly = true }
         if let model, model.mode.writing || model.mode == .source, model.editor != nil {
           search.catalog = model.embedCatalog
         }

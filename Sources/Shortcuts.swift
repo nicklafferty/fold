@@ -26,6 +26,7 @@ struct ShortcutList: View {
       Section("Workspace", [
         ("Write", DeskAction.write.shortcut), ("Split with website preview", DeskAction.split.shortcut),
         ("Show or hide the sidebar", DeskAction.library.shortcut),
+        ("Search posts for a new tab", "⌘T"),
         ("Open commands or quote a selection in chat", "⌘K"),
         ("Compare models on the selection or current paragraph", "⌘E"),
         ("Open Push to review changes", DeskAction.push.shortcut),

@@ -130,7 +130,8 @@ enum Mode: String, CaseIterable {
   var checkingMerges = false
   @Published var backgroundLibraryVersion = 0 { didSet { articleIndex.removeAll() } }
   var articleIndex: [Site: [ArticleHit]] = [:]
-  var pendingArticle: ArticleHit?
+  var pendingArticle: (hit: ArticleHit, newTab: Bool)?
+  var paletteForTab = false
   @Published var allSites = false
   @Published var unpushed: [Site: Set<String>] = [:]
 

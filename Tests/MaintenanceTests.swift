@@ -24,7 +24,15 @@ enum MaintenanceTests {
     tabs.open(p)
     tabs.draft.text += "Unsaved words"
     tabs.status = "Editing"
-    tabs.open(q, inNewTab: true)
+    var tabSearch = CommandSearch()
+    tabSearch.postsOnly = true
+    tabSearch.articles = [ArticleHit(q,site:site)]
+    precondition(tabSearch.current == nil && tabSearch.article?.path == q.path)
+    tabSearch.query = "/blog/other/"
+    guard let match = tabSearch.article else { preconditionFailure("Missing tab result") }
+    tabs.jump(to: match, inNewTab: true)
+    tabSearch.query = "model scorecard"
+    precondition(tabSearch.rows.isEmpty)
     tabs.open(p, inNewTab: true)
     precondition(tabs.tabPaths == [p.path,q.path] && tabs.draft.text.hasSuffix("Unsaved words"))
     tabs.closeTab(p.path)

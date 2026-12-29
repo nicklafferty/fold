@@ -98,7 +98,7 @@ extension Model {
     return rows
   }
 
-  func jump(to hit: ArticleHit) {
+  func jump(to hit: ArticleHit, inNewTab: Bool = false) {
     guard !busy else { return }
     if hit.site != site {
       guard sites.contains(hit.site) else { return }
@@ -106,7 +106,7 @@ extension Model {
     } else if let post = posts.first(where: { $0.path == hit.path }) {
       if !site.isArticle(post.path) { blogs = false }
       query = ""
-      open(post)
+      open(post, inNewTab: inNewTab)
     } else {
       error = "That post is no longer in the library."
     }

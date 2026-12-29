@@ -187,7 +187,7 @@ set(
   ),
 )
 set('shortcuts', 'Keyboard shortcuts', {
-  Write: line('New post', '⌘N') + line('Find', '⌘F') + line('Open Split', '⌘]'),
+  Write: line('Open in new tab', '⌘T') + line('New post', '⌘N') + line('Find', '⌘F') + line('Open Split', '⌘]'),
   AI: line('Quote selection', '⌘K') + line('Compare rewrites', '⌘E'),
   Publish: line('Push', '⌘P') + line('Create pull request', '⌘Return'),
 })
