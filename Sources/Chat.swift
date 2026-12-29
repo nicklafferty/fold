@@ -68,6 +68,23 @@ struct Turn: Identifiable {
     return String(s[..<start]) + a + String(s[s.index(after: end)...])
   }
 }
+// Only the active reply observes incoming text. Publish the turn to the
+// manuscript, composer and history once the stream ends.
+@MainActor final class LiveReply: ObservableObject {
+  let turnID: UUID
+  let text = NSMutableString(capacity: 0)
+  @Published private(set) var length = 0
+
+  init(_ turn: Turn) {
+    turnID = turn.id
+    append(turn.answer)
+  }
+  func append(_ delta: String) {
+    text.append(delta)
+    length = text.length
+  }
+}
+
 @MainActor final class Conversation: ObservableObject {
   @Published var evaluation: EditEval?
   @Published var evalsEnabled = false
@@ -96,7 +113,7 @@ struct Turn: Identifiable {
   @Published var voiceOverride: Bool?
   @Published var forcedTask: WritingTask?
   @Published var rewrite = false
-  @Published var active: StreamJob?
+  @Published private(set) var active: StreamJob?
   @Published var notice = ""
   @Published var focus = UUID()
   var isPristine: Bool {
@@ -132,11 +149,32 @@ struct Turn: Identifiable {
     turns[index].decision = decision
     if turn.id == refiningID { cancelRefinement() }
   }
+  private(set) var live: LiveReply?
+  func begin(_ job: StreamJob) {
+    guard active == nil, let turn = turns.last else { return }
+    live = LiveReply(turn)
+    active = job
+  }
+  func receive(_ delta: String, from job: StreamJob) {
+    guard active === job else { return }
+    live?.append(delta)
+  }
+  func finish(_ job: StreamJob, note: String? = nil) {
+    guard active === job, let live, var turn = turns.last, turn.id == live.turnID else { return }
+    turn.answer = live.text as String
+    if let warning = note ?? turn.missingParagraphs {
+      turn.note = warning
+    } else {
+      turn.complete = true
+    }
+    self.live = nil
+    turns[turns.count - 1] = turn
+    active = nil
+  }
   func stop() {
     guard let active else { return }
     active.stop()
-    self.active = nil
-    turns[turns.count - 1].note = "Stopped"
+    finish(active, note: "Stopped")
   }
   func send(_ provider: Provider, _ m: Model, _ choice: EngineChoice, images: [ChatImage] = []) {
     guard canSend, m.save(true) else { return }
@@ -175,31 +213,15 @@ struct Turn: Identifiable {
     notice = ""
     rewrite = false
     let job = StreamJob()
-    active = job
+    begin(job)
     DispatchQueue.global(qos: .userInitiated).async { [weak self] in
       do {
         try job.run(provider, message, system: packet.system, choice: choice, images: photos) { delta in
-          DispatchQueue.main.async { [weak self] in
-            guard let self, self.active === job else { return }
-            self.turns[self.turns.count - 1].answer += delta
-          }
+          DispatchQueue.main.async { [weak self] in self?.receive(delta, from: job) }
         }
-        DispatchQueue.main.async { [weak self] in
-          guard let self, self.active === job else { return }
-          let index = self.turns.count - 1
-          if let warning = self.turns[index].missingParagraphs {
-            self.turns[index].note = warning
-          } else {
-            self.turns[index].complete = true
-          }
-          self.active = nil
-        }
+        DispatchQueue.main.async { [weak self] in self?.finish(job) }
       } catch {
-        DispatchQueue.main.async { [weak self] in
-          guard let self, self.active === job else { return }
-          self.turns[self.turns.count - 1].note = error.localizedDescription
-          self.active = nil
-        }
+        DispatchQueue.main.async { [weak self] in self?.finish(job, note: error.localizedDescription) }
       }
     }
   }

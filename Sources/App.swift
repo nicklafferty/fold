@@ -31,6 +31,7 @@ struct MoreViews: View {
   let look: Look
   let choose: (Mode) -> Void
   var artwork: (() -> Void)? = nil
+  var update: String? = nil
   @State private var hovered: Mode?
   var body: some View {
     VStack(spacing: 2) {
@@ -48,6 +49,15 @@ struct MoreViews: View {
               hovered == mode || current == mode ? look.selection : .clear,
               in: RoundedRectangle(cornerRadius: 6))
         }.buttonStyle(.plain).actionPointer().onHover { hovered = $0 ? mode : nil }
+      }
+      if let update {
+        Divider()
+        Button { FoldUpdates.showRelease(update) } label: {
+          Label("Fold \(update)", systemImage: "arrow.down.circle")
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 10).frame(height: 33).contentShape(Rectangle())
+        }.buttonStyle(.plain).actionPointer().foregroundStyle(look.accent)
+          .help("View release notes and download Fold \(update)")
       }
       if let artwork {
         Divider()
@@ -67,6 +77,7 @@ private struct SaveLabel: View {
 struct Desk: View {
   @State private var more = false
   @ObservedObject var m: Model
+  var update: String? = nil
   @AppStorage("folioLook") var look = Look.midnight
   @State var choosingSite = false
   var muted: Color { look.subtle }
@@ -157,10 +168,17 @@ struct Desk: View {
         HStack(spacing: 5) {
           if !m.mode.writing { Text(m.mode.rawValue).font(.system(size: 13, weight: .medium)) }
           Image(systemName: "ellipsis.circle").font(.system(size: 15))
+            .overlay(alignment: .topTrailing) {
+              if update != nil {
+                Circle().fill(look.accent).frame(width: 7, height: 7)
+                  .background(Circle().fill(look.canvas).padding(-1.5)).offset(x: 3, y: -3)
+              }
+            }
         }.frame(height: 32).padding(.horizontal, 3).foregroundStyle(
           m.mode.writing ? muted : look.accent
         ).contentShape(Rectangle())
-      }.accessibilityLabel("More views").toolbarHint("More views").popover(
+      }.accessibilityLabel(update.map { "More views, Fold \($0) available" } ?? "More views")
+        .toolbarHint(update.map { "Fold \($0) available" } ?? "More views").popover(
         isPresented: $more, arrowEdge: .bottom
       ) {
         MoreViews(current: m.mode, look: look, choose: { next in
@@ -169,7 +187,7 @@ struct Desk: View {
         }, artwork: {
           more = false
           m.perform(.hero)
-        })
+        }, update: update)
       }
       if m.selected != nil && m.mode != .topics {
         PostTitle(post: m.post, site: m.site, color: muted)
@@ -446,6 +464,7 @@ struct Desk: View {
 
 @main struct Fold: App {
   @StateObject var model = Model()
+  @State private var update: String?
   @AppStorage("fold.dockIcon") private var dockIcon = FoldIcon.midnight
   init() {
     if let url = Bundle.main.url(forResource: "InterVariable", withExtension: "ttf") {
@@ -454,7 +473,18 @@ struct Desk: View {
   }
   var body: some Scene {
     Window("Fold", id: "folio") {
-      Desk(m: model).buttonStyle(.foldSecondary).onAppear { model.start() }
+      Desk(m: model, update: update).buttonStyle(.foldSecondary).onAppear { model.start() }
+        .task(priority: .background) {
+          guard let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String else { return }
+          let releases = FoldUpdates(installed: version, defaults: .standard)
+          update = releases.available
+          do { try await Task.sleep(for: .seconds(5)) } catch { return }
+          while !Task.isCancelled {
+            await releases.refresh()
+            update = releases.available
+            do { try await Task.sleep(for: .seconds(releases.delay())) } catch { return }
+          }
+        }
         .onChange(of: dockIcon, initial: true) { _, icon in
           NSApp.applicationIconImage = icon == .midnight ? nil :
             NSImage(cgImage: icon.image(1024), size: NSSize(width: 512, height: 512))
@@ -474,6 +504,11 @@ struct Desk: View {
         .onDisappear { model.save(true) }
     }.defaultSize(width: 1220, height: 830).commands {
       SiteCommands(m: model)
+      CommandGroup(after: .appInfo) {
+        if let update {
+          Button("Fold \(update) available…") { FoldUpdates.showRelease(update) }
+        }
+      }
       CommandGroup(replacing: .newItem) {
         Button("New Post…") { model.creating = true }.keyboardShortcut("n").disabled(
           model.site == .empty || model.busy || model.creating || model.onboarding

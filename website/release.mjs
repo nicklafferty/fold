@@ -31,6 +31,7 @@ const onboarding = `<div class="fold-ui lessons">
 const captures = []
 function gallery(v, shots) {
   if (v.localeCompare('0.6.4','en',{numeric:true}) < 0 || shots === 'no-ui') return ''
+  if (shots === 'updates') return scenes['install-fold']
   if (shots === 'insert-embed') return scenes.commands
   if (shots === 'embeds') return scenes['preview-embeds']
   if (shots === 'spacing') {
@@ -83,6 +84,7 @@ const update = (file, content) => {
 const home = read('public/index.html').replace(/Fold [\d.]+ changelog/,'Fold '+version+' changelog')
   .replace(/<!-- onboarding -->[\s\S]*?<!-- \/onboarding -->/, '<!-- onboarding -->'+onboarding+'<!-- /onboarding -->')
   .replace(/\?v=\d+/g,'?v='+version.replaceAll('.',''))
+update('public/version.txt', version + '\n')
 update('public/index.html',home)
 update('public/site.js',read('public/site.js').replace(/localeCompare\('v[\d.]+'/,"localeCompare('v"+version+"'"))
 update('public/changelog.html',`<!doctype html>

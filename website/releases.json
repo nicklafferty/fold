@@ -1,4 +1,8 @@
 [
+  ["0.7.6", "2026-12-29", "Scroll smoothly while AI replies", [
+    "Keep reading your draft while a long answer arrives in chat. In two simulated runs with a 30 KB reply, the median time between scroll updates fell from 78–80 ms to about 19 ms.",
+    "A small dot on More views tells you when a newer version of Fold is available. Choose the version to read the release notes and download it. Fold checks once a day and leaves installation up to you."
+  ], "updates", ["chat-thread", "install-fold"]],
   ["0.7.5", "2026-12-29", "Keep the sidebar clear at launch", [
     "Fixed a blank gray AutoFill panel that could cover your posts when Fold opened. Search all sites now uses the native macOS search field. Press Esc to clear a search and see your library again."
   ], "no-ui", ["find-posts"]],

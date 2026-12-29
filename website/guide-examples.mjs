@@ -23,6 +23,12 @@ const title = 'Get Started'
 const draft = writing(
   '<strong>' + title + '</strong><br><br>I asked 40 marketers how they use AI.',
 )
+const more = '<span class="update-more" aria-label="More views, update available">•••</span>'
+set('install-fold', 'Update available', {
+  Toolbar: line('Write　Split　' + more) + quote('Look for the dot on More views.'),
+  'More views': line('Source') + line('Preview') + line('Topics') + line('Changes') +
+    line('↓ Fold 0.7.6', 'Release notes ↗') + line('Post images'),
+})
 set('local-writing', 'On My Mac', {
   'Get Started': draft,
   'New post': line('New post', '⌘N') + quote(post) + writing('# ' + post),

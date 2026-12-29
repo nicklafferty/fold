@@ -70,6 +70,73 @@ private struct SentMessage: View {
   }
 }
 
+private struct CopyAnswer: View {
+  let text: () -> String
+  var body: some View {
+    Button {
+      NSPasteboard.general.clearContents()
+      NSPasteboard.general.setString(text(), forType: .string)
+    } label: {
+      Image(systemName: "doc.on.doc")
+    }.actionPointer().help("Copy response")
+  }
+}
+
+private struct StreamingAnswer: View {
+  @ObservedObject var reply: LiveReply
+  let look: Look
+  let proxy: ScrollViewProxy
+  var body: some View {
+    if reply.length == 0 {
+      ProgressView().controlSize(.small)
+    } else {
+      IncrementalText(reply: reply, length: reply.length, look: look)
+        .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { _ in
+          proxy.scrollTo("end", anchor: .bottom)
+        }
+      CopyAnswer { reply.text as String }
+    }
+  }
+}
+
+// Keep a single selectable text storage so TextKit only lays out appended text.
+private struct IncrementalText: NSViewRepresentable {
+  let reply: LiveReply
+  let length: Int
+  let look: Look
+  func makeNSView(context: Context) -> NSTextView {
+    let view = NSTextView(frame: .zero)
+    view.isEditable = false
+    view.isVerticallyResizable = false
+    view.isSelectable = true
+    view.drawsBackground = false
+    view.textContainerInset = .zero
+    view.textContainer?.lineFragmentPadding = 0
+    view.textContainer?.widthTracksTextView = false
+    view.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+    return view
+  }
+  func updateNSView(_ view: NSTextView, context: Context) {
+    guard let storage = view.textStorage, storage.length < length else { return }
+    let paragraph = NSMutableParagraphStyle()
+    paragraph.lineSpacing = 4
+    let range = NSRange(location: storage.length, length: length - storage.length)
+    storage.append(NSAttributedString(string: reply.text.substring(with: range), attributes: [
+      .font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor(look.text), .paragraphStyle: paragraph
+    ]))
+    view.invalidateIntrinsicContentSize()
+  }
+  func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSTextView, context: Context) -> CGSize? {
+    guard let width = proposal.width, width.isFinite, width > 0,
+      let container = nsView.textContainer, let layout = nsView.layoutManager else { return nil }
+    if container.containerSize.width != width {
+      container.containerSize = NSSize(width: width, height: .greatestFiniteMagnitude)
+    }
+    layout.ensureLayout(for: container)
+    return CGSize(width: width, height: ceil(layout.usedRect(for: container).height))
+  }
+}
+
 struct AssistantPanel: View {
   @AppStorage("fold.blindEval") private var blind = true
   @State private var showEval = false
@@ -297,104 +364,79 @@ struct AssistantPanel: View {
       Divider()
       ScrollViewReader { proxy in
         ScrollView {
-          LazyVStack(alignment: .leading, spacing: 19) {
-            if chat.turns.isEmpty && chat.evaluation == nil && chat.evalsEnabled {
-              Text("Compare rewrites").font(.system(size: 19, weight: .semibold))
-              Text("Select a passage and choose Compare. You can review the instructions and models before sending.")
-                .foregroundStyle(look.subtle).lineSpacing(3)
-            } else if chat.turns.isEmpty && chat.evaluation == nil {
-              VStack(alignment: .leading, spacing: 12) {
-                Text(chat.rewrite ? "Edit your selection" : "Ask about this draft").font(.system(size: 19, weight: .semibold))
-                Text(chat.rewrite ? "Describe the change. You’ll see the new wording before you approve it." : "Select text and press ⌘K to edit it here. Choose Ask to discuss it instead.")
-                  .foregroundStyle(look.subtle).lineSpacing(3)
-                ForEach(chat.suggestions(m.settings.rules(m.site).audience), id: \.self) { idea in
-                  Button {
-                    chat.request = idea
-                    if idea.hasSuffix("?") { chat.rewrite = false }
-                    if chat.quotes.isEmpty {
-                      if idea.contains("opening") {
-                        chat.addOpening(m.post)
-                      } else {
-                        chat.contextOverride = .full
-                      }
-                    }
-                    focused = true
-                  } label: {
-                    HStack {
-                      Text(idea)
-                      Spacer()
-                      Image(systemName: "arrow.up.left").font(.caption)
-                    }.padding(.vertical, 7).contentShape(Rectangle())
-                  }.foregroundStyle(look.accent)
+          if chat.live != nil {
+            VStack(alignment: .leading, spacing: 19) {
+              // Keep history lazy, but give the growing reply an exact height so
+              // scrolling to the end never depends on an estimated row size.
+              if chat.turns.count > 1 {
+                LazyVStack(alignment: .leading, spacing: 19) {
+                  ForEach(chat.turns.dropLast()) { turn in message(turn, proxy: proxy) }
                 }
-                if chat.quotes.isEmpty, let long = m.stats.marks[.long], let first = long.first,
-                  m.analyzed == m.post.body
-                {
-                  Divider()
-                  Button {
-                    chat.select(
-                      Quote(text: (m.analyzed as NSString).substring(with: first), range: first), in: m.post.body)
-                    chat.request = "Tighten this sentence without losing any specifics."
-                    focused = true
-                  } label: {
-                    Label(
-                      "Quote first long sentence (\(long.count) found)", systemImage: "highlighter"
-                    )
-                    .font(.callout).foregroundStyle(look.accent).lineLimit(2)
-                  }.actionPointer().help("Attach one sentence without sending anything")
-                }
-              }.padding(.top, 16)
-            }
-            ForEach(chat.turns) { t in
-              SentMessage(turn: t, look: look, expanded: chat.expandedMessages.contains(t.id)) {
-                if !chat.expandedMessages.insert(t.id).inserted { chat.expandedMessages.remove(t.id) }
               }
-              VStack(alignment: .leading, spacing: 9) {
-                Text(t.provider.rawValue + (t.choice.model.isEmpty ? "" : " · " + t.choice.label))
-                  .font(.system(size: 12, weight: .semibold))
-                  .foregroundStyle(look.accent)
-                if t.answer.isEmpty && t.note.isEmpty { ProgressView().controlSize(.small) }
-                Text(t.answer).textSelection(.enabled).lineSpacing(4).fixedSize(
-                  horizontal: false, vertical: true)
-                if !t.note.isEmpty {
-                  Text(t.note).foregroundStyle(look.subtle).textSelection(.enabled)
-                }
-                HStack(spacing: 12) {
-                  if t.complete && t.target != nil { editActions(t) }
-                  if !t.answer.isEmpty {
+              if let last = chat.turns.last {
+                message(last, proxy: proxy).id(last.id)
+              }
+              if let round = chat.evaluation {
+                EvalStatus(m:m,chat:chat,round:round,look:look) { showBoard = true; showEval = true }
+              }
+              Color.clear.frame(height: 2).id("end")
+            }.padding(17).frame(maxWidth: .infinity, alignment: .leading)
+          } else {
+            LazyVStack(alignment: .leading, spacing: 19) {
+              if chat.turns.isEmpty && chat.evaluation == nil && chat.evalsEnabled {
+                Text("Compare rewrites").font(.system(size: 19, weight: .semibold))
+                Text("Select a passage and choose Compare. You can review the instructions and models before sending.")
+                  .foregroundStyle(look.subtle).lineSpacing(3)
+              } else if chat.turns.isEmpty && chat.evaluation == nil {
+                LazyVStack(alignment: .leading, spacing: 12) {
+                  Text(chat.rewrite ? "Edit your selection" : "Ask about this draft").font(.system(size: 19, weight: .semibold))
+                  Text(chat.rewrite ? "Describe the change. You’ll see the new wording before you approve it." : "Select text and press ⌘K to edit it here. Choose Ask to discuss it instead.")
+                    .foregroundStyle(look.subtle).lineSpacing(3)
+                  ForEach(chat.suggestions(m.settings.rules(m.site).audience), id: \.self) { idea in
                     Button {
-                      NSPasteboard.general.clearContents()
-                      NSPasteboard.general.setString(t.answer, forType: .string)
+                      chat.request = idea
+                      if idea.hasSuffix("?") { chat.rewrite = false }
+                      if chat.quotes.isEmpty {
+                        if idea.contains("opening") {
+                          chat.addOpening(m.post)
+                        } else {
+                          chat.contextOverride = .full
+                        }
+                      }
+                      focused = true
                     } label: {
-                      Image(systemName: "doc.on.doc")
-                    }.actionPointer().help("Copy response")
-                  }
-                  if !t.complete, t.note == t.missingParagraphs, !t.answer.isEmpty {
-                    Button("Review shorter edit") {
-                      var proposal = t
-                      proposal.complete = true
-                      proposal.note = ""
-                      proposal.allowShorter = true
-                      review = proposal
+                      HStack {
+                        Text(idea)
+                        Spacer()
+                        Image(systemName: "arrow.up.left").font(.caption)
+                      }.padding(.vertical, 7).contentShape(Rectangle())
                     }.foregroundStyle(look.accent)
                   }
-                  if !t.note.isEmpty {
-                    Button("Reuse prompt") {
-                      chat.refiningID = t.refinedFrom
-                      chat.excludedImages = t.omittedImages
-                      chat.request = t.request
-                      chat.quotes = t.quotes
-                      chat.rewrite = t.target != nil
-                    }
+                  if chat.quotes.isEmpty, let long = m.stats.marks[.long], let first = long.first,
+                    m.analyzed == m.post.body
+                  {
+                    Divider()
+                    Button {
+                      chat.select(
+                        Quote(text: (m.analyzed as NSString).substring(with: first), range: first), in: m.post.body)
+                      chat.request = "Tighten this sentence without losing any specifics."
+                      focused = true
+                    } label: {
+                      Label(
+                        "Quote first long sentence (\(long.count) found)", systemImage: "highlighter"
+                      )
+                      .font(.callout).foregroundStyle(look.accent).lineLimit(2)
+                    }.actionPointer().help("Attach one sentence without sending anything")
                   }
-                }
+                }.padding(.top, 16)
               }
-            }
-            if let round = chat.evaluation {
-              EvalStatus(m:m,chat:chat,round:round,look:look) { showBoard = true; showEval = true }
-            }
-            Color.clear.frame(height: 2).id("end")
-          }.padding(17).frame(maxWidth: .infinity, alignment: .leading)
+              ForEach(chat.turns) { turn in message(turn, proxy: proxy) }
+              if let round = chat.evaluation {
+                EvalStatus(m:m,chat:chat,round:round,look:look) { showBoard = true; showEval = true }
+              }
+              Color.clear.frame(height: 2).id("end")
+            }.padding(17).frame(maxWidth: .infinity, alignment: .leading)
+          }
         }.onChange(of: chat.turns.last?.answer) { proxy.scrollTo("end", anchor: .bottom) }
           .onChange(of: chat.evaluation?.id) { proxy.scrollTo("end", anchor:.bottom) }
           .onChange(of: chat.turns.last?.complete) { proxy.scrollTo("end", anchor: .bottom) }
@@ -431,6 +473,48 @@ struct AssistantPanel: View {
         ImageEditPanel(m: m, target: target, choice: choice, instruction: chat.request)
       }
       .sheet(item: $review) { t in rewriteReview(t) }
+  }
+  @ViewBuilder private func message(_ t: Turn, proxy: ScrollViewProxy) -> some View {
+    SentMessage(turn: t, look: look, expanded: chat.expandedMessages.contains(t.id)) {
+      if !chat.expandedMessages.insert(t.id).inserted { chat.expandedMessages.remove(t.id) }
+    }
+    VStack(alignment: .leading, spacing: 9) {
+      Text(t.provider.rawValue + (t.choice.model.isEmpty ? "" : " · " + t.choice.label))
+        .font(.system(size: 12, weight: .semibold))
+        .foregroundStyle(look.accent)
+      if let live = chat.live, live.turnID == t.id {
+        StreamingAnswer(reply: live, look: look, proxy: proxy).id(look)
+      } else {
+        if t.answer.isEmpty && t.note.isEmpty { ProgressView().controlSize(.small) }
+        Text(t.answer).textSelection(.enabled).lineSpacing(4).fixedSize(
+          horizontal: false, vertical: true)
+      }
+      if !t.note.isEmpty {
+        Text(t.note).foregroundStyle(look.subtle).textSelection(.enabled)
+      }
+      HStack(spacing: 12) {
+        if t.complete && t.target != nil { editActions(t) }
+        if !t.answer.isEmpty && chat.live?.turnID != t.id { CopyAnswer { t.answer } }
+        if !t.complete, t.note == t.missingParagraphs, !t.answer.isEmpty {
+          Button("Review shorter edit") {
+            var proposal = t
+            proposal.complete = true
+            proposal.note = ""
+            proposal.allowShorter = true
+            review = proposal
+          }.foregroundStyle(look.accent)
+        }
+        if !t.note.isEmpty {
+          Button("Reuse prompt") {
+            chat.refiningID = t.refinedFrom
+            chat.excludedImages = t.omittedImages
+            chat.request = t.request
+            chat.quotes = t.quotes
+            chat.rewrite = t.target != nil
+          }
+        }
+      }
+    }
   }
   @ViewBuilder func editActions(_ t: Turn) -> some View {
     if let result = t.decision {

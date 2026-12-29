@@ -51,6 +51,8 @@ import Synchronization
     checkComparisonSelection()
     try await LocalReviewTests.run()
     try checkArtwork()
+    await checkReleaseNotice()
+    checkStreamingReply()
     try await checkEditUndo()
     try await checkProfileCache()
     try checkNewPosts()
@@ -952,6 +954,67 @@ extension Drafts {
 }
 
 extension Drafts {
+  @MainActor static func checkReleaseNotice() async {
+    let domain = UUID().uuidString
+    let defaults = UserDefaults(suiteName: domain)!
+    defer { defaults.removePersistentDomain(forName: domain) }
+    let check = FoldUpdates(installed: "0.7.9", defaults: defaults)
+    let start = Date(timeIntervalSince1970: 1_800_000_000)
+    precondition(check.available == nil)
+    await check.refresh(now: start) { "0.7.10" }
+    precondition(check.available == "0.7.10")
+    let reopened = FoldUpdates(installed: "0.7.9", defaults: defaults)
+    precondition(reopened.delay(at: start.addingTimeInterval(60)) == 86340)
+    await reopened.refresh(now: start.addingTimeInterval(86399)) { fatalError("Repeated request") }
+    precondition(FoldUpdates(installed: "0.7.10", defaults: defaults).available == nil)
+    precondition(FoldUpdates(installed: "0.8.0", defaults: defaults).available == nil)
+    await reopened.refresh(now: start.addingTimeInterval(86400)) { throw URLError(.notConnectedToInternet) }
+    precondition(reopened.available == "0.7.10")
+    await reopened.refresh(now: start.addingTimeInterval(172800)) { "1.0.0-rc1" }
+    precondition(reopened.available == "0.7.10")
+    await reopened.refresh(now: start.addingTimeInterval(259200)) { "0.7.8" }
+    precondition(reopened.available == nil)
+    precondition(reopened.delay(at: start) == 0)
+    print("Daily release cache, offline fallback and numeric version check passed")
+  }
+
+  @MainActor static func checkStreamingReply() {
+    let chat = Conversation()
+    func start(_ quote: Quote? = nil) -> StreamJob {
+      let job = StreamJob()
+      chat.turns.append(Turn(provider: .codex, choice: EngineChoice(), request: "Explain",
+        quotes: quote.map { [$0] } ?? [], sources: [], target: quote, snapshot: quote?.text ?? ""))
+      chat.begin(job)
+      return job
+    }
+    let first = start()
+    var changes = 0
+    let observer = chat.objectWillChange.sink { changes += 1 }
+    defer { observer.cancel() }
+    let chunks = ["One ", "🍎", "\n", "cafe", "\u{301}"]
+    for chunk in chunks { chat.receive(chunk, from: first) }
+    precondition(changes == 0 && chat.live?.text.length == chunks.joined().utf16.count)
+    chat.stop()
+    precondition(chat.turns[0].answer.utf8.elementsEqual(chunks.joined().utf8))
+    precondition(chat.turns[0].note == "Stopped" && !chat.turns[0].complete && chat.live == nil)
+    let next = start()
+    chat.receive("stale", from: first)
+    chat.finish(first)
+    chat.receive("kept", from: next)
+    chat.finish(next, note: "Interrupted")
+    precondition(chat.turns[1].answer == "kept" && chat.turns[1].note == "Interrupted")
+    let quote = Quote(text: "First\n\nSecond", range: NSRange(location: 0, length: 13))
+    let short = start(quote)
+    chat.receive("Only one", from: short)
+    chat.finish(short)
+    precondition(!chat.turns[2].complete && chat.turns[2].note == chat.turns[2].missingParagraphs)
+    let done = start(quote)
+    chat.receive("A\n", from: done)
+    chat.receive("\nB", from: done)
+    chat.finish(done)
+    precondition(chat.turns[3].complete && chat.turns[3].answer == "A\n\nB" && chat.active == nil)
+  }
+
   @MainActor static func checkEditUndo() async throws {
     NSApplication.shared.setActivationPolicy(.prohibited)
     let m = Model()
