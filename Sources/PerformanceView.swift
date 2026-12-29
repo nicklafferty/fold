@@ -18,6 +18,7 @@ extension MaintenanceState {
   }
   func disconnect() {
     syncTask?.cancel()
+    clearLogin()
     syncing = false
     googleStatus = ""
     report = nil
@@ -35,7 +36,35 @@ extension MaintenanceState {
     prefs.service = ""
     savePrefs()
   }
-  func fetch(_ input: String, _ service: String, client: URL? = nil) {
+  func signIn(client: GoogleLogin.Client.Installed? = nil) {
+    guard let folder = audit?.folder, !syncing else { return }
+    syncTask?.cancel()
+    clearLogin()
+    syncing = true
+    googleStatus = client == nil ? "Reading saved login…" : "Continue in your browser…"
+    syncTask = Task {
+      do {
+        let credentials: SearchPerformance.Credentials
+        if let client {
+          credentials = try await GoogleLogin.connect(client)
+        } else {
+          credentials = try await SearchPerformance.credentialsAsync(SearchPerformance.editorial)
+        }
+        try Task.checkCancellation()
+        googleStatus = "Finding your Search Console properties…"
+        let values = try await SearchPerformance.properties(credentials)
+        try Task.checkCancellation()
+        pendingGoogle = credentials
+        pendingService =
+          client == nil
+          ? SearchPerformance.editorial : SearchPerformance.own + "." + folder.lastPathComponent
+        properties = values
+        googleStatus = ""
+      } catch { if !Task.isCancelled { googleStatus = error.localizedDescription } }
+      if !Task.isCancelled { syncing = false }
+    }
+  }
+  func fetch(_ input: String, _ service: String) {
     guard let folder = audit?.folder, !syncing else { return }
     let property = input.trimmingCharacters(in: .whitespacesAndNewlines)
     syncTask?.cancel()
@@ -43,8 +72,21 @@ extension MaintenanceState {
     googleStatus = "Connecting to Google…"
     syncTask = Task {
       do {
-        if let client { try await GoogleLogin.connect(client, service: service) }
-        let value = try await SearchPerformance.read(property: property, service: service)
+        let value: SearchReport
+        if let credentials = pendingGoogle {
+          guard properties.contains(property), service == pendingService else {
+            throw Failure("Choose a property again.")
+          }
+          value = try await SearchPerformance.query(
+            property: property, c: credentials, now: Date(), transport: SearchPerformance.send)
+          try Task.checkCancellation()
+          if service != SearchPerformance.editorial {
+            try SearchPerformance.store(credentials, service: service)
+          }
+          clearLogin()
+        } else {
+          value = try await SearchPerformance.read(property: property, service: service)
+        }
         try Task.checkCancellation()
         report = value
         prefs.property = property
@@ -68,39 +110,88 @@ struct PerformanceView: View {
   let look: Look
   let open: (Int) -> Void
   @State var property = ""
+  func login(replace: Bool = false) {
+    let key = SearchPerformance.own + ".desktop"
+    if !replace, let saved = try? SearchPerformance.credentials(key) {
+      state.signIn(client: .init(client_id: saved.client_id, client_secret: saved.client_secret))
+      return
+    }
+    let panel = NSOpenPanel()
+    panel.title = "Choose your Google Desktop app client JSON"
+    panel.allowedContentTypes = [.json]
+    guard panel.runModal() == .OK, let url = panel.url else { return }
+    guard let data = try? Data(contentsOf: url),
+      let client = try? JSONDecoder().decode(GoogleLogin.Client.self, from: data).installed,
+      client.client_id.hasSuffix(".apps.googleusercontent.com"), !client.client_secret.isEmpty
+    else {
+      state.googleStatus =
+        "Choose the JSON for a Google Desktop app, not a web client or service account."
+      return
+    }
+    do {
+      try SearchPerformance.store(
+        .init(client_id: client.client_id, client_secret: client.client_secret, refresh_token: ""),
+        service: key)
+      state.signIn(client: client)
+    } catch { state.googleStatus = error.localizedDescription }
+  }
   @State var filter = "Lost clicks"
   var body: some View {
     VStack(alignment: .leading, spacing: 12) {
-      Text("Google Search Console").font(.title2.bold())
-      if state.prefs.property.isEmpty && !state.syncing {
-        Text(
-          "Connect a read-only Google login to this site. Fold caches page and query data locally and checks for updates once a day when you open Maintenance."
-        )
-        TextField("sc-domain:example.com or https://example.com/", text: $property)
+      HStack {
+        Text("Google Search Console").font(.title2.bold())
+        Spacer()
+        Link("Setup guide ↗", destination: FoldHelp.url("search-console"))
+      }
+      if state.syncing {
         HStack {
-          Button("Connect with desktop client JSON…") {
-            let panel = NSOpenPanel()
-            panel.allowedContentTypes = [.json]
-            guard panel.runModal() == .OK, let url = panel.url, let folder = state.audit?.folder
-            else { return }
-            state.fetch(
-              property, SearchPerformance.own + "." + folder.lastPathComponent, client: url)
-          }.buttonStyle(.foldPrimary)
-          Button("Use editorial OS Keychain login") {
-            state.fetch(property, SearchPerformance.editorial)
+          ProgressView().controlSize(.small)
+          Button("Cancel") {
+            state.syncTask?.cancel()
+            state.syncing = false
+            state.googleStatus = ""
           }
-        }.disabled(property.isEmpty)
+        }
+      } else if !state.properties.isEmpty {
         Text(
-          "Use a Google desktop OAuth client with the Search Console API enabled, or reuse the read-only login saved by editorial OS on this Mac."
+          "Choose the property for this site. Fold reads web search data for the last two 90-day periods."
+        )
+        Picker("Property", selection: $property) {
+          Text("Choose a property").tag("")
+          ForEach(state.properties, id: \.self) { Text($0).tag($0) }
+        }
+        HStack {
+          Button("Load report") { state.fetch(property, state.pendingService) }
+            .buttonStyle(.foldPrimary).disabled(!state.properties.contains(property))
+          Button("Back") {
+            state.clearLogin()
+            property = ""
+            state.googleStatus = ""
+          }
+        }
+      } else if state.prefs.property.isEmpty {
+        Text(
+          "Sign in to pick a property. Fold reads clicks and queries, saves the report on this Mac and checks for updates daily when you open Maintenance."
+        )
+        HStack {
+          Button("Sign in with Google") { login() }.buttonStyle(.foldPrimary)
+          Button("Use editorial OS login") { state.signIn() }
+        }
+        Text(
+          "First time? Import a Desktop app client once. Fold remembers the client in Keychain for other sites."
         ).foregroundStyle(look.subtle)
+        HStack {
+          Button("Import Google client…") { login(replace: true) }
+          Link(
+            "Google Cloud clients ↗",
+            destination: URL(string: "https://console.cloud.google.com/auth/clients")!)
+        }
       } else {
         HStack {
           Text(state.prefs.property)
           Spacer()
-          if !state.syncing {
-            Button("Refresh") { state.fetch(state.prefs.property, state.prefs.service) }
-          }
-          Button(state.prefs.property.isEmpty ? "Cancel" : "Disconnect") { state.disconnect() }
+          Button("Refresh") { state.fetch(state.prefs.property, state.prefs.service) }
+          Button("Disconnect") { state.disconnect() }
         }
       }
       if !state.googleStatus.isEmpty { Text(state.googleStatus).foregroundStyle(look.accent) }
@@ -122,13 +213,17 @@ struct PerformanceView: View {
           default: return true
           }
         }
-        if pages.isEmpty { Text("No matching pages.") }
-        else {
-          Button("Ask about results") { state.conversation = AuditContext(report,pages:pages) }
+        if pages.isEmpty {
+          Text("No matching pages.")
+        } else {
+          Button("Ask about results") {
+            state.conversation = AuditContext(
+              report, pages: pages, audit: state.audit, index: state.routes)
+          }
         }
         List(pages, id: \.path) { p in
           VStack(alignment: .leading, spacing: 5) {
-            if let i = state.routes[PageFacts.path(p.path)], i >= 0 {
+            if let i = state.routes[p.path], i >= 0 {
               Button(p.path) { open(i) }.buttonStyle(.plain).foregroundStyle(look.accent)
             } else {
               Text(p.path).textSelection(.enabled)

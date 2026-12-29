@@ -448,6 +448,39 @@ import SwiftUI
     try check("Palette • save before opening another post",jumpModel.selected?.path == guide.path && savedJump?.text.hasSuffix(" Saved.") == true)
     try model.store.save(Draft(base:post.text,text:post.text),jumpModel.site.folder + "/" + post.path + ".json")
     var search = CommandSearch()
+    for (query, action) in [("model", DeskAction.scorecard), ("console search", .searchConsole), ("docs", .docs)] {
+      search.query = query
+      try check("Filter palette by words " + query, search.rows == [.command(action)])
+    }
+    search.query = ""
+    let host = NSHostingView(rootView: CommandPalette(look: .midnight) { result in
+      search.query = result?.rawValue ?? "dismissed"
+    })
+    let paletteWindow = NSWindow(contentRect: NSRect(x:0,y:0,width:514,height:426),styleMask:[.titled],backing:.buffered,defer:false)
+    paletteWindow.contentView = host
+    host.layoutSubtreeIfNeeded()
+    guard let input = paletteWindow.firstResponder as? NSTextView else { throw Failure("Missing palette focus") }
+    for letter in "model" { input.insertText(String(letter),replacementRange:input.selectedRange()) }
+    try await Task.sleep(for:.milliseconds(40))
+    input.doCommand(by:#selector(NSResponder.insertNewline(_:)))
+    try check("Fast typing and Return select filtered command", search.query == DeskAction.scorecard.rawValue)
+    paletteWindow.contentView = nil
+    let handoff = PaletteHandoff()
+    let field = NSTextField()
+    paletteWindow.contentView = field
+    handoff.begin(in: paletteWindow)
+    try check("Palette owns keystrokes before layout", paletteWindow.firstResponder === handoff)
+    for (letter, code) in [("m",46),("o",31),("d",2)] {
+      let key = NSEvent.keyEvent(with:.keyDown, location:.zero, modifierFlags:[], timestamp:0,
+        windowNumber:paletteWindow.windowNumber,context:nil,characters:letter,charactersIgnoringModifiers:letter,
+        isARepeat:false,keyCode:UInt16(code))!
+      paletteWindow.firstResponder?.keyDown(with:key)
+    }
+    paletteWindow.makeFirstResponder(field)
+    handoff.deliver(to:field)
+    try check("Letters before the first frame stay in order", field.currentEditor()?.string == "mod")
+    paletteWindow.contentView = nil
+    search = CommandSearch()
     search.step(-1)
     try check("Up • wrap to last item", search.current == .settings)
     search.step(1)

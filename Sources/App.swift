@@ -116,6 +116,14 @@ struct Desk: View {
           Divider()
           Button {
             choosingSite = false
+            m.perform(.maintenance)
+          } label: {
+            Label("Site maintenance", systemImage: "heart.text.square")
+              .frame(maxWidth: .infinity, alignment: .leading).padding(7).contentShape(Rectangle())
+          }.buttonStyle(.plain).actionPointer().disabled(!m.canSwitchSite || m.posts.isEmpty)
+          .help("Check " + m.displayName(m.site))
+          Button {
+            choosingSite = false
             m.setup()
           } label: {
             Label("Add new website", systemImage: "plus")
@@ -434,7 +442,32 @@ struct Desk: View {
           footer
         }
       }
-    }.disabled(m.busy).foregroundStyle(look.text).background(look.canvas).tint(look.accent)
+    }.disabled(m.busy || m.palette).accessibilityHidden(m.palette)
+      .foregroundStyle(look.text).background(look.canvas).tint(look.accent)
+      .overlay(alignment: .top) {
+        if m.palette {
+          Color.black.opacity(0.18).ignoresSafeArea().onTapGesture { m.palette = false }
+          CommandPalette(look: look, model: m) { action in
+            m.pendingCommand = action
+            m.palette = false
+          }
+          .clipShape(RoundedRectangle(cornerRadius: 16))
+          .overlay(RoundedRectangle(cornerRadius: 16).stroke(look.subtle.opacity(0.3)))
+          .shadow(color: .black.opacity(0.24), radius: 24, y: 10)
+          .padding(.top, 56)
+        }
+      }
+      .onChange(of: m.palette) { _, visible in
+        guard !visible else { return }
+        if m.pendingEmbed != nil { m.insertPendingEmbed() }
+        else if let article = m.pendingArticle {
+          m.pendingArticle = nil
+          m.jump(to: article)
+        } else if let action = m.pendingCommand {
+          m.pendingCommand = nil
+          m.perform(action)
+        } else if let editor = m.editor { editor.window?.makeFirstResponder(editor) }
+      }
       .preferredColorScheme(look == .midnight ? .dark : .light)
       .frame(minWidth: 1000, minHeight: 620)
 
@@ -450,24 +483,6 @@ struct Desk: View {
           }
         }
       ) { NewPost(m: m, look: look) }
-      .sheet(
-        isPresented: $m.palette,
-        onDismiss: {
-          if m.pendingEmbed != nil { m.insertPendingEmbed() }
-          else if let article = m.pendingArticle {
-            m.pendingArticle = nil
-            m.jump(to: article)
-          } else if let action = m.pendingCommand {
-            m.pendingCommand = nil
-            m.perform(action)
-          }
-        }
-      ) {
-        CommandPalette(look: look, model: m) { action in
-          m.pendingCommand = action
-          m.palette = false
-        }
-      }
       .sheet(item: $m.maintenance) { _ in MaintenanceView(m:m,look:look) }
       .sheet(item: $m.clickedEmbed) { item in EmbedViewer(items: [item], initial: item) }
       .sheet(isPresented: $m.studio) { VoiceStudio(m: m) }

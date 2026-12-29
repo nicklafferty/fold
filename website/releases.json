@@ -1,4 +1,10 @@
 [
+  ["0.8.1", "2026-12-29", "Turn maintenance advice into draft edits", [
+    "Click the site name and choose Site maintenance. Health ranks up to five posts by estimated impact. Fold recognizes more framework routes and redirects, and a percentage or dollar amount alone no longer flags a claim.",
+    "Type Search Console in ⌘K. Import your Google Desktop client once, sign in and choose a property from your account. Fold explains which step failed if Google rejects a request.",
+    "Ask about results, then choose Prepare edits. Adjust the instructions and select up to 10 posts. Preview sends one full post body per request. Review each change and check the drafts you want to save.",
+    "⌘K opens faster and keeps letters you type as it opens. Search for docs to open the help center or choose View guide in Settings for help with the current tab."
+  ], "maintenance-chat", ["site-maintenance", "search-console", "maintenance-chat", "commands", "settings", "switch-sites"]],
   ["0.8.0", "2026-12-29", "Find the posts worth updating", [
     "Open Site maintenance from ⌘K. Explore a freshness map, spot posts with no incoming links, check dated claims and save filters as smart folders. Drag a future post to a new date on the calendar.",
     "Connect Google Search Console to see which pages lost clicks. Choose Ask about results to plan your next edits with AI. Preview the data before sending up to 40 results to your provider.",

@@ -17,6 +17,7 @@ The site picker above the sidebar shows your connected libraries with their icon
 4. Click the pencil again and choose Reset to restore the original name. Cancel leaves the name alone.
 5. Choose Add new website to connect another repository. If an icon changes in GitHub, select the site, press ⌘R and reopen the picker.
 6. A colored dot on the switcher means a Fold update is available. Choose Update Available to download it. Choose Later to keep working or Restart Now to save your draft and install.
+7. Choose Site maintenance above Add new website to check the active library. To jump straight to search traffic, press ⌘K with no selection and type “Search Console”.
 
 ## Why it’s helpful
 

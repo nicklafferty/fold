@@ -34,9 +34,13 @@ enum DeskAction: String, CaseIterable {
   case embedVideo = "Embed YouTube video"
   case embedPodcast = "Embed Spotify episode"
   case maintenance = "Site maintenance"
+  case docs = "Open Fold docs"
+  case searchConsole = "Google Search Console"
   case settings = "Writing settings"
   var symbol: String {
     switch self {
+    case .docs: return "book"
+    case .searchConsole: return "chart.line.uptrend.xyaxis"
     case .maintenance: return "heart.text.square"
     case .embedTweet: return "quote.bubble"
     case .embedVideo: return "play.rectangle"
@@ -67,7 +71,9 @@ enum DeskAction: String, CaseIterable {
   }
   var hint: String {
     switch self {
-    case .maintenance: return "health calendar search console bulk replace freshness links"
+    case .docs: return "help documentation guides manual"
+    case .searchConsole: return "gsc traffic google analytics oauth"
+    case .maintenance: return "health calendar bulk replace freshness links"
     case .polish: return "ai tells filler checker internal links publish"
     case .push: return "publish pull request"
     case .embedTweet: return "insert x post twitter shortcode"
@@ -178,6 +184,8 @@ extension Model {
   }
   func perform(_ action: DeskAction) {
     switch action {
+    case .docs: NSWorkspace.shared.open(FoldHelp.url())
+    case .searchConsole: if !busy && save(true) { maintenance = .google }
     case .maintenance: if !busy && save(true) { maintenance = .health }
     case .embedTweet, .embedVideo, .embedPodcast: break // Handled inside the palette.
     case .chat, .scorecard:
@@ -233,6 +241,10 @@ extension Model {
       return
     }
     if captureSelection() { return }
+    showPalette()
+  }
+  private func showPalette() {
+    paletteHandoff.begin(in: editor?.window ?? NSApp?.keyWindow)
     palette = true
   }
   func attach(_ quote: Quote) {
@@ -264,7 +276,7 @@ extension Model {
         {
           self.attach(quote)
         } else {
-          self.palette = true
+          self.showPalette()
         }
       }
       return true
@@ -273,8 +285,33 @@ extension Model {
   }
 }
 
+// Own focus synchronously for the few frames before the SwiftUI field joins the window.
+// Only this window's first responder gets key events. Replay through AppKit for IME support.
+@MainActor final class PaletteHandoff: NSResponder {
+  private var pending = [NSEvent]()
+  override var acceptsFirstResponder: Bool { true }
+  override func keyDown(with event: NSEvent) { pending.append(event) }
+  func begin(in window: NSWindow?) {
+    reset()
+    guard let window else { return }
+    nextResponder = window
+    if !window.makeFirstResponder(self) { reset() }
+  }
+  func reset() {
+    pending.removeAll()
+    nextResponder = nil
+  }
+  func deliver(to field: NSTextField) {
+    guard !pending.isEmpty, let editor = field.currentEditor() else { reset(); return }
+    let keys = pending
+    reset()
+    for event in keys { editor.keyDown(with: event) }
+  }
+}
+
 // The field editor consumes up/down before SwiftUI key handlers see them.
 private struct PaletteField: NSViewRepresentable {
+  let handoff: PaletteHandoff?
   @Binding var query: String
   let move: (Int) -> Void
   let submit: () -> Void
@@ -283,7 +320,7 @@ private struct PaletteField: NSViewRepresentable {
     var field: PaletteField
     init(_ field: PaletteField) { self.field = field }
     func controlTextDidChange(_ notification: Notification) {
-      if let input = notification.object as? NSTextField { field.query = input.stringValue }
+      if let input = notification.object as? NSTextField { field.query = input.currentEditor()?.string ?? input.stringValue }
     }
     func control(_ control: NSControl, textView: NSTextView, doCommandBy command: Selector) -> Bool {
       guard !textView.hasMarkedText() else { return false }
@@ -297,8 +334,26 @@ private struct PaletteField: NSViewRepresentable {
     }
   }
   func makeCoordinator() -> Coordinator { Coordinator(self) }
+  final class Input: NSTextField {
+    weak var handoff: PaletteHandoff?
+    override func viewDidMoveToWindow() {
+      super.viewDidMoveToWindow()
+      guard let window else { return }
+      if handoff == nil || window.firstResponder !== handoff {
+        if window.makeFirstResponder(self) { return }
+      }
+      // Keep collecting input in order until SwiftUI finishes installing the binding.
+      DispatchQueue.main.async { [weak self] in
+        guard let self, let window = self.window else { return }
+        guard window.makeFirstResponder(self) else { return }
+        self.handoff?.deliver(to: self)
+      }
+    }
+  }
   func makeNSView(context: Context) -> NSTextField {
-    let input = NSTextField()
+    let input = Input()
+    input.handoff = handoff
+    input.stringValue = query
     input.placeholderString = "Search commands, titles or URLs…"
     input.setAccessibilityLabel("Search commands, titles or URLs")
     input.font = .systemFont(ofSize: 18)
@@ -308,14 +363,11 @@ private struct PaletteField: NSViewRepresentable {
     input.usesSingleLineMode = true
     input.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
     input.delegate = context.coordinator
-    DispatchQueue.main.async { [weak input] in
-      if let input { input.window?.makeFirstResponder(input) }
-    }
     return input
   }
   func updateNSView(_ input: NSTextField, context: Context) {
     context.coordinator.field = self
-    if input.stringValue != query { input.stringValue = query }
+    if input.currentEditor() == nil && input.stringValue != query { input.stringValue = query }
   }
 }
 
@@ -439,7 +491,7 @@ struct CommandPalette: View {
       } else {
         HStack(spacing: 12) {
           Image(systemName: "magnifyingglass").foregroundStyle(look.accent)
-          PaletteField(query: $search.query, move: { search.step($0) }) {
+          PaletteField(handoff: model?.paletteHandoff, query: Binding(get: { search.query }, set: { search.query = $0 }), move: { search.step($0) }) {
             if let article = search.article { open(article) }
             else if let current = search.current { run(current) }
           }.frame(maxWidth: .infinity)
@@ -454,14 +506,14 @@ struct CommandPalette: View {
                 Text(loading ? "Searching sites…" : "No commands or posts found").foregroundStyle(look.subtle).padding(32)
               }
               ForEach(Array(search.rows.enumerated()), id: \.element) { index, result in
-                resultRow(result, selected: search.index == index).id(index)
+                resultRow(result, selected: search.index == index).id(result)
               }
               if !missingSites.isEmpty && !search.query.isEmpty {
                 Text("Unavailable: " + missingSites.joined(separator:", ")).font(.caption).foregroundStyle(look.subtle)
               }
             }.padding(8)
-          }.frame(height: 328).onChange(of: search.index) { proxy.scrollTo(search.index) }
-            .onChange(of: search.query) { proxy.scrollTo(0,anchor:.top) }
+          }.frame(height: 328).onChange(of: search.index) { if let row = search.selection { proxy.scrollTo(row) } }
+            .onChange(of: search.query) { if let row = search.rows.first { proxy.scrollTo(row,anchor:.top) } }
         }
         Divider()
         HStack {

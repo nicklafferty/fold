@@ -144,10 +144,10 @@ enum SiteBatch {
     for p in posts {
       try Task.checkCancellation()
       let input =
-        "Edit this Markdown using the following instruction: \(instruction)\n\n<article>\n\(p.body)\n</article>"
+        "Edit only the Markdown body for \(p.title) (\(p.id)). Apply only relevant recommendations. Preserve facts and links. If nothing applies, return the unchanged body. Instructions: \(instruction)\n\n<article>\n\(p.body)\n</article>"
       let answer = try await send(provider, input)
       try Task.checkCancellation()
-      guard !answer.isEmpty else { throw Failure("Empty response for " + p.title) }
+      guard !answer.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty else { throw Failure("Empty response for " + p.title) }
       let text = p.meta + answer + (p.body.hasSuffix("\n") ? "\n" : "")
       if text != p.text { result.append(SiteEdit(source: p, text: text)) }
     }

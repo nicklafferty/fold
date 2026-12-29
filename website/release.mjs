@@ -33,7 +33,7 @@ function gallery(v, shots) {
   if (v.localeCompare('0.6.4','en',{numeric:true}) < 0 || shots === 'no-ui') return ''
   if (shots === 'updates') return manualUpdate
   if (shots === 'one-click') return oneClick
-  if (shots === 'site-maintenance') return scenes[shots]
+  if (shots === 'site-maintenance' || shots === 'maintenance-chat') return scenes[shots]
   if (shots === 'restart') return scenes['install-fold']
   if (shots === 'insert-embed') return scenes.commands
   if (shots === 'embeds') return scenes['preview-embeds']

@@ -51,7 +51,22 @@ struct MaintenancePrefs: Codable {
   @Published var progress = ""
   @Published var message = ""
   @Published var conversation: AuditContext?
-  @Published var report: SearchReport?
+  @Published var report: SearchReport? {
+    didSet {
+      metrics = nil
+      routes = [:]
+      if report != nil || oldValue != nil { updateRows() }
+    }
+  }
+  var reasons = [Int:String]()
+  @Published var properties = [String]()
+  var pendingGoogle: SearchPerformance.Credentials?
+  var pendingService = ""
+  func clearLogin() {
+    pendingGoogle = nil
+    pendingService = ""
+    properties = []
+  }
   @Published var syncing = false
   @Published var googleStatus = ""
   var syncTask: Task<Void, Never>?
@@ -64,6 +79,7 @@ struct MaintenancePrefs: Codable {
   var priorityRows = [Int]()
   var dateRows = [String: [Int]]()
   var routes = [String: Int]()
+  var metrics: [Int: SearchReport.Page]?
   func savePrefs() {
     guard let audit else { return }
     do { try prefs.write(audit.folder) } catch { message = error.localizedDescription }
@@ -76,6 +92,7 @@ struct MaintenancePrefs: Codable {
   }
   func refresh(_ m: Model) {
     syncTask?.cancel()
+    clearLogin()
     syncing = false
     cancel()
     let token = generation
@@ -105,9 +122,7 @@ struct MaintenancePrefs: Codable {
           .subtracting(["/"]).sorted()
         dateRows = Dictionary(grouping: posts.indices, by: { result.facts[$0].date })
         routes = [:]
-        for (i, f) in result.facts.enumerated() {
-          routes[f.route] = routes[f.route] == nil ? i : -1
-        }
+        metrics = nil
         prefs = MaintenancePrefs.load(result.folder)
         audit = result
         progress = ""
@@ -135,6 +150,9 @@ struct MaintenancePrefs: Codable {
     let f = filter
     let request = find
     let ignored = prefs.dismissed
+    let traffic = report
+    let existing = routes
+    let cachedMetrics = metrics
     shown = []
     totals = [:]
     priorityRows = []
@@ -150,7 +168,14 @@ struct MaintenancePrefs: Codable {
           }
           let matches = try request.run(a, rows: rows, replace: false).0
           var counts = [HealthFlag: Int]()
-          var ranked = [[Int]](repeating: [], count: HealthFlag.allCases.count + 1)
+          var ranked = [(row:Int, impact:SiteAudit.Impact)]()
+          let index = cachedMetrics == nil ? a.trafficIndex(traffic) : existing
+          var metrics = cachedMetrics ?? [:]
+          if cachedMetrics == nil {
+            for page in traffic?.pages ?? [] {
+              if let i = index[page.path], metrics[i] == nil { metrics[i] = page }
+            }
+          }
           for i in matches {
             try Task.checkCancellation()
             var flags = a.flags[i]
@@ -159,18 +184,26 @@ struct MaintenancePrefs: Codable {
               flags.remove(.claims)
             }
             for flag in flags { counts[flag, default: 0] += 1 }
-            if !flags.isEmpty && ranked[flags.count].count < 5 { ranked[flags.count].append(i) }
+            let impact = SiteAudit.Impact(flags:flags,incoming:a.inbound[i].count,page:metrics[i])
+            if impact.score > 0, ranked.count < 5 || impact.score > ranked[4].impact.score {
+              ranked.append((i, impact))
+              ranked.sort { $0.impact.score > $1.impact.score }
+              if ranked.count > 5 { ranked.removeLast() }
+            }
           }
-          return (matches, counts, Array(ranked.reversed().joined().prefix(5)))
+          return (matches, counts, ranked, index, metrics)
         }
-        let (result, counts, ranked) = try await withTaskCancellationHandler {
+        let (result, counts, ranked, index, trafficMetrics) = try await withTaskCancellationHandler {
           try await task.value
         } onCancel: {
           task.cancel()
         }
         try Task.checkCancellation()
         totals = counts
-        priorityRows = ranked
+        metrics = trafficMetrics
+        routes = index
+        priorityRows = ranked.map { $0.row }
+        reasons = Dictionary(uniqueKeysWithValues: ranked.map { ($0.row,$0.impact.reason) })
         shown = result
         checked.formIntersection(result)
         if !result.contains(focus ?? -1) { focus = result.first }
@@ -180,7 +213,7 @@ struct MaintenancePrefs: Codable {
   nonisolated static func claimKey(_ a: SiteAudit, _ i: Int) -> String {
     AuditDB.key(a.posts[i].id + "\n" + a.facts[i].examples.joined(separator: "\n"))
   }
-  func preview(_ action: @escaping @Sendable () async throws -> [SiteEdit]) {
+  func preview(preselect: Bool = true, _ action: @escaping @Sendable () async throws -> [SiteEdit]) {
     guard !busy else { return }
     let token = generation
     progress = "Preparing changes…"
@@ -195,7 +228,7 @@ struct MaintenancePrefs: Codable {
         }
         guard token == generation else { return }
         changes = edits
-        approved = Set(edits.map(\.id))
+        approved = preselect ? Set(edits.map(\.id)) : []
         if edits.isEmpty { message = "No changes found for the selected posts." }
       } catch { if token == generation { message = error.localizedDescription } }
       if token == generation { progress = "" }
@@ -233,10 +266,14 @@ struct MaintenanceView: View {
             let selected = state.page == .search && !state.checked.isEmpty
             Button(selected ? "Ask about selection" : "Ask about results") {
               let rows = selected ? state.shown.filter(state.checked.contains) : state.shown
-              state.conversation = AuditContext(audit, rows: rows, dismissed:state.prefs.dismissed,report:state.report)
+              let ordered = state.page == .health ? state.priorityRows + rows.filter { !state.priorityRows.contains($0) } : rows
+              state.conversation = AuditContext(audit, rows: ordered, dismissed:state.prefs.dismissed,report:state.report, metrics:state.metrics)
             }.disabled(state.shown.isEmpty)
           }
-          Button("Refresh") { state.refresh(m) }
+          if state.page != .google {
+            Link("Guide ↗", destination: FoldHelp.url("site-maintenance"))
+          }
+          Button("Refresh") { state.refresh(m) }.disabled(state.syncing)
         }
         Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
       }.padding(18)
@@ -282,7 +319,11 @@ struct MaintenanceView: View {
     )
     .preferredColorScheme(look == .midnight ? .dark : .light)
     .sheet(item: $state.conversation) { context in
-      MaintenanceChat(context: context, provider: provider, look: look)
+      MaintenanceChat(context: context, provider: provider, look: look, prepare: { posts, instructions, engine in
+        state.preview(preselect: false) {
+          try await SiteBatch.rewrite(posts, instruction: instructions, provider: engine)
+        }
+      })
     }
     .onAppear {
       state.page = m.maintenance ?? .health
@@ -423,7 +464,7 @@ struct MaintenanceView: View {
             }.buttonStyle(.plain).actionPointer()
           }
         }
-        if !state.priorityRows.isEmpty { Text("Review first").font(.headline) }
+        if !state.priorityRows.isEmpty { Text("Review first by estimated impact").font(.headline) }
         ForEach(state.priorityRows, id: \.self) { i in
           Button {
             state.focus = i
@@ -432,9 +473,7 @@ struct MaintenanceView: View {
             HStack {
               Text(a.posts[i].title).lineLimit(1)
               Spacer()
-              Text(
-                "\(a.flags[i].count - (a.flags[i].contains(.claims) && state.prefs.dismissed.contains(MaintenanceState.claimKey(a,i)) ? 1 : 0)) checks"
-              ).foregroundStyle(look.subtle)
+              Text(state.reasons[i] ?? "").font(.callout).foregroundStyle(look.subtle)
             }
           }.buttonStyle(.plain).padding(6)
         }

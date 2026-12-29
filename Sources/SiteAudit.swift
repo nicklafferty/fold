@@ -75,7 +75,7 @@ final class AuditDB {
     let encoder = JSONEncoder()
     for p in posts {
       try Task.checkCancellation()
-      let hash = Data(SHA256.hash(data: Data(p.text.utf8))).base64EncodedString()
+      let hash = "claims3:" + Data(SHA256.hash(data: Data(p.text.utf8))).base64EncodedString()
       let old = last.removeValue(forKey: p.id)
       if let old, old[2] == hash,
         let item = try? decoder.decode(PageFacts.self, from: Data(old[3].utf8))
@@ -109,10 +109,13 @@ struct PageFacts: Codable {
   let descriptionMissing, imageMissing: Bool
   let links, examples, terms: [String]
   static let link = try! NSRegularExpression(pattern: #"(?<!!)\[[^\]\n]*\]\(<?([^\s)>]+)"#)
+  // A number alone says nothing about whether a statement is still current.
   static let claim = try! NSRegularExpression(
     pattern:
-      #"(?i)\b(?:currently|latest|as of 20\d\d|(?:this|last|next) year|today|now costs|pricing starts)\b|\$[0-9]+|\b\d+(?:\.\d+)?%"#
+      #"(?i)\b(?:currently|latest|as of 20\d\d|(?:this|next) year|today(?=[, ]+[0-9])|now costs|pricing starts|(?:is|are|still) (?:100% )?free|(?:sign up|register|apply) by|offer ends|available until)\b|(?:\b(?:costs?|starts? at|priced at|discounted rate of|on sale for|only|plans? (?:is|are))\s+\$\d|\$\d[\d,.]*\s*(?:/|per |a )(?:mo(?:nth)?|yr|year|week|user|seat)s?\b|\d+%\s+off\b)"#
   )
+  static let noise = try! NSRegularExpression(
+    pattern: #"\{\{[^\n]*?\}\}|https?://\S+|\]\([^)\n]*\)|<[^>\n]+>"#)
   static let code = try! NSRegularExpression(pattern: #"(?ms)^`{3}.*?^`{3}|^~~~.*?^~~~|`[^`\n]*`"#)
   static func path(_ raw: String) -> String {
     let path = URLComponents(string: raw)?.path ?? raw
@@ -149,13 +152,24 @@ struct PageFacts: Codable {
     let range = NSRange(location: 0, length: ns.length)
     links = Self.link.matches(in: body, range: range).map { ns.substring(with: $0.range(at: 1)) }
     var lines = [String]()
-    Self.claim.enumerateMatches(in: body, range: range) { match, _, stop in
+    let prose = Self.noise.stringByReplacingMatches(in: body, range: range, withTemplate: " ")
+    let source = prose as NSString
+    Self.claim.enumerateMatches(in: prose, range: NSRange(location: 0, length: source.length)) {
+      match, _, stop in
       guard let match else { return }
-      let full = ns.lineRange(for: match.range)
+      let full = source.lineRange(for: match.range)
       let start = max(full.location, match.range.location - 100)
+      let lead = source.substring(
+        with: NSRange(location: start, length: match.range.location - start))
+      if lead.range(
+        of: #"(?i)\b(?:paid|earned|spent|made|cost me|was|were|in 20\d\d)\b[^.!?]*$"#,
+        options: .regularExpression) != nil
+      {
+        return
+      }
       let line = NSRange(location: start, length: min(240, NSMaxRange(full) - start))
       let snippet = String(
-        ns.substring(with: line).trimmingCharacters(in: .whitespacesAndNewlines).prefix(240))
+        source.substring(with: line).trimmingCharacters(in: .whitespacesAndNewlines).prefix(240))
       if lines.last != snippet { lines.append(snippet) }
       if lines.count == 8 { stop.pointee = true }
     }
@@ -213,10 +227,13 @@ struct SiteAudit {
       current.localOnly = p.localOnly
       return current
     }
-    return try Self(live, site: site, folder: AuditDB.folder(store, site))
+    return try Self(
+      live, site: site, folder: AuditDB.folder(store, site), routes: SiteRoutes.discover(site.repo))
   }
 
-  init(_ posts: [Post], site: Site, folder: URL, now: Date = Date()) throws {
+  init(
+    _ posts: [Post], site: Site, folder: URL, now: Date = Date(), routes: SiteRoutes = SiteRoutes()
+  ) throws {
     self.site = site
     self.folder = folder
     self.posts = posts
@@ -261,9 +278,13 @@ struct SiteAudit {
         let path = url.path
         if path.hasPrefix("/") {
           guard path != "/" else { continue }
-          if let target = byRoute[PageFacts.path(path)] {
+          guard let resolved = routes.destination(path) else {
+            missing[i].append(raw)
+            continue
+          }
+          if let target = byRoute[resolved] {
             if target >= 0 { outbound[i].insert(target) }
-          } else {
+          } else if !routes.matches(resolved) {
             missing[i].append(raw)
           }
         } else if path.hasSuffix(".md") || path.hasSuffix(".mdx") {
@@ -319,6 +340,56 @@ struct SiteAudit {
         && (filter.author.isEmpty || filter.author == f.author)
         && (filter.folder.isEmpty || posts[i].id.hasPrefix(filter.folder))
         && (filter.query.isEmpty || posts[i].text.localizedCaseInsensitiveContains(filter.query))
+    }
+  }
+}
+
+extension SiteAudit {
+  // Match only unique, host-qualified URLs. Never attach another site's page by slug alone.
+  func trafficIndex(_ report: SearchReport?) -> [String: Int] {
+    guard let report else { return [:] }
+    let fallback =
+      report.property.hasPrefix("sc-domain:")
+      ? String(report.property.dropFirst(10)) : URL(string: report.property)?.host
+    var lookup = [String: Int]()
+    for i in posts.indices {
+      guard let host = PostTitle.address(posts[i], site: site)?.host ?? fallback else { continue }
+      let key = host.lowercased() + facts[i].route
+      lookup[key] = lookup[key] == nil ? i : -1
+    }
+    var index = [String: Int]()
+    for page in report.pages {
+      guard let url = URL(string: page.path), let host = url.host, url.query == nil,
+        let row = lookup[host.lowercased() + PageFacts.path(page.path)], row >= 0
+      else { continue }
+      index[page.path] = row
+    }
+    return index
+  }
+
+  struct Impact {
+    let score: Int
+    let reason: String
+    init(flags: Set<HealthFlag>, incoming: Int, page: SearchReport.Page?) {
+      var cues = [(Int, String)]()
+      if let page {
+        if page.loss > 0 {
+          cues.append((40 + min(40, Int(log2(Double(page.loss)) * 4)), "\(page.loss) fewer clicks"))
+        }
+        if page.lowCTR { cues.append((24, "Low CTR")) }
+        if !page.queries.isEmpty { cues.append((12, "Ranks 4 to 10")) }
+      }
+      if flags.contains(.broken) { cues.append((22, "Unresolved links")) }
+      if flags.contains(.claims) { cues.append((flags.contains(.old) ? 18 : 10, "Check claims")) }
+      if flags.contains(.isolated) { cues.append((8, "No links in")) }
+      if flags.contains(.summary) { cues.append((6, "No description")) }
+      if flags.contains(.similar) { cues.append((5, "Topic overlap")) }
+      if flags.contains(.old) { cues.append((4, "Over a year old")) }
+      if flags.contains(.image) { cues.append((2, "No cover")) }
+      if flags.contains(.short) { cues.append((1, "Short post")) }
+      if !cues.isEmpty && incoming > 0 { cues.append((min(incoming, 15), "\(incoming) links in")) }
+      score = flags.contains(.scheduled) ? 0 : cues.reduce(0) { $0 + $1.0 }
+      reason = cues.sorted { $0.0 > $1.0 }.prefix(2).map { $0.1 }.joined(separator: " · ")
     }
   }
 }

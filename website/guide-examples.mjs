@@ -399,13 +399,19 @@ set('site-maintenance', 'Site maintenance', {
   'Lost clicks': line('Google clicks', 'Previous 90 days → Last 90 days') + line('How marketers use AI', '820 → 410') + line('Building internal links', '190 → 165') + '<button data-step="2">Ask about results →</button>',
   Chat: quote('Which post should I update first?') + writing('Start with How marketers use AI. It lost 410 clicks, half its previous traffic. Check which queries dropped before rewriting the headline.'),
 })
-scenes['maintenance-chat'] = scenes['site-maintenance']
+set('maintenance-chat', 'Ask about results', {
+  Ask: quote('Which page should I update?') + writing('The survey lost 410 clicks. Clarify who you surveyed in the first line.') + '<button data-step="1">Prepare edits</button>',
+  Select: line('✓ How marketers use AI', '1 post') + writing('Mention the 40 marketers in the opening sentence.') + '<button data-step="2">Preview edits (1)</button>',
+  Review: writing('Before · We ran a survey.') + writing('After · We surveyed 40 marketers.') + line('Apply to drafts', 'Choose the edits to keep'),
+})
 set('bulk-edits', 'Find & edit', {
   Find: line('Find in link URLs', '/blog/ai-survey/') + line('Replace with', '/research/ai-survey/'),
   Preview: line('How marketers use AI', '✓ Include') + line('Our survey methods', '✓ Include') + writing('Two links will point to /research/ai-survey/.'),
   Apply: writing('2 local drafts updated. Press ⌘P to review them together.'),
 })
 set('search-console', 'Search Console', {
+  Connect: writing('Read-only access to Google Search Console') + '<button data-step="1">Sign in with Google</button>',
+  Property: line('Property', 'sc-domain:example.com') + '<button data-step="2">Load report</button>',
   'Lost clicks': line('How marketers use AI', '820 → 410 clicks'),
   'Low CTR': line('Building internal links', '12 clicks from 1,200 impressions'),
   'Shared searches': line('AI survey', '/blog/results/ and /research/ai-survey/'),

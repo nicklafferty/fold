@@ -81,6 +81,9 @@ enum SearchPerformance {
   }
   static let own = "com.nicklafferty.Folio.searchconsole"
   static let editorial = "com.nicklafferty.nick-links.searchconsole"
+  static func credentialsAsync(_ service: String) async throws -> Credentials {
+    try await Task.detached { try credentials(service) }.value
+  }
   static func credentials(_ service: String) throws -> Credentials {
     var item = key(service)
     item[kSecReturnData as String] = true
@@ -113,9 +116,7 @@ enum SearchPerformance {
     defer { session.finishTasksAndInvalidate() }
     let (data, response) = try await session.data(for: request)
     guard let http = response as? HTTPURLResponse, http.statusCode == 200 else {
-      throw Failure(
-        "Google couldn’t complete this request (\((response as? HTTPURLResponse)?.statusCode ?? 0)). Check property access and sign-in."
-      )
+      throw problem(request, status: (response as? HTTPURLResponse)?.statusCode ?? 0, data: data)
     }
     return data
   }
@@ -133,6 +134,70 @@ enum SearchPerformance {
         $0.key + "=" + ($0.value.addingPercentEncoding(withAllowedCharacters: allowed) ?? "")
       }.joined(separator: "&").utf8)
     return req
+  }
+  static func problem(_ request: URLRequest, status: Int, data: Data) -> Failure {
+    let payload = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+    if request.url?.host == "oauth2.googleapis.com" {
+      switch payload?["error"] as? String {
+      case "invalid_grant":
+        return Failure("Google sign-in expired or was revoked. Sign in again with Google.")
+      case "invalid_client", "deleted_client", "unauthorized_client":
+        return Failure("Google rejected this client. Import a new Desktop app JSON file.")
+      default:
+        return Failure(
+          "Google sign-in failed (\(status)). Check your Desktop app client and try again.")
+      }
+    }
+    if status == 403 {
+      let detail = payload?["error"] as? [String: Any]
+      if (detail?["message"] as? String)?.localizedCaseInsensitiveContains("disabled") == true {
+        return Failure("Enable the Google Search Console API in this client’s project, then retry.")
+      }
+      return Failure(
+        "Check that this Google account can read the property and the Search Console API is enabled."
+      )
+    }
+    if status == 429 { return Failure("Google’s request limit was reached. Try again later.") }
+    let stage =
+      request.url?.lastPathComponent == "sites" ? "list properties" : "read the search report"
+    return Failure("Google couldn’t \(stage) (\(status)). Check property access and try again.")
+  }
+  static func authorize(_ c: Credentials, transport: (URLRequest) async throws -> Data) async throws
+    -> Access
+  {
+    let access = try JSONDecoder().decode(
+      Access.self,
+      from: await transport(
+        tokenRequest([
+          "client_id": c.client_id, "client_secret": c.client_secret,
+          "refresh_token": c.refresh_token, "grant_type": "refresh_token",
+        ])))
+    guard access.scope == scope else {
+      throw Failure("Use a dedicated read-only Search Console login.")
+    }
+    return access
+  }
+
+  struct Properties: Decodable {
+    struct Entry: Decodable { let siteUrl, permissionLevel: String }
+    let siteEntry: [Entry]?
+  }
+  static func properties(_ c: Credentials, transport: (URLRequest) async throws -> Data = send)
+    async throws -> [String]
+  {
+    let access = try await authorize(c, transport: transport)
+    var request = URLRequest(
+      url: URL(string: "https://www.googleapis.com/webmasters/v3/sites")!, timeoutInterval: 30)
+    request.setValue("Bearer " + access.access_token, forHTTPHeaderField: "Authorization")
+    let list = try JSONDecoder().decode(Properties.self, from: await transport(request))
+    let values = (list.siteEntry ?? []).filter {
+      ["siteOwner", "siteFullUser", "siteRestrictedUser"].contains($0.permissionLevel)
+    }.map(\.siteUrl)
+    guard !values.isEmpty else {
+      throw Failure(
+        "No readable properties. Verify a site in Search Console or choose another Google account.")
+    }
+    return Array(Set(values)).sorted()
   }
   static func read(property: String, service: String) async throws -> SearchReport {
     guard service == editorial || service.hasPrefix(own + ".") else {
@@ -154,16 +219,7 @@ enum SearchPerformance {
       throw Failure(
         "Enter sc-domain:example.com or the full URL prefix, including its final slash.")
     }
-    let access = try JSONDecoder().decode(
-      Access.self,
-      from: await transport(
-        tokenRequest([
-          "client_id": c.client_id, "client_secret": c.client_secret,
-          "refresh_token": c.refresh_token, "grant_type": "refresh_token",
-        ])))
-    guard access.scope == scope else {
-      throw Failure("Use a dedicated read-only Search Console login.")
-    }
+    let access = try await authorize(c, transport: transport)
     let format = DateFormatter()
     format.locale = Locale(identifier: "en_US_POSIX")
     format.dateFormat = "yyyy-MM-dd"

@@ -205,7 +205,8 @@ enum Mode: String, CaseIterable {
   private var activeThreadKey: String?
   weak var editor: NSTextView?
   weak var previewWeb: WKWebView?
-  @Published var palette = false
+  let paletteHandoff = PaletteHandoff()
+  @Published var palette = false { didSet { if !palette { paletteHandoff.reset() } } }
   var pendingCommand: DeskAction?
   var embedCatalog = EmbedCatalog()
   var pendingEmbed: (UUID, String, Int, String)?

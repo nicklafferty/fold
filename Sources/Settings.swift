@@ -1,6 +1,12 @@
 import SwiftUI
 import UniformTypeIdentifiers
 
+enum FoldHelp {
+  static func url(_ guide: String = "") -> URL {
+    URL(string: "https://writewithfold.com/docs" + (guide.isEmpty ? "" : "#" + guide))!
+  }
+}
+
 enum WritingTab: String, CaseIterable {
   case models = "Models"
   case prompt = "System prompt"
@@ -15,6 +21,23 @@ enum WritingTab: String, CaseIterable {
   case appearance = "Appearance"
   case highlights = "Highlights"
   case shortcuts = "Keyboard shortcuts"
+  var guide: String {
+    switch self {
+    case .models: return "connect-models"
+    case .prompt: return "instructions"
+    case .site: return "site-voice-settings"
+    case .voice: return "build-voice-profile"
+    case .learned: return "writing-rules"
+    case .files: return "files-and-skills"
+    case .context: return "passage-context"
+    case .jev: return "jev-setup"
+    case .local: return "decider-setup"
+    case .preview: return "request-preview"
+    case .appearance: return "themes"
+    case .highlights: return "highlight-colors"
+    case .shortcuts: return "shortcuts"
+    }
+  }
   var group: SettingsGroup {
     switch self {
     case .models: return .models
@@ -173,6 +196,11 @@ struct WritingSettings: View {
       Divider()
       VStack(alignment: .leading, spacing: 14) {
         Text(tab.group.rawValue).font(.system(size: 22, weight: .semibold))
+          .frame(maxWidth: .infinity, alignment: .leading)
+          .overlay(alignment: .trailing) {
+            Link("View guide ↗", destination: FoldHelp.url(tab.guide))
+              .accessibilityLabel("Guide for " + tab.label)
+          }
         if tab.group.pages.count > 1 {
           Picker(tab.group.rawValue, selection: $tab) {
             ForEach(tab.group.pages, id: \.self) { page in Text(page.label).tag(page) }

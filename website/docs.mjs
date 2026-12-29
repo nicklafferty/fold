@@ -15,6 +15,7 @@ const escape = (s) =>
     .replaceAll('"', '&quot;')
 const inline = (s) =>
   escape(s)
+    .replace(/\[([^\]\n]+)\]\((https:\/\/console\.cloud\.google\.com\/[a-zA-Z0-9./_-]+)\)/g, '<a href="$2">$1</a>')
     .replace(/`([^`]+)`/g, '<code>$1</code>')
     .replace(/(⇧?⌘(?:Return|[\w,.[\]]|[0-9]))/g, '<kbd>$1</kbd>')
 const sections = {
@@ -84,6 +85,9 @@ for (const file of readdirSync('public/docs').sort()) {
     )
   articles.push({ id, title, group, order, body, what, steps, why })
 }
+const settings = read('../Sources/Settings.swift').split('var guide: String {')[1].split('var group: SettingsGroup')[0]
+for (const [, id] of settings.matchAll(/case \.\w+: return "([a-z-]+)"/g))
+  assert(articles.some(a => a.id === id), 'Missing Settings guide ' + id)
 const list = (group) =>
   articles
     .filter((a) => a.group === group)

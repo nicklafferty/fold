@@ -22,6 +22,32 @@ enum MaintenanceTests {
     precondition(a.updates == 2 && a.flags[0].isSuperset(of: [.old, .claims, .broken, .similar]))
     precondition(
       a.flags[1].contains(.scheduled) && a.inbound[1] == [0] && a.missing[0] == ["/not-here/"])
+    let checkout = root.appendingPathComponent("routes")
+    for file in [
+      "src/pages/events/index.astro", "src/pages/newsletter/[slug].astro",
+      "app/(marketing)/signup/page.tsx", "pages/contact.tsx", "content/about.md", "config.toml",
+    ] {
+      let url = checkout.appendingPathComponent(file)
+      try FileManager.default.createDirectory(
+        at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+      try Data().write(to: url)
+    }
+    try "/former /next 301\n/next /blog/other/ 302\n/loop /back 301\n/back /loop 301\n".write(
+      to: checkout.appendingPathComponent("_redirects"), atomically: true, encoding: .utf8)
+    let catalog = SiteRoutes.discover(checkout)
+    let linked = Post(
+      p.id,
+      "[a](/events/?x=1) [b](/newsletter/issue/) [c](/signup) [d](/contact) [e](/former/) [f](/loop) [g](/bad) [h](/about/)"
+    )
+    let routed = try SiteAudit(
+      [linked, q], site: site, folder: root.appendingPathComponent("route-test"), routes: catalog)
+    precondition(routed.missing[0] == ["/loop", "/bad"] && routed.inbound[1] == [0])
+    let sample = PageFacts(
+      Post(
+        p.id,
+        "Save 20% for later.\nIn 2020 we paid $15/month.\n37% of respondents picked A.\nThe plan costs $23.\nGet it for a discounted rate of $59.\n[My site](https://example.org/latest/)"
+      ), site)
+    precondition(sample.examples.count == 2 && sample.examples[0].contains("$23"))
     let cached = try SiteAudit([p, q], site: site, folder: folder)
     precondition(cached.updates == 0 && cached.counts == a.counts)
     let db = try AuditDB(folder)
@@ -75,6 +101,27 @@ enum MaintenanceTests {
     precondition(GoogleLogin.code("GET /?state=test&code=ok HTTP/1.1", state: "test") == "ok")
     let creds = SearchPerformance.Credentials(
       client_id: "test", client_secret: "mock", refresh_token: "fixture")
+    let properties = try await SearchPerformance.properties(creds) { req in
+      if req.url?.host == "oauth2.googleapis.com" {
+        return try JSONSerialization.data(withJSONObject: [
+          "access_token": "test", "scope": SearchPerformance.scope,
+        ])
+      }
+      precondition(
+        req.url?.path == "/webmasters/v3/sites"
+          && req.value(forHTTPHeaderField: "Authorization") == "Bearer test")
+      return Data(
+        #"{"siteEntry":[{"siteUrl":"sc-domain:test.org","permissionLevel":"siteOwner"},{"siteUrl":"https://test.org/","permissionLevel":"siteRestrictedUser"},{"siteUrl":"https://bad.org/","permissionLevel":"siteUnverifiedUser"}]}"#
+          .utf8)
+    }
+    precondition(properties == ["https://test.org/", "sc-domain:test.org"])
+    let problem = SearchPerformance.problem(
+      SearchPerformance.tokenRequest([:]), status: 400,
+      data: Data(#"{"error":"invalid_grant","error_description":"private"}"#.utf8))
+    precondition(
+      problem.localizedDescription.contains("expired")
+        && !problem.localizedDescription.contains("private"))
+    precondition(GoogleLogin.denied("GET /?state=a&error=access_denied HTTP/1.1", state: "a"))
     var windows = [String]()
     let response = try await SearchPerformance.query(
       property: "sc-domain:example.com", c: creds, now: Date(timeIntervalSince1970: 1_735_732_800)
@@ -113,15 +160,37 @@ enum MaintenanceTests {
     precondition(
       suggestions.count == 1 && suggestions[0].text.contains("[internal links](/blog/links/)"))
     let state = MaintenanceState()
-    let scope = AuditContext(a,rows:[0],dismissed:[],report:nil)
-    let chatPrompt = scope.prompt("Where first?",(1...4).map { .init(question:"Question #"+String($0),answer:"reply") })
-    precondition(chatPrompt.contains(p.title) && !chatPrompt.contains(q.title) && !chatPrompt.contains("café"))
+    let scope = AuditContext(a, rows: [0], dismissed: [], report: nil)
+    let chatPrompt = scope.prompt(
+      "Where first?", (1...4).map { .init(question: "Question #" + String($0), answer: "reply") })
+    precondition(
+      chatPrompt.contains(p.title) && !chatPrompt.contains(q.title) && !chatPrompt.contains("café"))
     precondition(!chatPrompt.contains("Question #1") && chatPrompt.contains("Question #2"))
-    let performance = AuditContext(report,pages:[report.pages[0]])
-    precondition(performance.prompt("Why?",[]).contains("15 → 1") && performance.count == 1)
-    let limited = AuditContext(report,pages:Array(repeating:report.pages[0],count:50))
+    let performance = AuditContext(report, pages: [report.pages[0]])
+    precondition(performance.prompt("Why?", []).contains("15 → 1") && performance.count == 1)
+    let limited = AuditContext(report, pages: Array(repeating: report.pages[0], count: 50))
     precondition(limited.count == 50 && limited.records.count == 40)
     state.audit = a
+    var traffic = report
+    traffic.pages = [
+      .init(path: "https://nicklafferty.com/blog/tips/", previous: 110),
+      .init(path: "https://other.org/blog/tips/"),
+    ]
+    let index = a.trafficIndex(traffic)
+    precondition(index.count == 1 && index[traffic.pages[0].path] == 0)
+    let editScope = AuditContext(traffic, pages: traffic.pages, audit: a, index: index)
+    precondition(
+      editScope.candidates.map(\.id) == [p.id] && !editScope.prompt("Which?", []).contains("café"))
+    state.report = traffic
+    await state.searchTask?.value
+    precondition(state.priorityRows.first == 0 && state.reasons[0]?.contains("110 fewer") == true)
+    state.report = nil
+    await state.searchTask?.value
+    precondition(state.reasons[0]?.contains("fewer") == false)
+    state.preview(preselect: false) { [new] }
+    await state.work?.value
+    precondition(state.changes.count == 1 && state.approved.isEmpty)
+    state.changes = []
     state.prefs.dismissed = [MaintenanceState.claimKey(a, 0)]
     state.browse(SavedFilter(flag: .claims))
     await state.searchTask?.value
