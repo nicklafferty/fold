@@ -95,6 +95,11 @@ if (document.querySelector('.picks')) {
   }
   function demo(el, start) {
     if (!el) return;
+    // Desk can provide a second, isolated instance of a gallery example.
+    if (el.dataset.preview) {
+      const copy = document.querySelector('#desk [data-example="' + el.dataset.preview + '"]');
+      if (copy) demo(copy, start);
+    }
     const template = el.innerHTML;
     const restart = () => {
       el.innerHTML = template;

@@ -14,9 +14,13 @@
 <link rel="stylesheet" href="/preview-colors.css?v=084">
 <link rel="stylesheet" href="/previews.css?v=084">
 <link rel="stylesheet" href="/demos.css?v=084&logos=1">
-<script defer src="/demos.js?v=084&docs=1"></script>
+<script defer src="/examples.js?v=084"></script>
+<script defer src="/demos.js?v=084&docs=1&desk=1"></script>
 <link rel="stylesheet" href="/practice.css?v=084">
 <script defer src="/practice.js?v=084"></script>
+<link rel="stylesheet" href="/desk.css?v=084">
+<script defer src="/marked.min.js?v=084"></script>
+<script defer src="/desk.js?v=084"></script>
 </head>
 <body>
 <header><a class="logo" href="/"><img src="/fold.png" alt="" width="36" height="36">Fold</a>
@@ -27,11 +31,30 @@
 <button data-look="studio" aria-pressed="false">Studio</button>
 </div></header>
 <main>
-<section class="hero">
+<section class="lab">
+<div class="launch"><div class="lead">
 <h1>Write in <em>your voice.</em></h1>
-<p>A Markdown editor for Mac that learns how you write. Use AI to edit individual lines and compare the outputs of multiple models to pick the most natural sounding one. Then publish straight to GitHub.</p>
+<p>Try Fold right here. Edit the sample, split the preview or open your own Markdown file.</p>
+<div class="start"><button class="solid" data-do="new">Start writing</button>
 <a class="cta" id="get" href="https://github.com/nicklafferty/fold/releases/latest/download/Fold.zip">Download for Mac <span>↓</span></a>
 <small id="status"><strong>3.9 MB</strong><span>macOS 26+ · Apple silicon</span></small>
+</div></div></div>
+<div id="desk" class="fold-ui">
+<aside><div class="site"><img width="26" alt="">Fold</div>
+<input type="search" aria-label="Filter library" placeholder="Search library">
+<div class="label">Library</div><div class="files"></div>
+<div class="shelf"><button data-do="new">＋ New post</button><button data-do="import">↑ Open Markdown</button></div>
+</aside>
+<div class="work">
+<div class="tools"><button data-do="side" aria-label="Toggle library">◧</button><button data-do="write">Write</button><button data-do="split">Split</button><button data-do="palette">Commands <kbd>⌘K</kbd></button><button data-do="refresh">Refresh</button><button data-do="eval">Evals</button><button data-do="export" class="solid">Export ↓</button></div>
+<div class="tabs"></div>
+<div class="pages"><textarea id="source" spellcheck="true" aria-label="Markdown draft" placeholder="Start writing…"></textarea><div class="render" hidden></div></div>
+<div class="status"><span></span><button data-do="undo">Undo</button><button data-do="redo">Redo</button><output></output></div>
+</div>
+</div>
+<input hidden type="file" id="loadfile" accept=".md,.markdown,.mdx,.txt,text/plain,text/markdown">
+<div class="under">Browser preview · Sample AI replies · Export a copy to keep your work</div>
+<dialog class="popup fold-ui"><div class="top"><strong></strong><button data-do="close" aria-label="Close">✕</button></div><div class="inside"></div></dialog>
 <div class="hero-models" role="group" aria-label="Supported AI tools">
   <span class="provider"><img src="/claude-color.svg" alt="">Claude</span>
   <span class="provider"><img src="/openai.svg" alt="">Codex</span>
@@ -194,6 +217,7 @@
 </section>
 <section id="faq" class="review-notes" aria-labelledby="faq-title">
 <h2 id="faq-title">Frequently asked <em>questions.</em></h2>
+<details><summary>Where does the browser editor save my writing?</summary><p>Fold saves drafts in this browser when local storage is available. Use Export to keep a Markdown file on your device. The demos use sample responses and never send your writing to AI or publish it to GitHub.</p></details>
 <details><summary>Do I need GitHub or an AI account?</summary><p>No. You can write and save drafts on your Mac without either account. Connect GitHub when you want to publish. Sign in with GitHub CLI to create pull requests in Fold, or finish them in your browser.</p></details>
 <details><summary>Can I keep several posts open?</summary><p>Yes. Press <kbd>⌘T</kbd> and search by title or URL, or hold ⌘ and click a post in the sidebar to <a href="/docs#editor-tabs">open a new tab</a>. When you reopen Fold, your last site, tabs and active post are right where you left them.</p></details>
 <details><summary>Can I use one Google login for several repos?</summary><p>Yes. In <a href="/docs#search-console">Search Console</a>, choose Add property, pick a property and a repo, then click Connect property. Repeat for each site or add several properties to one repo. Open Repo connections to see which property is active for each site. Fold uses one report at a time to avoid counting the same clicks twice.</p></details>
