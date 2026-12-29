@@ -69,3 +69,13 @@ git -C ../growth-circuit show HEAD:src/content/blog/how-ai-pilled-marketers-use-
 Tests/Visual/compile.sh
 SWIFT_DETERMINISTIC_HASHING=1 TZ=UTC .build/visual/capture --tour
 ```
+
+## Changelog screenshots
+
+For each UI release, use a sanitized fixture from Tests/Visual/Baselines. Put the PNGs in website/public/releases/VERSION/ and include the following fifth field in the release entry.
+
+* For a new feature, use `[["feature", "Describe the new screen"]]` and feature.png.
+* For a changed screen, use `[["before", "Describe the previous screen"], ["after", "Describe the updated screen"]]` with before.png and after.png. Export the previous version with `git show vPREVIOUS:Tests/Visual/Baselines/STATE.png > website/public/releases/VERSION/before.png` and copy the current baseline to after.png.
+* For a release without visible changes, use `"no-ui"`.
+
+Inspect the images for private content before publishing. Run the generator before committing. The release check validates the filenames, labels and PNG headers. Keep previous screenshots in their version folders.

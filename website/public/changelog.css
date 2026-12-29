@@ -25,3 +25,11 @@
 .log li:last-child{border-color:transparent}
 .loghead nav{gap:10px}.loghead nav a:first-child{display:none}
 }
+.log section{min-width:0}
+.captures{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:16px;margin-top:22px}
+.captures figure{margin:0;min-width:0}
+.captures figcaption{margin:0 0 8px;font-weight:600}
+.captures figure:last-child figcaption{color:#6848a4}
+.captures a{display:block;cursor:zoom-in;border-radius:12px}
+.captures img{display:block;width:100%;height:auto;border-radius:12px;box-shadow:0 0 0 1px #301a591a,0 5px 16px #2415510d}
+.captures a:is(:hover,:focus-visible){outline:2px solid #7053b0;outline-offset:3px}

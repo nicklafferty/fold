@@ -62,7 +62,7 @@ summary::marker{color:#7053b0}
 @media(max-width:550px){nav{gap:12px;font-size:13px}.decision{align-items:flex-start;flex-direction:column}.decision button{min-height:40px}summary{font-size:16px}}
 @media(max-width:420px){nav a:last-child{display:none}}
 #zoom:has([src="/push.png"]){background:#15161a}
-@media(max-width:560px){.controls{flex-wrap:wrap;justify-content:center;max-width:310px}.controls button{flex:1 0 23%;min-height:38px}footer{gap:16px;flex-wrap:wrap}}
+@media(max-width:560px){footer{gap:16px;flex-wrap:wrap}}
 
 .libraries{display:flex;gap:28px;align-items:center}
 .libraries img{max-width:100%;height:auto;border-radius:13px;box-shadow:0 8px 24px #2415511a}
@@ -78,3 +78,12 @@ summary::marker{color:#7053b0}
 
 @media(max-width:570px){header:not(.loghead) nav{gap:12px;font-size:13px}header:not(.loghead) nav a:last-child{display:none}}
 @media(max-width:395px){header:not(.loghead) nav a:first-child{display:none}}
+
+.controls button{display:flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap;padding-inline:clamp(10px,1.35vw,20px)}
+.controls svg{fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.controls [aria-pressed=true] svg{color:#7053b0}
+@media(max-width:800px){
+.controls{display:grid;grid-template-columns:repeat(4,1fr);width:min(100%,480px)}
+.controls button{padding:9px 2px;min-height:44px;gap:5px}
+}
+@media(max-width:470px){.controls button{flex-direction:column}}

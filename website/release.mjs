@@ -12,14 +12,31 @@ assert.ok(read('../build.sh').includes('VERSION:-'+version+'}'), 'Update build.s
 assert.ok([undefined,'--notes','--check'].includes(mode))
 const escape = s => s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 const date = new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'})
-const rows = releases.map(([v,day,title,items],i)=>{
+// Existing releases predate the screenshot requirement. New releases must
+// include a feature capture, a before/after pair, or explicitly be non-visual.
+function gallery(v, shots) {
+  if (v.localeCompare('0.6.4','en',{numeric:true}) < 0 || shots === 'no-ui') return ''
+  assert.ok(Array.isArray(shots) && [1,2].includes(shots.length), 'Add release screenshots or mark a nonvisual release "no-ui"')
+  const labels = shots.length === 2 ? ['before','after'] : ['feature']
+  const figures = shots.map(([key, alt], index) => {
+    assert.equal(key, labels[index])
+    assert.ok(alt.trim())
+    const path = '/releases/'+v+'/'+key+'.png'
+    const data = readFileSync('public'+path)
+    assert.equal(data.subarray(0,8).toString('hex'),'89504e470d0a1a0a')
+    const label = key === 'feature' ? 'New in '+v : key === 'before' ? 'Before' : 'After'
+    return `<figure><figcaption>${label}</figcaption><a href="${path}"><img src="${path}" loading="lazy" width="${data.readUInt32BE(16)}" height="${data.readUInt32BE(20)}" alt="${escape(alt).replaceAll('"','&quot;')}"></a></figure>`
+  })
+  return '<div class="captures">'+figures.join('')+'</div>'
+}
+const rows = releases.map(([v,day,title,items,shots],i)=>{
   assert.match(v,/^\d+\.\d+\.\d+$/)
   assert.equal(new Date(day).toISOString().slice(0,10),day)
   assert.ok(title && items.length && items.every(s=>s.trim()))
   if (i) assert.ok(releases[i-1][0].localeCompare(v,'en',{numeric:true})>0 && releases[i-1][1]>=day)
   return `<li id="v${v}"><aside><time datetime="${day}">${date.format(new Date(day))}</time>
 <a href="https://github.com/nicklafferty/fold/releases/tag/v${v}">v${v} ↗</a></aside>
-<section><h2>${escape(title)}</h2>${items.map(s=>'<p>'+escape(s)+'</p>').join('\n')}</section></li>`
+<section><h2>${escape(title)}</h2>${items.map(s=>'<p>'+escape(s)+'</p>').join('\n')}${gallery(v,shots)}</section></li>`
 })
 const update = (file, content) => {
   if (mode) assert.equal(read(file) === content,true,'Regenerate '+file+' with node website/release.mjs '+version)

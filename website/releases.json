@@ -3,6 +3,9 @@
     "Highlight one or more paragraphs together and choose Compare models from the arrow beside Send. Review the selection and use the suggested rewrite instruction or type your own.",
     "Chat shows whether Evals is on and whether model names are hidden. Click × to go back to a single model.",
     "Fold checks your providers in the background at launch and remembers their models until you quit. Use Refresh in Settings → Models if you switch accounts."
+  ], [
+    ["before", "The old Evals picker showed models and required instructions in chat."],
+    ["after", "Compare models shows all three paragraphs selected and lets you edit the instructions here."]
   ]],
   ["0.6.3", "2026-12-29", "Refine a rewrite or edit a chart", [
     "If the first rewrite misses the point, choose Refine. Give the model another direction or ask it to start from scratch in your voice. Your draft stays unchanged until you accept.",
