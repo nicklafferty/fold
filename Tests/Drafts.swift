@@ -9,12 +9,18 @@ import Synchronization
     let name = UUID().uuidString
     let d = UserDefaults(suiteName: name)!
     defer { d.removePersistentDomain(forName: name) }
-    precondition(!FoldLicense.unlocked(d))
+    let start = Date(timeIntervalSince1970: 1_800_000_000)
+    let end = start.addingTimeInterval(604800)
+    precondition(FoldLicense.access(d) == .eligible)
+    precondition(FoldLicense.beginTrial(d, now: start) == .trial(end))
     d.set("added later", forKey: "fold.lastSite")
-    precondition(!FoldLicense.unlocked(d))
+    precondition(FoldLicense.beginTrial(d, now: end.addingTimeInterval(-1)) == .trial(end))
+    precondition(FoldLicense.access(d, now: end) == .expired)
+    precondition(!FoldLicense.beginTrial(d, now: end).unlocked)
+    precondition(!FoldLicense.access(d, now: start.addingTimeInterval(-1)).unlocked)
     d.removePersistentDomain(forName: name)
     d.set("previous install", forKey: "fold.lastSite")
-    precondition(FoldLicense.unlocked(d))
+    precondition(FoldLicense.beginTrial(d) == .permanent)
     let signer = Curve25519.Signing.PrivateKey()
     let message = "FOLD1." + String(repeating: "A", count: 43)
     let sig = try signer.signature(for: Data(message.utf8)).base64EncodedString()

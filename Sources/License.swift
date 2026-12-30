@@ -1,5 +1,6 @@
 import CryptoKit
 import SwiftUI
+import UniformTypeIdentifiers
 
 enum FoldLicense {
   static let checkout = URL(string: "https://license.writewithfold.com/")!
@@ -17,12 +18,37 @@ enum FoldLicense {
     return verifier.isValidSignature(signature, for: Data(parts.prefix(2).joined(separator: ".").utf8))
   }
 
+  enum Access: Equatable {
+    case eligible, trial(Date), expired, permanent
+    var unlocked: Bool {
+      switch self {
+      case .trial, .permanent: true
+      default: false
+      }
+    }
+  }
+
+  private static let trialKey = "fold.license.trialStarted.v1"
+  static func access(_ defaults: UserDefaults = .standard, now: Date = Date()) -> Access {
+    if unlocked(defaults) { return .permanent }
+    guard defaults.object(forKey: trialKey) != nil else { return .eligible }
+    guard let start = defaults.object(forKey: trialKey) as? Date, start <= now else { return .expired }
+    let end = start.addingTimeInterval(7 * 86400)
+    return now < end ? .trial(end) : .expired
+  }
+
+  static func beginTrial(_ defaults: UserDefaults = .standard, now: Date = Date()) -> Access {
+    if access(defaults, now: now) == .eligible { defaults.set(now, forKey: trialKey) }
+    return access(defaults, now: now)
+  }
+
   // Decide once, before first-run setup can create its own site preferences.
   static func unlocked(_ defaults: UserDefaults = .standard) -> Bool {
     let legacy = "fold.license.existingInstall"
     if defaults.object(forKey: legacy) == nil {
-      defaults.set(defaults.data(forKey: "folio.connected.v1") != nil ||
-                   defaults.string(forKey: "fold.lastSite") != nil, forKey: legacy)
+      let configured = defaults.data(forKey: "folio.connected.v1") != nil ||
+                       defaults.string(forKey: "fold.lastSite") != nil
+      defaults.set(configured && defaults.object(forKey: trialKey) == nil, forKey: legacy)
     }
     return defaults.bool(forKey: legacy) || valid(defaults.string(forKey: codeKey) ?? "")
   }
@@ -30,16 +56,30 @@ enum FoldLicense {
 
 struct ActivateFold: View {
   let look: Look
-  let activate: () -> Void
+  let access: FoldLicense.Access
+  let activate: (FoldLicense.Access) -> Void
+  @Environment(\.dismiss) private var dismiss
   @State private var code = ""
   @State private var invalid = false
   var body: some View {
     VStack(spacing: 20) {
       Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 84, height: 84)
-      Text("Activate Fold").font(.largeTitle.bold())
-      Text("Buy Fold once for $29 USD. Save the code you get after checkout and paste it below.")
-        .foregroundStyle(look.subtle).multilineTextAlignment(.center).frame(width: 360)
-      Button("Buy Fold · $29") { NSWorkspace.shared.open(FoldLicense.checkout) }.buttonStyle(.foldPrimary)
+      if access == .eligible {
+        Text("Try Fold free for 7 days").font(.largeTitle.bold())
+        Text("Full access. No card or automatic charge.").foregroundStyle(look.subtle)
+        Button("Start 7-day free trial") { activate(FoldLicense.beginTrial()) }
+          .buttonStyle(.foldPrimary).keyboardShortcut(.defaultAction)
+        Button("Buy Fold · $29 once", action: buy).buttonStyle(.foldSecondary)
+      } else {
+        Text(access == .expired ? "Your trial has ended" : "Activate Fold").font(.largeTitle.bold())
+        if case .trial(let end) = access {
+          Text("Free until " + end.formatted()).foregroundStyle(look.subtle)
+        } else {
+          Text("Your saved drafts are still on this Mac.").foregroundStyle(look.subtle)
+          Button("Export a saved draft…", action: exportDraft).buttonStyle(.foldSecondary)
+        }
+        Button("Buy Fold · $29 once", action: buy).buttonStyle(.foldPrimary)
+      }
       Divider().frame(width: 380)
       HStack {
         SecureField("License code", text: $code).onSubmit(submit)
@@ -49,14 +89,35 @@ struct ActivateFold: View {
       if invalid {
         Text("Check that you copied the full code beginning with FOLD1.").foregroundStyle(.red)
       }
-      Text("Already paid? Reopen your checkout confirmation page.").foregroundStyle(look.subtle)
+      Text("Paste the code from your checkout confirmation page.").foregroundStyle(look.subtle)
+      if case .trial = access {
+        Button("Continue trial") { dismiss() }.buttonStyle(.foldSecondary).keyboardShortcut(.cancelAction)
+      }
     }.frame(maxWidth: .infinity, maxHeight: .infinity).background(look.canvas)
       .foregroundStyle(look.text).tint(look.accent).preferredColorScheme(look == .midnight ? .dark : .light)
   }
+  private func buy() { NSWorkspace.shared.open(FoldLicense.checkout) }
+
+  private func exportDraft() {
+    let picker = NSOpenPanel()
+    picker.directoryURL = library
+    picker.allowedContentTypes = [.json]
+    picker.message = "Open your site folder and choose a saved draft ending in .json."
+    guard picker.runModal() == .OK, let url = picker.url else { return }
+    do {
+      let draft = try JSONDecoder().decode(Draft.self, from: Data(contentsOf: url))
+      let save = NSSavePanel()
+      save.nameFieldStringValue = url.deletingPathExtension().lastPathComponent
+      save.directoryURL = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
+      guard save.runModal() == .OK, let file = save.url else { return }
+      try draft.text.write(to: file, atomically: true, encoding: .utf8)
+    } catch { NSApp.presentError(error) }
+  }
+
   private func submit() {
     let trimmed = code.trimmingCharacters(in: .whitespacesAndNewlines)
     guard FoldLicense.valid(trimmed) else { invalid = true; return }
     UserDefaults.standard.set(trimmed, forKey: FoldLicense.codeKey)
-    activate()
+    activate(.permanent)
   }
 }

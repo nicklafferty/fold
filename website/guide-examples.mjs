@@ -394,7 +394,7 @@ set('search-console', 'Search Console', {
   'Low CTR': line('Building internal links', '12 clicks from 1,200 impressions') + writing('Review the page title and description.'),
 })
 set('activate-fold', 'Activate Fold', {
-  License: '<p>One-time purchase · $29 USD</p><button data-step="1">Try a sample license</button>',
+  Trial: '<p>Try Fold free for 7 days. No card required.</p><button data-step="1">Try a sample license</button>',
   Activate: '<p>FOLD1.•••••••• · Example only</p><button data-step="2">Activate example</button>',
   Ready: '<strong>Ready to write offline</strong><p>On a new Mac, continue to setup.</p><button data-step="0">Try again</button>',
 })

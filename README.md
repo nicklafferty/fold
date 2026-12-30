@@ -5,7 +5,7 @@
   Write a post, preview it on your site, and open a pull request.
 </p>
 <p align="center">
-  <a href="https://license.writewithfold.com/">Buy Fold for Mac ($29 once)</a> · <strong><a href="https://github.com/nicklafferty/fold/releases/latest/download/Fold.zip">Download for Mac</a></strong>
+  <a href="https://license.writewithfold.com/">Buy Fold for Mac ($29 once)</a> · <strong><a href="https://github.com/nicklafferty/fold/releases/latest/download/Fold.zip">Try Fold free for 7 days on Mac</a></strong>
   · <a href="https://writewithfold.com">Website</a>
   · <a href="https://writewithfold.com/docs">Help center</a>
   · <a href="https://writewithfold.com/changelog">Changelog</a>

@@ -518,7 +518,9 @@ struct Desk: View {
 }
 
 @main struct Fold: App {
-  @State private var unlocked = FoldLicense.unlocked()
+  @State private var access = FoldLicense.access()
+  @State private var showingLicense = false
+  private var unlocked: Bool { access.unlocked }
   @StateObject var model = Model()
   @State private var update: String?
   @State private var installing = false
@@ -572,10 +574,14 @@ struct Desk: View {
   var body: some Scene {
     Window("Fold", id: "folio") {
       if !unlocked {
-        ActivateFold(look: iconTheme) { unlocked = true }
+        ActivateFold(look: iconTheme, access: access) { access = $0 }
       } else {
       Desk(m: model, update: staged?.version ?? update, installing: installing, ready: staged != nil,
         install: install, restart: restart).buttonStyle(.foldSecondary).onAppear { model.start() }
+        .sheet(isPresented: $showingLicense) {
+          ActivateFold(look: iconTheme, access: access) { access = $0; showingLicense = false }
+            .frame(width: 510, height: 500)
+        }
         .alert("Restart to update Fold?", isPresented: $confirmRestart) {
           Button("Later", role: .cancel) {}
           Button("Restart Now", action: restart)
@@ -619,6 +625,11 @@ struct Desk: View {
     }.defaultSize(width: 1220, height: 830).commands {
       if unlocked { SiteCommands(m: model) }
       CommandGroup(after: .appInfo) {
+        if case .trial(let end) = access {
+          Button("Activate Fold… (Trial ends " + end.formatted(date: .abbreviated, time: .omitted) + ")") {
+            showingLicense = true
+          }
+        }
         if let staged {
           Button("Restart to Install Fold \(staged.version)…") { confirmRestart = true }
         } else if let update {
