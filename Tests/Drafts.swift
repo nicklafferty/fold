@@ -85,6 +85,50 @@ import Synchronization
     precondition(m.showSettings && m.settingsTab == .highlights)
     print("Highlight palettes, visibility, custom colors, persistence and settings shortcut passed")
   }
+  static func checkPhraseLearning() throws {
+    let name = UUID().uuidString
+    let defaults = UserDefaults(suiteName: name)!
+    defer { defaults.removePersistentDomain(forName: name) }
+    let learning = PhraseLearning(defaults)
+    let site = Site.all[0]
+    let store = Store(root: PreviewWorkspace.temporary())
+    defer { try? FileManager.default.removeItem(at: store.root) }
+    func edit(_ before: String, _ after: String) -> Revision {
+      Revision(time: Date(), site: site.name, path: "post.md", before: before, after: after, session: UUID())
+    }
+    let cut = edit("By my reckoning, we saved time.", "We saved time.")
+    let rewrite = edit("By my reckoning we won.", "I think we won.")
+    let third = edit("We saved, by my reckoning, hours.", "We saved hours.")
+    let phrase = "by my reckoning"
+    func suggestion(_ history: [Revision], _ style: HighlightStyle = HighlightStyle()) -> String? {
+      learning.suggestion(history, site: site, style: style)
+    }
+    var ai = third
+    ai.author = "AI"
+    precondition(suggestion([cut, cut, rewrite, ai]) == nil)
+    for r in [cut,rewrite,third] { try store.appendRevision(r) }
+    let history = try PhraseLearning.recent(store)
+    precondition(suggestion(history) == phrase)
+    var style = HighlightStyle()
+    style.setKept(phrase, true)
+    precondition(suggestion(history, style) == nil)
+    style.setCustom(phrase, true)
+    precondition(suggestion(history, style) == nil)
+    precondition(VoiceCleanup.scan(cut.before, custom: VoiceCleanup.customMatcher(style.customPhrases)).count == 1)
+    for sample in ["# By my reckoning we won", "We used `by my reckoning` here", "See [by my reckoning](url)", "We work in order to win"] {
+      let changed = sample.replacingOccurrences(of: phrase, with: "", options: .caseInsensitive)
+        .replacingOccurrences(of: "in order to", with: "")
+      precondition(PhraseLearning.cuts(edit(sample, changed)).isEmpty)
+    }
+    let undo = Revision(time: Date(), site: site.name, path: cut.path, before: cut.after, after: cut.before, session: cut.session)
+    precondition(suggestion([undo, cut, rewrite, third]) == nil)
+    precondition(PhraseLearning.cuts(edit("By my reckoning.\nWe won.", "We won.")) == [phrase])
+    precondition(PhraseLearning.cuts(edit("In conclusion, we won.", "We won.")).isEmpty)
+    precondition(PhraseLearning.cuts(edit("By my reckoning we won.", "We won by my reckoning.")).isEmpty)
+    learning.dismiss(phrase)
+    precondition(PhraseLearning(defaults).suggestion(history, site: site, style: HighlightStyle()) == nil)
+  }
+
   static func checkTellHistory() {
     let name = UUID().uuidString
     let defaults = UserDefaults(suiteName: name)!
@@ -163,6 +207,7 @@ import Synchronization
     }
     checkHighlights()
     checkTellHistory()
+    try checkPhraseLearning()
     try await checkTellIndex()
     let sampleVoice = "It’s worth noting that we utilize 42 tools in order to ship. In conclusion, we delve into costs.\r\n\r\n🐈 Experts agree this is a game-changer.\r\n"
     let voiceScan = Analysis(sampleVoice)

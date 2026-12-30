@@ -331,6 +331,7 @@ struct VoiceCleanupSheet: View {
   @State private var edits: [Int: String]
   @State private var customized = Set<Int>()
   @State private var suggestions = [String]()
+  @State private var learned: String?
   @State private var manualSkips = Set<Int>()
   @State private var held = Set<Int>()
   @State private var checking = false
@@ -461,17 +462,21 @@ struct VoiceCleanupSheet: View {
             .foregroundStyle(look.subtle)
         }
       }
-      VStack(alignment: .leading, spacing: 10) {
-        let examples = Self.examples.filter { m.highlightStyle.keptPhrases?.contains(VoiceCleanup.phrase($0.1)) != true }
-        Text(examples.isEmpty ? "Manage phrases in Settings → Highlights" : "Examples Fold checks for").font(.headline)
-        ForEach(examples, id: \.0) { category, example in
-          HStack {
-            Text(category).foregroundStyle(look.subtle)
-            Spacer()
-            Text("“\(example)”")
+      if learned != nil {
+        learnedCard
+      } else {
+        VStack(alignment: .leading, spacing: 10) {
+          let examples = Self.examples.filter { m.highlightStyle.keptPhrases?.contains(VoiceCleanup.phrase($0.1)) != true }
+          Text(examples.isEmpty ? "Manage phrases in Settings → Highlights" : "Examples Fold checks for").font(.headline)
+          ForEach(examples, id: \.0) { category, example in
+            HStack {
+              Text(category).foregroundStyle(look.subtle)
+              Spacer()
+              Text("“\(example)”")
+            }
           }
-        }
-      }.padding(16).background(look.rail, in: RoundedRectangle(cornerRadius: 10))
+        }.padding(16).background(look.rail, in: RoundedRectangle(cornerRadius: 10))
+      }
       Text(message.isEmpty ? "Fold skips quotes, code and links. Other highlights, like long sentences, are separate." : message)
         .foregroundStyle(look.subtle).fixedSize(horizontal: false, vertical: true)
       HStack {
@@ -482,7 +487,48 @@ struct VoiceCleanupSheet: View {
       .onExitCommand { dismiss() }
   }
 
+  @ViewBuilder private var learnedCard: some View {
+    if let phrase = learned {
+      VStack(alignment: .leading, spacing: 8) {
+        Text("Flag “\(phrase)” next time?").font(.headline)
+        Text("You cut or rewrote this in at least \(TellHistory.threshold) editing sessions on this site. Add it to AI tells across all sites on this Mac?")
+          .foregroundStyle(look.subtle).fixedSize(horizontal: false, vertical: true)
+        HStack {
+          Button("Add to My phrases") {
+            m.highlightStyle.setCustom(phrase, true)
+            PhraseLearning().dismiss(phrase)
+            learned = nil
+            let hits = VoiceCleanup.scan(plan.body, custom: VoiceCleanup.customMatcher(m.highlightStyle.customPhrases))
+            plan = VoiceCleanup(session: plan.session, body: plan.body,
+              hits: VoiceCleanup.filtered(hits, in: plan.body, keeping: m.highlightStyle.keptPhrases))
+            message = "Added “\(phrase)” to My phrases. You can remove it in Settings → Highlights."
+          }.buttonStyle(.foldPrimary)
+          Button("Don’t suggest again") {
+            PhraseLearning().dismiss(phrase)
+            learned = nil
+          }.buttonStyle(.foldSecondary)
+        }
+      }.frame(maxWidth: .infinity, alignment: .leading).padding(14)
+        .background(look.rail, in: RoundedRectangle(cornerRadius: 10))
+        .disabled(checking)
+    }
+  }
+
   var body: some View {
+    content.task {
+      let store = m.store, site = m.site, style = m.highlightStyle
+      let current = m.revision
+      let candidate = await Task.detached(priority: .utility) {
+        var history = (try? PhraseLearning.recent(store)) ?? []
+        if current.before != current.after { history.insert(current, at: 0) }
+        return PhraseLearning().suggestion(history, site: site, style: style)
+      }.value
+      guard !Task.isCancelled, m.site == site, m.highlightStyle == style else { return }
+      learned = candidate
+    }
+  }
+
+  @ViewBuilder private var content: some View {
     if !suggestions.isEmpty {
       TellSuggestions(phrases: suggestions, look: look, accept: { phrase in
         m.highlightStyle.setKept(phrase, true)
@@ -510,6 +556,7 @@ struct VoiceCleanupSheet: View {
   private var review: some View {
     VStack(alignment: .leading, spacing: 14) {
       Text("Remove AI tells").font(.title.bold())
+      learnedCard
       Group {
         Text("Edit the suggestions or uncheck any you want to keep. Only checked changes go into your draft.")
           .foregroundStyle(look.subtle).fixedSize(horizontal: false, vertical: true)

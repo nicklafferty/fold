@@ -1,4 +1,9 @@
 [
+  ["0.9.8", "2026-12-30", "AI tells learn what you cut and what you keep", [
+    "Cut or rewrite the same phrase in three editing sessions on one site. Open Remove AI writing in ⌘K and Fold can suggest adding it to My phrases, even when your current post has no AI tells.",
+    "Choose Add to My phrases to flag it across sites on this Mac, or Don’t suggest again to dismiss it. Fold checks recent edits locally and leaves the wording to you.",
+    "Prefer a phrase Fold keeps flagging? Keep it in three completed reviews and Fold offers to add it to Always keep."
+  ], "learn-cuts", ["learn-cuts", "always-keep", "ai-tells"]],
   ["0.9.7", "2026-12-30", "Fold learns which phrases you keep", [
     "Keep the same phrase in three completed AI tells reviews and Fold asks if you want to add it to Always keep. Choose Not now to start the count over.",
     "Uncheck Use edit or choose Keep this time when a line has no suggested rewrite. Click Apply selected or Done to finish. Repeats count once per review. Canceled reviews and Decider skips don’t count.",

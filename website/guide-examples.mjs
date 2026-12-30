@@ -449,6 +449,14 @@ scenes['review-polish'] = `<div class="fold-ui review rail">
 <strong class="accent">Links from older posts · 1</strong><div class="field">☑　In our <u>survey of 40 marketers</u>, 37 build with AI.</div>
 </div><div class="bar"><span>Local rules ⌄</span><span class="primary">Apply 3 to drafts</span></div></div>`
 scenes['switch-sites'] = `<div class="fold-ui sites"><div>All sites <span>⌘0</span></div><div>nicklafferty/fold <span>⌘1</span></div><div>Field notes <span>⌘2</span></div><div class="accent">＋ Add new website</div></div>`
+set('learn-cuts', 'Flag “by my reckoning” next time?', {
+  Suggestion: writing('You cut or rewrote this in at least 3 editing sessions on this site. Add it to AI tells across all sites on this Mac?') +
+    '<button type="button" data-step="1">Add to My phrases</button> <button type="button" data-step="2">Don’t suggest again</button>',
+  Added: writing('<mark>By my reckoning</mark>, we saved six hours.') +
+    line('My phrases', 'by my reckoning') + '<button type="button" data-step="0">Try again</button>',
+  Dismissed: writing('By my reckoning, we saved six hours.') +
+    line('Suggestion dismissed', 'No new check') + '<button type="button" data-step="0">Try again</button>',
+})
 set('always-keep', 'Add to Always keep?', {
   Suggestion: writing('You kept this phrase in 3 reviews. Fold can stop flagging it across all sites on this Mac.') +
     line('“in order to”', '<button type="button" data-step="1">Always keep</button>') +

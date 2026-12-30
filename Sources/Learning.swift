@@ -5,7 +5,7 @@ struct EditExample: Identifiable {
   let path: String
   let date: Date
   let diff: String
-  static func collect(_ history: [Revision], site: Site) -> [EditExample] {
+  static func grouped(_ history: [Revision], site: Site) -> [Revision] {
     var groups = [Revision]()
     for r in history.reversed() where r.site == site.name {
       if let last = groups.last, let session = r.session, session == last.session, r.author == nil,
@@ -18,6 +18,10 @@ struct EditExample: Identifiable {
         groups.append(r)
       }
     }
+    return groups
+  }
+  static func collect(_ history: [Revision], site: Site) -> [EditExample] {
+    let groups = grouped(history, site: site)
     var examples = [EditExample]()
     for r in groups.reversed() where r.author == nil {
       let old = Post(r.path, r.before).body
