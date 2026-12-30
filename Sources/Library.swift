@@ -140,6 +140,35 @@ private struct LibrarySearch: NSViewRepresentable {
   }
 }
 
+// Keep one site's results in memory. Unchanged String storage is shared with
+// the library. Reopening the sidebar or saving a draft reuses prior counts.
+actor TellIndex {
+  private var cache = [String: (body: String, count: Int)]()
+  private var previousKept: Set<String>?
+
+  func scan(posts: [Post], site: Site, store: Store, dirty: Set<String>, kept: Set<String>?) throws -> [String:Int] {
+    if kept != previousKept { cache.removeAll(); previousKept = kept }
+    var counts = [String:Int]()
+    for post in posts {
+      try Task.checkCancellation()
+      var body = post.body
+      if dirty.contains(post.path), let draft = try? store.draft(site, post.path) {
+        body = Post(post.path, draft.text).body
+      }
+      if cache[post.path]?.body.utf8.elementsEqual(body.utf8) != true {
+        let hits = VoiceCleanup.filtered(VoiceCleanup.scan(body), in: body, keeping: kept)
+        cache[post.path] = (body, hits.count)
+      }
+      counts[post.path] = cache[post.path]?.count
+    }
+    cache = cache.filter { counts[$0.key] != nil }
+    return counts
+  }
+
+  // A count of phrases to review, never an authorship probability.
+  static func fill(_ count: Int) -> Double { count < 2 ? 0 : min(1, Double(count) / 8) }
+}
+
 struct LibraryList: View, Equatable {
   let m: Model
   let look: Look
@@ -148,7 +177,8 @@ struct LibraryList: View, Equatable {
   private struct Inputs: Equatable {
     let site: Site
     let sites: [Site]
-    let version, background: Int
+    let version, background, saved: Int
+    let style: HighlightStyle
     let selection: String?
     let names: [String: String]
     let query: String
@@ -162,6 +192,7 @@ struct LibraryList: View, Equatable {
     self.m = m
     self.look = look
     inputs = Inputs(site:m.site,sites:m.sites,version:m.libraryVersion,background:m.backgroundLibraryVersion,
+      saved:m.savedDraftVersion,style:m.highlightStyle,
       selection:m.selected?.path,names:m.siteNames,query:m.query,blogs:m.blogs,allSites:m.allSites,busy:m.busy,
       dirty:m.dirty,unpushed:m.unpushed,shelf:m.shelf)
   }
@@ -169,6 +200,21 @@ struct LibraryList: View, Equatable {
     lhs.m === rhs.m && lhs.look == rhs.look && lhs.inputs == rhs.inputs
   }
   @AppStorage("fold.library.mode") private var mode = LibraryMode.working
+  @AppStorage("fold.library.scanTells") private var scanTells = true
+  @State private var tellIndex = TellIndex()
+  @State private var tellCounts = [String:Int]()
+  @State private var ranked = false
+  private struct ScanKey: Equatable {
+    let site: Site
+    let version, saved: Int
+    let dirty: Set<String>
+    let kept: Set<String>?
+    let enabled: Bool
+  }
+  private var scanKey: ScanKey {
+    ScanKey(site: inputs.site, version: inputs.version, saved: inputs.saved, dirty: inputs.dirty,
+      kept: inputs.style.keptPhrases, enabled: scanTells && inputs.style.shows(.tells))
+  }
   @State private var collapsed = Set<String>()
   @State private var groups: [LibraryGroup] = []
   @State private var local: [LibraryItem] = []
@@ -238,7 +284,9 @@ struct LibraryList: View, Equatable {
     }
   }
   var body: some View {
-    VStack(spacing: 8) {
+    // Capture the result here so lazy rows refresh when the scan finishes.
+    let counts = tellCounts
+    return VStack(spacing: 8) {
       HStack(spacing: 8) {
         Image(systemName: "magnifyingglass").foregroundStyle(look.subtle)
         LibrarySearch(look: look, query: Binding(get:{ m.query },set:{ m.query = $0 }))
@@ -254,9 +302,14 @@ struct LibraryList: View, Equatable {
             Picker("View", selection: $mode) {
               ForEach(LibraryMode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }.pickerStyle(.inline)
+            Divider()
+            Toggle("Scan for AI tells", isOn: $scanTells)
+            if scanKey.enabled {
+              Toggle("Show only posts with AI tells", isOn: $ranked)
+            }
           } label: {
             HStack(spacing: 5) {
-              Text(mode.rawValue).font(.system(size: 12, weight: .semibold))
+              Text(ranked && scanKey.enabled ? "AI tells" : mode.rawValue).font(.system(size: 12, weight: .semibold))
               Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold))
             }.foregroundStyle(look.accent)
           }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
@@ -284,7 +337,17 @@ struct LibraryList: View, Equatable {
       }
       ScrollView {
         LazyVStack(alignment: .leading, spacing: 2) {
-          if m.allSites || !words.isEmpty { results }
+          if m.allSites || !words.isEmpty { results(counts) }
+          else if ranked && scanKey.enabled {
+            let rows = local.filter { (tellCounts[$0.path] ?? 0) > 0 && (!m.blogs || m.site.isArticle($0.path) || m.dirty.contains($0.path)) }
+              .sorted { tellCounts[$0.path, default: 0] > tellCounts[$1.path, default: 0] }
+            HStack {
+              Text(tellCounts.isEmpty && !local.isEmpty ? "Scanning…" : "\(rows.count) posts with AI tells")
+              Spacer()
+              Button("Clear") { ranked = false }.buttonStyle(.plain).foregroundStyle(look.accent)
+            }.font(.caption).padding(9)
+            ForEach(rows) { row in item(row, m.site, count: counts[row.path] ?? 0, full: false) }
+          }
           else if local.isEmpty && !m.busy { Text("No files").padding() }
           else {
             ForEach(groups) { group in
@@ -302,10 +365,10 @@ struct LibraryList: View, Equatable {
               if !collapsed.contains(group.id) {
                 ForEach(group.rows) { row in
                   if group.icon == "pin" {
-                    item(row, m.site, full: true)
+                    item(row, m.site, count: counts[row.path] ?? 0, full: true)
                       .dropDestination(for: String.self, action: pin) { targeted = $0 }
                   } else {
-                    item(row, m.site, full: group.icon == "circle.fill")
+                    item(row, m.site, count: counts[row.path] ?? 0, full: group.icon == "circle.fill")
                   }
                 }
               }
@@ -315,8 +378,16 @@ struct LibraryList: View, Equatable {
       }.id(!words.isEmpty ? "search" : m.allSites ? "all-sites" : mode.rawValue + m.site.folder)
     }
     .onAppear { resetGroups() }
-    .onChange(of: mode) { resetGroups() }
+    .onChange(of: mode) { ranked = false; resetGroups() }
+    .task(id: scanKey, priority: .utility) {
+      let key = scanKey
+      guard key.enabled else { tellCounts = [:]; ranked = false; return }
+      guard let counts = try? await tellIndex.scan(posts: m.posts, site: key.site, store: m.store,
+        dirty: key.dirty, kept: key.kept), !Task.isCancelled else { return }
+      if counts != tellCounts { tellCounts = counts }
+    }
     .onChange(of: m.site) { old, _ in
+      tellCounts = [:]
       others[old] = local
       token = UUID().uuidString
       resetGroups()
@@ -329,7 +400,7 @@ struct LibraryList: View, Equatable {
       await indexOthers()
     }
   }
-  @ViewBuilder private var results: some View {
+  @ViewBuilder private func results(_ counts: [String:Int]) -> some View {
     let terms = words
     let sites = m.allSites ? m.sites : [m.site] + m.sites.filter { $0 != m.site }
     let matches = sites.map { site in
@@ -352,7 +423,7 @@ struct LibraryList: View, Equatable {
           }.buttonStyle(.plain)
         } else { Text(m.displayName(site)).font(.caption.bold()).padding(9) }
         if !terms.isEmpty || !closedSites.contains(site) {
-          ForEach(matches[i]) { row in item(row, site, full: !terms.isEmpty) }
+          ForEach(matches[i]) { row in item(row, site, count: site == m.site ? counts[row.path] ?? 0 : 0, full: !terms.isEmpty) }
         }
       } else if failures.contains(site) {
         Text("Couldn’t search " + m.displayName(site)).font(.caption).padding(9)
@@ -381,10 +452,11 @@ struct LibraryList: View, Equatable {
     }.buttonStyle(.plain)
       .accessibilityValue(closed ? "Collapsed" : "Expanded")
   }
-  @ViewBuilder private func item(_ row: LibraryItem, _ site: Site, full: Bool) -> some View {
+  @ViewBuilder private func item(_ row: LibraryItem, _ site: Site, count: Int, full: Bool) -> some View {
     let here = site == m.site
     let active = here && row.path == m.selected?.path
     let pinned = m.shelf.pins.contains(row.path)
+    let detail = count > 0 ? "\(count) AI \(count == 1 ? "tell" : "tells") · ⌘K → Remove AI writing" : ""
     let button = Button {
       if here, let p = m.posts.first(where: { $0.path == row.path }) {
         if !site.isArticle(row.path) { m.blogs = false }
@@ -401,14 +473,26 @@ struct LibraryList: View, Equatable {
           .foregroundStyle(look.text).lineLimit(full || active ? nil : 2)
           .lineSpacing(2).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
         Spacer(minLength: 0)
+        if count >= 2 || (ranked && count > 0) {
+          Text(count.formatted()).font(.caption.monospacedDigit().weight(.medium))
+            .foregroundStyle(look.subtle).accessibilityLabel(detail)
+        }
         if here ? m.dirty.contains(row.path) : m.unpushed[site]?.contains(row.path) == true {
           Circle().fill(.blue).frame(width: 6, height: 6).accessibilityLabel("Draft")
         }
       }.padding(.horizontal, 10).padding(.vertical, 8)
+        .background(alignment: .leading) {
+          if count >= 2 {
+            GeometryReader { bounds in
+              Color(nsColor: inputs.style.color(.tells)).opacity(0.19)
+                .frame(width: bounds.size.width * TellIndex.fill(count))
+            }.clipShape(RoundedRectangle(cornerRadius: 7)).allowsHitTesting(false)
+          }
+        }
         .background(active ? look.selection : .clear, in: RoundedRectangle(cornerRadius: 7))
         .contentShape(Rectangle())
     }.buttonStyle(.plain)
-      .help([row.displayDate, row.title, row.path].filter { !$0.isEmpty }.joined(separator: "\n"))
+      .help([row.displayDate, row.title, detail, row.path].filter { !$0.isEmpty }.joined(separator: "\n"))
       .draggable(here ? token + row.path : row.path) { Text(row.title).padding(8) }
     if here {
       button.modifier(PinMenu(look:look, pinned:pinned, openTab: {

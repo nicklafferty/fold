@@ -2,7 +2,7 @@ fetch('https://api.github.com/repos/nicklafferty/fold/releases/latest', {referre
   .then(response => response.ok ? response.json() : null)
   .then(release => {
     if (!release || !/^v\d+\.\d+\.\d+$/.test(release.tag_name)) return
-    if (release.tag_name.localeCompare('v0.9.3', 'en', {numeric:true}) < 0) return
+    if (release.tag_name.localeCompare('v0.9.4', 'en', {numeric:true}) < 0) return
     const zip = release.assets.find(asset => asset.name === 'Fold.zip' && asset.state === 'uploaded')
     if (!zip) return
     for (const link of document.querySelectorAll('a.cta:not(.purchase)')) {

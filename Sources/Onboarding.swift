@@ -38,6 +38,7 @@ struct Onboarding: View {
   @State var picked: ArticleHit?
   @State private var bufferSetup = false
   @State private var bufferCount = 0
+  @AppStorage("fold.library.scanTells") private var scanTells = true
   @State var localSetup = false
   @State var jevSetup = false
   @State var profileReady = false
@@ -230,9 +231,15 @@ struct Onboarding: View {
   }
   @ViewBuilder var tools: some View {
     headline("Optional tools")
-    Text("You can set these up later.").foregroundStyle(look.subtle)
+    let seconds = max(1, Int(ceil(Double(counts.reduce(0,+)) / 150_000)))
+    Toggle(isOn: $scanTells) {
+      VStack(alignment: .leading, spacing: 5) {
+        Text("Scan for common AI tells").font(.headline)
+        hint("Flag stock phrases in the sidebar. About \(seconds) \(seconds == 1 ? "second" : "seconds") on this Mac for \(posts.count) files. Runs in the background.")
+      }.multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
+    }.toggleStyle(.switch).frame(width: 480)
     VStack(spacing: 18) {
-      tool("Review on your Mac", "Decider checks your writing locally. The model download is 5.8 GB.", "Decider…") { localSetup = true }
+      tool("Check edits with Perplexity Decider", "Check whether edits keep your meaning. Optional 5.8 GB download.", "Set up…") { localSetup = true }
       Divider()
       tool("Write in your voice", "Build a voice profile from posts you choose.", profileReady ? "Edit profile…" : "Set up…") {
         prepare(posts)

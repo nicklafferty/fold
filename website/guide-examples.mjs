@@ -68,7 +68,13 @@ set('content-folders', 'Content folders', {
     line('☑ content/pages/', '6') +
     line('Library', '54 files'),
 })
+const tellRow = (title, count) =>
+  `<div class="sample-row tell-row" style="--fill:${count < 2 ? 0 : Math.min(100, count * 12.5)}%"><span>${title}</span><span>${count || ''}</span></div>`
 set('browse-library', 'Library', {
+  Sidebar: line('Working Set ⌄', 'Blog') + tellRow('Our first site audit', 2) +
+    tellRow('My first week writing', 0) + tellRow('Finding broken links', 6) + tellRow('Launch notes', 0),
+  'AI tells': line('Show only posts with AI tells', '3 posts') + tellRow('Finding broken links', 6) +
+    tellRow('Our first site audit', 2) + tellRow('Launch notes', 1),
   'Topic Folders':
     line('⌄  AI research', '2') +
     line(post) +
@@ -90,7 +96,12 @@ set('commands', 'Command palette', {
   '⌘K':
     quote('⌕  Search commands, titles or URLs…') +
     line('Ask AI about this post', '↵') +
+    line('Remove AI writing') +
+    line('Review &amp; Polish') +
+    line('What would I cut?') +
+    line('Social posts') +
     line('Model scorecard') +
+    line('Change theme') +
     line('Open Split', '⌘]'),
   Search: quote('⌕  embed') + line('Embed tweet', '↵') + line('Embed YouTube video') + line('Embed Spotify episode'),
   'Embed tweet': quote('https://x.com/davidsenra/status/2137652617824305626') +

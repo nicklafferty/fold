@@ -41,6 +41,11 @@
   padding: 4px 0;
   flex-wrap: nowrap;
 }
+.sample-row.tell-row {
+  padding: 8px 10px;
+  border-radius: 7px;
+  background: linear-gradient(to right, color-mix(in srgb, var(--tells, #ff9292) 19%, transparent) var(--fill), transparent var(--fill));
+}
 .sample-row span:last-child {
   color: var(--focus);
   text-align: right;

@@ -112,6 +112,7 @@ enum Mode: String, CaseIterable {
     didSet { libraryVersion &+= 1; articleIndex[site] = nil }
   }
   private(set) var libraryVersion = 0
+  private(set) var savedDraftVersion = 0
   @Published var shelf = Shelf()
   func updateShelf(_ next: Shelf) {
     guard next != shelf else { return }
@@ -529,6 +530,7 @@ enum Mode: String, CaseIterable {
         if let i = articleIndex[site]?.firstIndex(where: { $0.path == p.path }) {
           articleIndex[site]?[i] = ArticleHit(post,site:site)
         }
+        if lastSavedText != draft.text { savedDraftVersion &+= 1 }
         lastSavedText = draft.text
         if record || status == "Editing" {
           let log = ReviewLog.load(store,site)

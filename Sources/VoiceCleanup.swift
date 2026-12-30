@@ -317,13 +317,58 @@ struct VoiceCleanupSheet: View {
     }.font(.system(size: 15)).padding(16).background(look.rail, in: RoundedRectangle(cornerRadius: 12))
   }
 
+  static let examples = [
+    ("Generic openings", "In today’s fast-paced world,"),
+    ("Vague sources", "Research shows"),
+    ("Inflated claims", "A game-changer"),
+    ("Extra words", "In order to"),
+  ]
+
+  private var summary: some View {
+    let words = plan.body.split(whereSeparator: { $0.isWhitespace }).count
+    return VStack(alignment: .leading, spacing: 18) {
+      HStack(spacing: 12) {
+        Image(systemName: words == 0 ? "doc.text" : "checkmark.circle.fill")
+          .font(.system(size: 32)).foregroundStyle(look.accent).accessibilityHidden(true)
+        VStack(alignment: .leading, spacing: 4) {
+          Text(words == 0 ? "Start with a draft" : "No AI tells to review").font(.title2.bold())
+          Text(words == 0 ? "Add some text to check your writing." :
+            "Scanned locally · \(words.formatted()) \(words == 1 ? "word" : "words") in this draft")
+            .foregroundStyle(look.subtle)
+        }
+      }
+      VStack(alignment: .leading, spacing: 10) {
+        Text("Examples Fold checks for").font(.headline)
+        ForEach(Self.examples, id: \.0) { category, example in
+          HStack {
+            Text(category).foregroundStyle(look.subtle)
+            Spacer()
+            Text("“\(example)”")
+          }
+        }
+      }.padding(16).background(look.rail, in: RoundedRectangle(cornerRadius: 10))
+      Text(message.isEmpty ? "Fold skips quotes, code and links. Other highlights, like long sentences, are separate." : message)
+        .foregroundStyle(look.subtle).fixedSize(horizontal: false, vertical: true)
+      HStack {
+        Spacer()
+        Button("Done") { dismiss() }.buttonStyle(.foldPrimary).keyboardShortcut(.defaultAction)
+      }
+    }.padding(24).frame(width: 480).background(look.canvas).foregroundStyle(look.text)
+      .onExitCommand { dismiss() }
+  }
+
   var body: some View {
+    if plan.lines.isEmpty {
+      summary
+    } else {
+      review
+    }
+  }
+
+  private var review: some View {
     VStack(alignment: .leading, spacing: 14) {
       Text("Remove AI tells").font(.title.bold())
-      if plan.lines.isEmpty {
-        ContentUnavailableView("No stock phrases found", systemImage: "checkmark.circle",
-          description: Text("Fold checks for common English writing patterns."))
-      } else {
+      Group {
         Text("Edit the suggestions or uncheck any you want to keep. Only checked changes go into your draft.")
           .foregroundStyle(look.subtle).fixedSize(horizontal: false, vertical: true)
         ScrollView {
@@ -335,12 +380,12 @@ struct VoiceCleanupSheet: View {
       if !message.isEmpty { Text(message).foregroundStyle(look.subtle) }
       Divider()
       HStack {
-        Button(plan.lines.isEmpty ? "Done" : "Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+        Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
         Spacer()
         if checking {
           ProgressView().controlSize(.small)
           Text("Checking \(checked) of \(selected.count)…")
-        } else if !plan.lines.isEmpty {
+        } else {
           if Decider.port(m.site) != nil {
             Button("Check with Decider") { checking = true }.disabled(selected.isEmpty)
               .help("Check selected changes on this Mac. Set aside edits that might change the meaning.")
@@ -353,7 +398,7 @@ struct VoiceCleanupSheet: View {
       }
     }.padding(22).buttonStyle(.foldSecondary).tint(look.accent)
       .frame(width: min(720, (NSScreen.main?.visibleFrame.width ?? 900) - 80),
-             height: plan.lines.isEmpty ? 290 : min(620, (NSScreen.main?.visibleFrame.height ?? 840) - 120))
+             height: min(620, (NSScreen.main?.visibleFrame.height ?? 840) - 120))
       .background(look.canvas).foregroundStyle(look.text)
       .task(id: checking) {
         guard checking, let port = Decider.port(m.site) else { return }

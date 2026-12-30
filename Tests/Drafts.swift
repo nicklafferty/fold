@@ -76,6 +76,26 @@ import Synchronization
     precondition(m.showSettings && m.settingsTab == .highlights)
     print("Highlight palettes, visibility, custom colors, persistence and settings shortcut passed")
   }
+  @MainActor static func checkTellIndex() async throws {
+    for (_, example) in VoiceCleanupSheet.examples {
+      precondition(!VoiceCleanup.scan(example + " we write.").isEmpty, example)
+    }
+    let index = TellIndex()
+    let samplePost = Post("blog/one.md", "In conclusion, we utilize tools in order to write.")
+    let scanStore = Store(root: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
+    func matches(_ posts: [Post], kept: Set<String>? = nil, dirty: Set<String> = []) async throws -> Int? {
+      try await index.scan(posts: posts, site: Site.all[0], store: scanStore, dirty: dirty, kept: kept)[samplePost.path]
+    }
+    let initial = try await matches([samplePost])
+    let filtered = try await matches([samplePost], kept: ["utilize"])
+    let changedPost = try await matches([Post(samplePost.path, "We write.")])
+    try scanStore.save(Draft(base: samplePost.text, text: "We utilize tools."), Site.all[0].folder + "/" + samplePost.path + ".json")
+    let localCount = try await matches([samplePost], dirty: [samplePost.path])
+    try FileManager.default.removeItem(at: scanStore.root)
+    precondition(initial == 3 && filtered == 2 && changedPost == 0 && localCount == 1)
+    precondition(TellIndex.fill(1) == 0 && TellIndex.fill(2) == 0.25 && TellIndex.fill(10) == 1)
+  }
+
   @MainActor static func main() async throws {
     let pages = SettingsGroup.allCases.flatMap(\.pages)
     precondition(Set(pages) == Set(WritingTab.allCases) && pages.count == WritingTab.allCases.count)
@@ -83,6 +103,7 @@ import Synchronization
       precondition(!group.pages.isEmpty && group.pages.allSatisfy { $0.group == group })
     }
     checkHighlights()
+    try await checkTellIndex()
     let sampleVoice = "It’s worth noting that we utilize 42 tools in order to ship. In conclusion, we delve into costs.\r\n\r\n🐈 Experts agree this is a game-changer.\r\n"
     let voiceScan = Analysis(sampleVoice)
     let plan = VoiceCleanup(session: UUID(), body: sampleVoice, hits: voiceScan.tells)

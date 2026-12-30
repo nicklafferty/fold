@@ -108,7 +108,7 @@ import WebKit
       try await Task.sleep(for: .milliseconds(600))
     }
     if key == "setup-search-posts" {
-      // Down twice then up must leave Model scorecard highlighted while search has focus.
+      // Down twice then up must leave Remove AI writing highlighted while search has focus.
       for code: UInt16 in [125, 125, 126] {
         let arrow = code == 125 ? "\u{F701}" : "\u{F700}"
         guard let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [.function, .numericPad],
@@ -451,8 +451,13 @@ import WebKit
     sampleEditor.open(voiceExample)
     sampleEditor.sidebar = false
     try await render("voice-highlights", "Spot AI tells", Desk(m: sampleEditor), 1050, 620, look: .paper)
+    sampleEditor.site = site
+    sampleEditor.posts = [voiceExample, Post(site.root + "blog/audit.md", "---\ntitle: Our first site audit\n---\nWe utilize tools in order to write."), p]
+    try await render("library-tells", "Find posts with AI tells", LibraryList(m: sampleEditor, look: .paper), 276, 410, look: .paper)
     let cleanup = VoiceCleanup(session: m.session, body: generic, hits: VoiceCleanup.scan(generic))
     try await render("voice-cleanup", "Review AI tells", VoiceCleanupSheet(m: m, look: .midnight, plan: cleanup), 720, 620)
+    let clean = VoiceCleanup(session: m.session, body: "I checked the links.", hits: [])
+    try await render("voice-clean", "No AI tells", VoiceCleanupSheet(m: m, look: .paper, plan: clean), 480, 340, look: .paper)
     m.highlightStyle.colors = HighlightPalette.snow.colors
     m.highlightStyle.hidden.insert(Mark.passive.rawValue)
     try await desk("write-timber", "Hide passive voice and use Snowy Timber")

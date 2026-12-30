@@ -448,11 +448,14 @@ import SwiftUI
     try check("Palette • save before opening another post",jumpModel.selected?.path == guide.path && savedJump?.text.hasSuffix(" Saved.") == true)
     try model.store.save(Draft(base:post.text,text:post.text),jumpModel.site.folder + "/" + post.path + ".json")
     var search = CommandSearch()
-    for (query, action) in [("model", DeskAction.scorecard), ("console search", .searchConsole), ("docs", .docs)] {
+    let firstActions = [DeskAction.chat, .cleanup, .polish, .reviewCut, .distribute].map(CommandSearch.Result.command)
+    try check("Writing commands lead the palette", search.rows.starts(with: firstActions))
+    for (query, action) in [("remove ai writing", DeskAction.cleanup), ("review and polish", .polish), ("model", .scorecard), ("console search", .searchConsole), ("docs", .docs)] {
       search.query = query
       try check("Filter palette by words " + query, search.rows == [.command(action)])
     }
     search.query = ""
+    try check("Clearing search restores writing commands", search.rows.starts(with: firstActions))
     let host = NSHostingView(rootView: CommandPalette(look: .midnight) { result in
       search.query = result?.rawValue ?? "dismissed"
     })

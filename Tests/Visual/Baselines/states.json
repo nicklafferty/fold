@@ -236,8 +236,18 @@
   },
   {
     "flow" : "Write and revise",
+    "id" : "library-tells",
+    "title" : "Find posts with AI tells"
+  },
+  {
+    "flow" : "Write and revise",
     "id" : "voice-cleanup",
     "title" : "Review AI tells"
+  },
+  {
+    "flow" : "Write and revise",
+    "id" : "voice-clean",
+    "title" : "No AI tells"
   },
   {
     "flow" : "Write and revise",

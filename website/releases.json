@@ -1,4 +1,10 @@
 [
+  ["0.9.4", "2026-12-30", "Find AI tells across your library", [
+    "Fold scans your active site in the background on your Mac. A tint behind each title starts at two matches and fills the row at eight. The number counts phrases, including repeats.",
+    "Open the sidebar view menu and choose Show only posts with AI tells. Fold lists every matching post, including those with a single phrase, highest count first.",
+    "Press ⌘K in a post with no text selected. Remove AI writing now sits just below Ask AI about this post, followed by Review & Polish, What would I cut? and Social posts.",
+    "When there’s nothing to review, Fold shows the draft’s word count and examples of the phrases it checks. You can turn off the sidebar scan during setup or in the sidebar view menu."
+  ], "browse-library", ["ai-tells", "browse-library", "commands", "install-fold"]],
   ["0.9.3", "2026-12-30", "Remove AI tells in one pass", [
     "Turn on Highlights in Write or Split to spot stock phrases, vague sources and inflated claims. Click the AI tells count to jump to the next phrase.",
     "Choose Remove AI tells in the footer or press ⌘K and search for it. Edit the suggestions, uncheck lines you want to keep and apply the rest together. Press ⌘Z once to undo the batch.",
