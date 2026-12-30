@@ -15,7 +15,7 @@ const escape = (s) =>
     .replaceAll('"', '&quot;')
 const inline = (s) =>
   escape(s)
-    .replace(/\[([^\]\n]+)\]\((https:\/\/console\.cloud\.google\.com\/[a-zA-Z0-9./_-]+)\)/g, '<a href="$2">$1</a>')
+    .replace(/\[([^\]\n]+)\]\((https:\/\/(?:console\.cloud\.google\.com\/[a-zA-Z0-9./_-]+|publish\.buffer\.com\/settings\/api))\)/g, '<a href="$2">$1</a>')
     .replace(/`([^`]+)`/g, '<code>$1</code>')
     .replace(/(⇧?⌘(?:Return|[\w,.[\]]|[0-9]))/g, '<kbd>$1</kbd>')
 const sections = {

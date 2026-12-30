@@ -369,10 +369,26 @@
     link.click()
     setTimeout(() => URL.revokeObjectURL(link.href), 3000)
   }
+  // Safari resizes the visual viewport independently of CSS viewport units.
+  const viewport = window.visualViewport
+  function fitSearch() {
+    if (!modal.open || !$('.finder', modal) || !viewport) return
+    modal.style.setProperty('--keyboard-height', viewport.height + 'px')
+    modal.style.setProperty('--keyboard-top', viewport.offsetTop + 'px')
+  }
   function popup(name, ...children) {
     $('.top strong', modal).textContent = name
     inside.replaceChildren(...children)
     if (!modal.open) modal.showModal()
+    if (viewport && $('.finder', modal)) {
+      fitSearch()
+      viewport.addEventListener('resize', fitSearch)
+      viewport.addEventListener('scroll', fitSearch)
+      modal.addEventListener('close', () => {
+        viewport.removeEventListener('resize', fitSearch)
+        viewport.removeEventListener('scroll', fitSearch)
+      }, { once: true })
+    }
   }
   function replace(start, end, value) {
     change(src.value.slice(0, start) + value + src.value.slice(end))
@@ -903,6 +919,7 @@
           (index + (e.key === 'ArrowUp' ? -1 : 1) + hits.children.length) %
           hits.children.length
         mark()
+        hits.children[index]?.scrollIntoView({block: 'nearest'})
       }
     }
     list()
