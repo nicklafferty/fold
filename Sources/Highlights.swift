@@ -92,6 +92,7 @@ struct HighlightStyle: Codable, Equatable {
 struct HighlightSettings: View {
   @Binding var style: HighlightStyle
   let look: Look
+  let model: Model
   var postPhrases: () -> Set<String> = { [] }
   @State private var current = Set<String>()
   @State private var managing = false
@@ -160,7 +161,7 @@ struct HighlightSettings: View {
                 current = postPhrases()
                 managing = true
               }.buttonStyle(.foldSecondary)
-                .sheet(isPresented: $managing) { TellPreferences(style: $style, look: look, current: current) }
+                .sheet(isPresented: $managing) { TellPreferences(style: $style, look: look, current: current, model: model) }
             }
             if mark == .long { Text("25+ words").font(.callout).foregroundStyle(look.subtle) }
             Spacer()
@@ -190,6 +191,8 @@ struct TellPreferences: View {
   let look: Look
   @Environment(\.dismiss) private var dismiss
   var current = Set<String>()
+  var model: Model?
+  @State private var showingLearned = false
   @State private var query = ""
   @State private var tab = Tab.common
   private enum Tab: String, CaseIterable {
@@ -227,6 +230,11 @@ struct TellPreferences: View {
       HStack {
         Text("AI tells").font(.title2.bold())
         Spacer()
+        Button("What Fold has learned") { showingLearned = true }
+          .buttonStyle(.foldSecondary)
+          .sheet(isPresented: $showingLearned) {
+            if let model { LearnedHistory(model: model, look: look, style: $style) }
+          }
         Button("Done") { dismiss() }.buttonStyle(.foldSecondary).keyboardShortcut(.cancelAction)
       }
       Picker("Phrases", selection: $tab) {

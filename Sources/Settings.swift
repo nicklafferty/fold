@@ -314,7 +314,7 @@ struct WritingSettings: View {
         case .shortcuts: ShortcutList(look: look, sites: m.sites, names: m.siteNames)
         case .appearance: AppearancePage(look: $look)
         case .highlights:
-          HighlightSettings(style: $m.highlightStyle, look: look) {
+          HighlightSettings(style: $m.highlightStyle, look: look, model: m) {
             let text = m.analyzed as NSString
             return Set(m.stats.tells.map { VoiceCleanup.phrase(text.substring(with: $0.range)) })
           }

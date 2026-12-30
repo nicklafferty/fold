@@ -825,6 +825,13 @@ import WebKit
 
     }
     try await render("settings-tells", "Manage AI tells", TellPreferences(style: .constant(HighlightStyle()), look: .paper, current: ["research shows", "utilize"]), 510, 490, look: .paper)
+    let directExample = PhraseLearning.Example(site: "Field notes", path: "notes.md", direct: true)
+    let broader = PhraseLearning.Example(site: "Field notes", path: "report.md", direct: false)
+    try await render("settings-phrase-history", "What Fold has learned", LearnedPhrases(look: .paper, patterns: [
+      .init(phrase: "actually", examples: [directExample, directExample, broader]),
+      .init(phrase: "by my reckoning", examples: [directExample, directExample]),
+      .init(phrase: "end up", examples: [broader, broader]),
+    ], resolve: { _, _ in }), 590, 540, look: .paper)
     m.highlightStyle.colors = HighlightPalette.beach.colors
     try await render("settings-beach", "Beach Umbrella", WritingSettings.fixture(m,.highlights,""),812,572)
     m.highlightStyle.hidden.insert(Mark.filler.rawValue)

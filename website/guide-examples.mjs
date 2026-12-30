@@ -457,6 +457,21 @@ set('learn-cuts', 'Flag “by my reckoning” next time?', {
   Dismissed: writing('By my reckoning, we saved six hours.') +
     line('Suggestion dismissed', 'No new check') + '<button type="button" data-step="0">Try again</button>',
 })
+// Keep the original 0.9.8 demo in the release archive.
+export const originalCuts = scenes['learn-cuts']
+set('learn-cuts', 'What Fold has learned', {
+  Patterns: line('<strong>Frequent cuts</strong>', '') +
+    line('basically', '<button type="button" data-step="1">3 sessions · 2 direct edits ↗</button>') +
+    line('<strong>Emerging patterns</strong>', '') + line('as it happens', '2 sessions · 2 direct edits'),
+  Posts: writing('You cut “basically” in three sessions.') +
+    line('Field notes · launch.md', 'Direct edit') + line('Newsletter · april.md', 'Direct edit') +
+    line('Field notes · recap.md', 'Larger cut') +
+    '<button type="button" data-step="3">Dismiss</button> <button type="button" data-step="2">Add to My phrases</button>',
+  Added: writing('We <mark>basically</mark> rebuilt the site in a week.') +
+    line('My phrases', 'basically') + '<button type="button" data-step="0">Try again</button>',
+  Dismissed: writing('Fold won’t suggest “basically” again. You can still add it in My phrases.') +
+    '<button type="button" data-step="0">Try again</button>',
+})
 set('always-keep', 'Add to Always keep?', {
   Suggestion: writing('You kept this phrase in 3 reviews. Fold can stop flagging it across all sites on this Mac.') +
     line('“in order to”', '<button type="button" data-step="1">Always keep</button>') +

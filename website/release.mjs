@@ -1,4 +1,4 @@
-import scenes, {manualUpdate, oneClick, onboarding} from './guide-examples.mjs'
+import scenes, {originalCuts, manualUpdate, oneClick, onboarding} from './guide-examples.mjs'
 import {checkPreviews} from './previews.mjs'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
@@ -23,6 +23,7 @@ function gallery(v, shots) {
   if (v.localeCompare('0.6.4','en',{numeric:true}) < 0 || shots === 'no-ui') return ''
   if (shots === 'updates') return manualUpdate
   if (shots === 'one-click') return oneClick
+  if (v === '0.9.8' && shots === 'learn-cuts') return originalCuts
   if (shots === 'learn-cuts' || shots === 'always-keep' || shots === 'highlight-rules' || shots === 'browse-library' || shots === 'ai-tells' || shots === 'activate-fold' || shots === 'social-posts' || shots === 'rewrite-post' || shots === 'editor-tabs' || shots === 'search-console' || shots === 'site-maintenance' || shots === 'maintenance-chat') return scenes[shots]
   if (shots === 'restart') return scenes['install-fold']
   if (shots === 'insert-embed') return scenes.commands

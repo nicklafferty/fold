@@ -766,6 +766,11 @@
   },
   {
     "flow" : "Configure writing",
+    "id" : "settings-phrase-history",
+    "title" : "What Fold has learned"
+  },
+  {
+    "flow" : "Configure writing",
     "id" : "settings-beach",
     "title" : "Beach Umbrella"
   },

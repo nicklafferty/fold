@@ -105,11 +105,9 @@ struct VoiceCleanup: Identifiable, Sendable {
     return try? NSRegularExpression(pattern: "(" + custom + ")|" + matcher.pattern, options: matcher.options)
   }
 
-  static func scan(_ body: String, custom: NSRegularExpression? = nil) -> [Hit] {
+  static func protectedRanges(_ body: String) -> [NSRange] {
     let text = body as NSString
     let full = NSRange(location: 0, length: text.length)
-    let matches = (custom ?? matcher).matches(in: body, range: full)
-    guard !matches.isEmpty else { return [] }
     var skip = protected.matches(in: body, range: full).map(\.range)
     var open: (String, Int)?
     for match in fence.matches(in: body, range: full) {
@@ -123,6 +121,15 @@ struct VoiceCleanup: Identifiable, Sendable {
     }
     if let (_, offset) = open { skip.append(NSRange(location: offset, length: text.length - offset)) }
     skip.sort { $0.location < $1.location }
+    return skip
+  }
+
+  static func scan(_ body: String, custom: NSRegularExpression? = nil, excluding ranges: [NSRange]? = nil) -> [Hit] {
+    let text = body as NSString
+    let full = NSRange(location: 0, length: text.length)
+    let matches = (custom ?? matcher).matches(in: body, range: full)
+    guard !matches.isEmpty else { return [] }
+    let skip = ranges ?? protectedRanges(body)
     var cursor = 0
     return matches.compactMap { match in
       let range = match.range
@@ -331,7 +338,8 @@ struct VoiceCleanupSheet: View {
   @State private var edits: [Int: String]
   @State private var customized = Set<Int>()
   @State private var suggestions = [String]()
-  @State private var learned: String?
+  @State private var patterns = [PhraseLearning.Pattern]()
+  @State private var browsing = false
   @State private var manualSkips = Set<Int>()
   @State private var held = Set<Int>()
   @State private var checking = false
@@ -462,7 +470,7 @@ struct VoiceCleanupSheet: View {
             .foregroundStyle(look.subtle)
         }
       }
-      if learned != nil {
+      if patterns.contains(where: { $0.direct > 0 }) {
         learnedCard
       } else {
         VStack(alignment: .leading, spacing: 10) {
@@ -487,26 +495,35 @@ struct VoiceCleanupSheet: View {
       .onExitCommand { dismiss() }
   }
 
+  private func resolve(_ pattern: PhraseLearning.Pattern, add: Bool) {
+    let phrase = pattern.phrase
+    PhraseLearning().dismiss(phrase)
+    patterns.removeAll { $0.id == phrase }
+    guard add else { return }
+    m.highlightStyle.setCustom(phrase, true)
+    let hits = VoiceCleanup.scan(plan.body, custom: VoiceCleanup.customMatcher(m.highlightStyle.customPhrases))
+    plan = VoiceCleanup(session: plan.session, body: plan.body,
+      hits: VoiceCleanup.filtered(hits, in: plan.body, keeping: m.highlightStyle.keptPhrases))
+    message = "Added “\(phrase)” to My phrases. You can remove it in Settings → Highlights."
+  }
+
   @ViewBuilder private var learnedCard: some View {
-    if let phrase = learned {
+    if let pattern = patterns.first(where: { $0.direct > 0 }) {
+      let phrase = pattern.phrase
       VStack(alignment: .leading, spacing: 8) {
         Text("Flag “\(phrase)” next time?").font(.headline)
-        Text("You cut or rewrote this in at least \(TellHistory.threshold) editing sessions on this site. Add it to AI tells across all sites on this Mac?")
+        Text("You cut this in \(pattern.count) sessions, including \(pattern.direct) direct \(pattern.direct == 1 ? "edit" : "edits"). Add it to AI tells across all sites on this Mac?")
           .foregroundStyle(look.subtle).fixedSize(horizontal: false, vertical: true)
         HStack {
           Button("Add to My phrases") {
-            m.highlightStyle.setCustom(phrase, true)
-            PhraseLearning().dismiss(phrase)
-            learned = nil
-            let hits = VoiceCleanup.scan(plan.body, custom: VoiceCleanup.customMatcher(m.highlightStyle.customPhrases))
-            plan = VoiceCleanup(session: plan.session, body: plan.body,
-              hits: VoiceCleanup.filtered(hits, in: plan.body, keeping: m.highlightStyle.keptPhrases))
-            message = "Added “\(phrase)” to My phrases. You can remove it in Settings → Highlights."
+            resolve(pattern, add: true)
           }.buttonStyle(.foldPrimary)
           Button("Don’t suggest again") {
-            PhraseLearning().dismiss(phrase)
-            learned = nil
+            resolve(pattern, add: false)
           }.buttonStyle(.foldSecondary)
+          if patterns.count > 1 {
+            Button("See all (\(patterns.count))") { browsing = true }.buttonStyle(.foldSecondary)
+          }
         }
       }.frame(maxWidth: .infinity, alignment: .leading).padding(14)
         .background(look.rail, in: RoundedRectangle(cornerRadius: 10))
@@ -517,14 +534,11 @@ struct VoiceCleanupSheet: View {
   var body: some View {
     content.task {
       let store = m.store, site = m.site, style = m.highlightStyle
-      let current = m.revision
-      let candidate = await Task.detached(priority: .utility) {
-        var history = (try? PhraseLearning.recent(store)) ?? []
-        if current.before != current.after { history.insert(current, at: 0) }
-        return PhraseLearning().suggestion(history, site: site, style: style)
-      }.value
+      let patterns = try? await PhraseLearning.scan(store: store, sites: m.sites, current: m.revision, style: style)
       guard !Task.isCancelled, m.site == site, m.highlightStyle == style else { return }
-      learned = candidate
+      self.patterns = patterns ?? []
+    }.sheet(isPresented: $browsing) {
+      LearnedPhrases(look: look, patterns: patterns, resolve: resolve)
     }
   }
 

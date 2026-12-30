@@ -101,11 +101,11 @@ import Synchronization
     let third = edit("We saved, by my reckoning, hours.", "We saved hours.")
     let phrase = "by my reckoning"
     func suggestion(_ history: [Revision], _ style: HighlightStyle = HighlightStyle()) -> String? {
-      learning.suggestion(history, site: site, style: style)
+      learning.patterns(history, sites: [site], style: style).first?.phrase
     }
     var ai = third
     ai.author = "AI"
-    precondition(suggestion([cut, cut, rewrite, ai]) == nil)
+    precondition(suggestion([cut, cut, ai]) == nil)
     for r in [cut,rewrite,third] { try store.appendRevision(r) }
     let history = try PhraseLearning.recent(store)
     precondition(suggestion(history) == phrase)
@@ -121,12 +121,22 @@ import Synchronization
       precondition(PhraseLearning.cuts(edit(sample, changed)).isEmpty)
     }
     let undo = Revision(time: Date(), site: site.name, path: cut.path, before: cut.after, after: cut.before, session: cut.session)
-    precondition(suggestion([undo, cut, rewrite, third]) == nil)
-    precondition(PhraseLearning.cuts(edit("By my reckoning.\nWe won.", "We won.")) == [phrase])
+    precondition(suggestion([undo, cut, rewrite]) == nil)
+    precondition(PhraseLearning.cuts(edit("By my reckoning.\nWe won.", "We won."))[phrase] == true)
     precondition(PhraseLearning.cuts(edit("In conclusion, we won.", "We won.")).isEmpty)
     precondition(PhraseLearning.cuts(edit("By my reckoning we won.", "We won by my reckoning.")).isEmpty)
+    let first = edit("We actually met Tuesday. I wrote a short note.", "We met Tuesday. I sent a much longer note.")
+    let other = Site.all[1]
+    let second = Revision(time: Date(), site: other.name, path: "other.md", before: "She actually wrote it.", after: "She wrote it.", session: UUID())
+    precondition(suggestion([first,second]) == nil)
+    let combined = learning.patterns([first,first,second], sites: [site,other], style: style)
+    precondition(combined.first?.phrase == "actually" && combined.first?.count == 2 && combined.first?.direct == 2)
+    let broad = edit("We found the little hidden detail before lunch.", "We found it before lunch.")
+    let another = edit("His hidden detail took hours to find.", "His note took hours to find.")
+    precondition(learning.patterns([broad,another], sites: [site], style: style).first?.phrase == "hidden detail")
+    precondition(PhraseLearning.cuts(edit("~~~\nWe actually wrote.\n~~~", "~~~\nWe wrote.\n~~~")).isEmpty)
     learning.dismiss(phrase)
-    precondition(PhraseLearning(defaults).suggestion(history, site: site, style: HighlightStyle()) == nil)
+    precondition(PhraseLearning(defaults).patterns(history, sites: [site], style: HighlightStyle()).isEmpty)
   }
 
   static func checkTellHistory() {

@@ -1,4 +1,9 @@
 [
+  ["0.9.9", "2026-12-30", "See what Fold has learned from your edits", [
+    "Fold now spots single words and short phrases you cut or rewrite across connected sites. Patterns appear after two editing sessions, even if the edits happened before this update.",
+    "Open Settings → Highlights → Manage phrases → What Fold has learned. Expand a row to see the source posts. Fold separates direct edits from words that disappeared with a larger passage.",
+    "Choose Add to My phrases to flag a habit in future drafts, or Dismiss to hide the suggestion. Fold checks recent revisions on your Mac. Your drafts stay unchanged."
+  ], "learn-cuts", ["learn-cuts", "ai-tells", "highlight-rules", "always-keep"]],
   ["0.9.8", "2026-12-30", "AI tells learn what you cut and what you keep", [
     "Cut or rewrite the same phrase in three editing sessions on one site. Open Remove AI writing in ⌘K and Fold can suggest adding it to My phrases, even when your current post has no AI tells.",
     "Choose Add to My phrases to flag it across sites on this Mac, or Don’t suggest again to dismiss it. Fold checks recent edits locally and leaves the wording to you.",
