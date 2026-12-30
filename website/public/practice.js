@@ -61,3 +61,16 @@ for (const scene of document.querySelectorAll('.practice')) {
       }),
   )
 }
+
+for (const preview of document.querySelectorAll('.tell-preview')) {
+  const button = preview.querySelector('button')
+  const show = open => button.setAttribute('aria-expanded', String(open))
+  preview.onpointerenter = event => { if (event.pointerType === 'mouse') show(true) }
+  preview.onpointerleave = event => { if (event.pointerType === 'mouse') show(false) }
+  button.onclick = () => {
+    button.focus({preventScroll: true})
+    show(button.getAttribute('aria-expanded') !== 'true')
+  }
+  button.onblur = () => show(false)
+  button.onkeydown = event => { if (event.key === 'Escape') show(false) }
+}

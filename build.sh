@@ -1,7 +1,7 @@
 #!/bin/bash
 set -eu
 cd "$(dirname "$0")"
-VERSION=${VERSION:-0.9.4}
+VERSION=${VERSION:-0.9.5}
 [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
 if [[ -f website/previews.mjs ]]; then node website/previews.mjs --write; fi
 if [[ -f website/docs.mjs ]]; then node website/docs.mjs; fi

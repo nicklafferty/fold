@@ -1,4 +1,9 @@
 [
+  ["0.9.5", "2026-12-30", "See which phrases Fold found", [
+    "Hover over the AI tells count beside a post to see the first eight distinct phrases in reading order. A ×2 means the phrase appears twice.",
+    "Open the post and choose Remove AI writing in ⌘K to review every match. Phrases you’ve marked Always keep stay out of the preview.",
+    "Try it below. Hover over a number or tap it to see the phrases."
+  ], "browse-library", ["browse-library", "ai-tells"]],
   ["0.9.4", "2026-12-30", "Find AI tells across your library", [
     "Fold scans your active site in the background on your Mac. A tint behind each title starts at two matches and fills the row at eight. The number counts phrases, including repeats.",
     "Open the sidebar view menu and choose Show only posts with AI tells. Fold lists every matching post, including those with a single phrase, highest count first.",

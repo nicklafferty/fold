@@ -83,7 +83,7 @@ import Synchronization
     let index = TellIndex()
     let samplePost = Post("blog/one.md", "In conclusion, we utilize tools in order to write.")
     let scanStore = Store(root: FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
-    func matches(_ posts: [Post], kept: Set<String>? = nil, dirty: Set<String> = []) async throws -> Int? {
+    func matches(_ posts: [Post], kept: Set<String>? = nil, dirty: Set<String> = []) async throws -> TellIndex.Summary? {
       try await index.scan(posts: posts, site: Site.all[0], store: scanStore, dirty: dirty, kept: kept)[samplePost.path]
     }
     let initial = try await matches([samplePost])
@@ -92,8 +92,16 @@ import Synchronization
     try scanStore.save(Draft(base: samplePost.text, text: "We utilize tools."), Site.all[0].folder + "/" + samplePost.path + ".json")
     let localCount = try await matches([samplePost], dirty: [samplePost.path])
     try FileManager.default.removeItem(at: scanStore.root)
-    precondition(initial == 3 && filtered == 2 && changedPost == 0 && localCount == 1)
+    precondition(initial?.count == 3 && filtered?.count == 2 && changedPost?.count == 0 && localCount?.count == 1)
     precondition(TellIndex.fill(1) == 0 && TellIndex.fill(2) == 0.25 && TellIndex.fill(10) == 1)
+    precondition(initial?.help.contains("“In conclusion,”") == true && filtered?.help.contains("utilize") == false)
+    precondition(changedPost?.help == "" && localCount?.help.contains("“utilize”") == true)
+    let repeated = try await matches([Post(samplePost.path, "Utilize this. We utilize that.")])
+    let revised = try await matches([Post(samplePost.path, "✨ We utilize tools in order to write.")])
+    precondition(repeated?.help.contains("“Utilize” ×2") == true)
+    precondition(revised?.count == repeated?.count && revised?.help.contains("“in order to”") == true)
+    let many = try await matches([Post(samplePost.path, "We utilize a myriad of tools in order to delve into a plethora of ideas at this point in time due to the fact that we make use of each and every one.")])
+    precondition(many?.count == 9 && many?.help.contains("+ 1 more phrase") == true)
   }
 
   @MainActor static func main() async throws {

@@ -68,8 +68,13 @@ set('content-folders', 'Content folders', {
     line('☑ content/pages/', '6') +
     line('Library', '54 files'),
 })
+const tellExamples = {
+  1: '“a myriad of”',
+  2: '“in order to” ×2',
+  6: '“utilize” ×3<br>“in order to” ×2<br>“a plethora of”',
+}
 const tellRow = (title, count) =>
-  `<div class="sample-row tell-row" style="--fill:${count < 2 ? 0 : Math.min(100, count * 12.5)}%"><span>${title}</span><span>${count || ''}</span></div>`
+  `<div class="sample-row tell-row" style="--fill:${count < 2 ? 0 : Math.min(100, count * 12.5)}%"><span>${title}</span>${count ? `<div class="tell-preview"><button type="button" aria-label="${count} AI ${count === 1 ? "tell" : "tells"} in ${title}" aria-expanded="false">${count}</button><div role="tooltip"><strong>${count} AI ${count === 1 ? 'tell' : 'tells'}</strong><br>${tellExamples[count]}</div></div>` : ''}</div>`
 set('browse-library', 'Library', {
   Sidebar: line('Working Set ⌄', 'Blog') + tellRow('Our first site audit', 2) +
     tellRow('My first week writing', 0) + tellRow('Finding broken links', 6) + tellRow('Launch notes', 0),

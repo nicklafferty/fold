@@ -18,7 +18,7 @@ Fold finds stock English phrases and helps you cut them across a whole draft. An
 5. If you’ve connected Decider in Settings → Optional tools → Local review, choose Check with Decider. It compares each selected line with your revision on this Mac and unchecks changes it questions. You can still choose them. If the check fails, your selections stay as they were.
 6. Click Apply all edits or Apply selected. Press ⌘Z once in the editor to undo the batch. Closing the preview without applying leaves the draft alone.
 
-The sidebar scans the active site locally. Open the view menu above the post list and choose Show only posts with AI tells to see every match, highest count first. In the regular list, two matches start a tint behind the title and eight fill the row. The number counts phrases, including repeats. You can switch off Scan for AI tells in the same menu.
+The sidebar scans the active site locally. Hover over the number beside a post to preview the first eight distinct phrases in reading order. For example, “in order to” ×3 counts as three matches. Fold shows how many other phrases are left to review. Open the view menu above the post list and choose Show only posts with AI tells to see every match, highest count first. In the regular list, two matches start a tint behind the title and eight fill the row. The number counts phrases, including repeats. You can switch off Scan for AI tells in the same menu.
 
 A clean result means none of the checked phrases need review. Fold skips protected text like code, links and block quotes. Long sentences, filler and adverbs have separate highlights.
 

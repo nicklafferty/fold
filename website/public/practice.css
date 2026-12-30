@@ -110,3 +110,29 @@
 [data-result] {white-space:pre-wrap}
 .practice:has(.refresh-pair) [data-step]:last-child:not([data-step="0"]) {background:var(--focus);color:var(--page);justify-self:end}
 .practice:has(.refresh-pair) .sample-row {flex-wrap:wrap}
+.tell-preview { position: relative; }
+.fold-ui .tell-preview button {
+  background: var(--picked);
+  color: var(--focus);
+  border-radius: 7px;
+  font: 600 14px system-ui;
+  padding: 6px 10px;
+  box-shadow: none;
+}
+.tell-preview [role="tooltip"] {
+  display: none;
+  position: absolute;
+  right: 0;
+  top: 100%;
+  z-index: 2;
+  width: max-content;
+  padding: 10px 14px;
+  background: var(--rail);
+  color: var(--ink);
+  border: 1px solid var(--edge-ui);
+  border-radius: 10px;
+  box-shadow: 0 4px 16px #0002;
+  font: 14px/1.5 system-ui;
+}
+.tell-row:nth-last-child(-n+2) .tell-preview [role="tooltip"] { top: auto; bottom: 100%; }
+.tell-preview button[aria-expanded="true"] + [role="tooltip"] { display: block; }
