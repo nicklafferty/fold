@@ -117,6 +117,8 @@ assert.equal(
 await Promise.all(jobs)
 assert.equal(sent.length, 1)
 assert.equal(sent[0].to, paid.customer_details.email)
+assert.deepEqual(sent[0].from, { name: 'Nick', email: 'license@mail.writewithfold.com' })
+assert.equal(sent[0].replyTo, 'nick.lafferty@gmail.com')
 assert(sent[0].text.includes(license) && sent[0].html.includes(license))
 assert(!sent[0].text.includes(paid.id))
 globalThis.fetch = async () => Response.json(paid)

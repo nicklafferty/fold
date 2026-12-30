@@ -9,7 +9,8 @@ export function message(to, code, test = false) {
   const download = 'https://writewithfold.com/'
   const recover = 'https://license.writewithfold.com/recover'
   return {
-    from: { name: 'Fold', email: 'license@mail.writewithfold.com' },
+    from: { name: 'Nick', email: 'license@mail.writewithfold.com' },
+    replyTo: 'nick.lafferty@gmail.com',
     to,
     subject: title,
     text: [
