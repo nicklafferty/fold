@@ -1,4 +1,4 @@
-import scenes, {originalConflict, embedReleasePalette, originalCuts, manualUpdate, oneClick, onboarding} from './guide-examples.mjs'
+import scenes, {sidebarUpdate, originalConflict, embedReleasePalette, originalCuts, manualUpdate, oneClick, onboarding} from './guide-examples.mjs'
 import {checkPreviews} from './previews.mjs'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
@@ -27,7 +27,8 @@ function gallery(v, shots) {
   if (shots === 'one-click') return oneClick
   if (v === '0.9.8' && shots === 'learn-cuts') return originalCuts
   if (shots === 'learn-cuts' || shots === 'always-keep' || shots === 'highlight-rules' || shots === 'browse-library' || shots === 'ai-tells' || shots === 'activate-fold' || shots === 'social-posts' || shots === 'rewrite-post' || shots === 'editor-tabs' || shots === 'search-console' || shots === 'site-maintenance' || shots === 'maintenance-chat') return scenes[shots]
-  if (shots === 'restart') return scenes['install-fold']
+  if (shots === 'restart') return sidebarUpdate
+  if (shots === 'update-progress') return scenes['install-fold']
   if (shots === 'insert-embed') return embedReleasePalette
   if (shots === 'embeds') return scenes['preview-embeds']
   if (shots === 'spacing') {

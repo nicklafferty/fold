@@ -1331,6 +1331,10 @@ extension Drafts {
 
 extension Drafts {
   static func checkUpdateRestart() throws {
+    precondition(FoldInstaller.fraction(received: 100, total: -1) == nil)
+    precondition(FoldInstaller.fraction(received: 0, total: 0) == nil)
+    precondition(FoldInstaller.fraction(received: 100, total: 400) == 0.25)
+    precondition(FoldInstaller.fraction(received: 410, total: 400) == 1)
     let fm = FileManager.default
     let root = fm.temporaryDirectory.appendingPathComponent("Fold test " + UUID().uuidString)
     defer { try? fm.removeItem(at: root) }

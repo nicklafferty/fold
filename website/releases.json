@@ -1,4 +1,9 @@
 [
+  ["1.0.4", "2026-12-30", "Download and restart from the same window", [
+    "Press ⌘K with no text selected, type “update” and choose Check for updates. Choose Download update to see the transfer progress and verification in the same window.",
+    "When Fold is ready, choose Restart Now to save your draft and reopen the app, or Later to keep writing. If you continue in the background, open Check for updates again to pick up where you left off.",
+    "If a download fails, you can try again in the same window."
+  ], "update-progress", ["install-fold", "commands"]],
   ["1.0.3", "2026-12-30", "Review changes side by side and check for updates with ⌘K", [
     "Read the original on the left and your draft on the right. Both columns scroll together in Changes, pull request previews and revision history. In Git diff, extra lines leave space on the opposite side so the next matching lines stay aligned.",
     "If someone else edited your post on GitHub, compare their version with yours before you push. Choose which whole version to keep.",

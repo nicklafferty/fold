@@ -49,6 +49,18 @@ set('install-fold', 'Update Fold', {
   '⌘K': line('Search commands', 'update') + updateAction(6, 'Check for updates ↵'),
   Available: line('A new version of Fold is available') + updateAction(2, 'Download update'),
 })
+export const sidebarUpdate = scenes['install-fold']
+set('install-fold', 'Update Fold', {
+  '⌘K': line('Search commands', 'update') + updateAction(1, 'Check for updates ↵'),
+  Available: line('A new version of Fold is available') + updateAction(2, 'Download update'),
+  Download: line('Downloading Fold…', '64%') +
+    '<progress aria-label="Sample download" max="100" value="64" style="width:100%;accent-color:var(--focus)"></progress>' +
+    quote('Fold checks the download and code signature before you restart.') + updateAction(3, 'Preview restart options'),
+  Ready: line('Fold is ready to install') + quote('Fold will save your draft and restart.') +
+    '<div class="restart-actions">' + updateAction(4, 'Later') + updateAction(5, 'Restart Now') + '</div>',
+  Later: writing('Keep writing. Open Check for updates when you’re ready.') + updateAction(3, 'Check for updates ↵'),
+  Restarted: line('✓ Fold updated', 'Draft saved') + intro + updateAction(0, 'Try again'),
+})
 set('local-writing', 'On My Mac', {
   'Get Started': draft,
   'New post': line('New post', '⌘N') + quote(post) + writing('# ' + post),

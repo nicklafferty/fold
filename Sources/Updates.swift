@@ -65,12 +65,71 @@ enum FoldInstaller {
     return task
   }
 
-  static let download = #"""
+  static func fraction(received: Int64, total: Int64) -> Double? {
+    guard total > 0 else { return nil }
+    return min(1, max(0, Double(received) / Double(total)))
+  }
+
+  // Keep the transfer in the app so the sheet can report real byte counts.
+  private final class Transfer: NSObject, URLSessionDownloadDelegate {
+    let destination: URL
+    let progress: Progress?
+    let completion: CheckedContinuation<Void, Error>
+    var limit: Int64 { progress == nil ? 65_536 : 52_428_800 }
+
+    init(destination: URL, progress: Progress?, completion: CheckedContinuation<Void, Error>) {
+      self.destination = destination
+      self.progress = progress
+      self.completion = completion
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask,
+      willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
+      completionHandler: @escaping @Sendable (URLRequest?) -> Void) {
+      completionHandler(request.url?.scheme == "https" ? request : nil)
+    }
+
+    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
+      didWriteData bytesWritten: Int64, totalBytesWritten received: Int64,
+      totalBytesExpectedToWrite total: Int64) {
+      guard received <= limit, total <= limit else { downloadTask.cancel(); return }
+      progress?.totalUnitCount = total
+      progress?.completedUnitCount = received
+    }
+
+    func urlSession(_ session: URLSession, downloadTask: URLSessionDownloadTask,
+      didFinishDownloadingTo location: URL) {
+      guard let response = downloadTask.response as? HTTPURLResponse,
+        response.url?.scheme == "https", response.statusCode == 200,
+        let size = try? location.resourceValues(forKeys: [.fileSizeKey]).fileSize,
+        size > 0, size <= limit else { return }
+      try? FileManager.default.moveItem(at: location, to: destination)
+    }
+
+    func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
+      defer { session.finishTasksAndInvalidate() }
+      if let error { completion.resume(throwing: error) }
+      else if FileManager.default.fileExists(atPath: destination.path) { completion.resume() }
+      else { completion.resume(throwing: Failure("Couldn’t save the Fold download. Try again later.")) }
+    }
+  }
+
+  private static func download(_ version: String, into stage: URL, progress: Progress) async throws {
+    let config = URLSessionConfiguration.ephemeral
+    config.timeoutIntervalForResource = 120
+    for file in ["SHA256SUMS", "Fold.zip"] {
+      let url = URL(string: "https://github.com/nicklafferty/fold/releases/download/v\(version)/\(file)")!
+      try await withCheckedThrowingContinuation { completion in
+        let transfer = Transfer(destination: stage.appendingPathComponent(file),
+          progress: file == "Fold.zip" ? progress : nil, completion: completion)
+        let session = URLSession(configuration: config, delegate: transfer, delegateQueue: nil)
+        session.downloadTask(with: url).resume()
+      }
+    }
+  }
+
+  static let unpack = #"""
     cd "$1"
-    base="https://github.com/nicklafferty/fold/releases/download/v$2"
-    for file in SHA256SUMS Fold.zip; do
-      curl -q -fsSL --proto '=https' --max-time 120 --max-filesize 52428800 -o "$file" "$base/$file"
-    done
     grep -E '^[0-9a-f]{64}  Fold\.zip$' SHA256SUMS | shasum -a 256 -c -
     tar -xf Fold.zip Fold.app
     """#
@@ -83,7 +142,8 @@ enum FoldInstaller {
     spctl --assess --type execute Fold.app
     """#
 
-  static func prepare(app: URL, installed: String, version: String) throws -> URL {
+  static func prepare(app: URL, installed: String, version: String, progress: Progress,
+                      verifying: @MainActor @Sendable () -> Void) async throws -> URL {
     guard FoldUpdates.valid(installed), FoldUpdates.valid(version),
       installed.compare(version, options: .numeric) == .orderedAscending,
       app.pathExtension == "app", app.isFileURL,
@@ -94,7 +154,9 @@ enum FoldInstaller {
     try FileManager.default.createDirectory(at: stage, withIntermediateDirectories: false,
       attributes: [.posixPermissions: 0o700])
     do {
-      for script in [download, verify] {
+      try await download(version, into: stage, progress: progress)
+      await verifying()
+      for script in [unpack, verify] {
         let task = try process(script, [stage.path, version])
         task.waitUntilExit()
         guard task.terminationStatus == 0 else {
@@ -136,8 +198,12 @@ struct UpdateCheckView: View {
   let look: Look
   @Binding var available: String?
   let staged: String?
-  let installing: Bool
+  let progress: Progress?
+  let verifying: Bool
+  let issue: String?
   let install: () -> Void
+  let restart: () -> Void
+  private var installing: Bool { progress != nil }
   @Environment(\.dismiss) private var dismiss
   @State private var result: Bool?
   @State private var attempt = 0
@@ -145,7 +211,9 @@ struct UpdateCheckView: View {
 
   private var title: String {
     if let staged { return "Fold \(staged) is ready to install" }
+    if verifying { return "Verifying Fold…" }
     if installing { return "Downloading Fold…" }
+    if issue != nil { return "Couldn’t download the update" }
     guard let result else { return "Checking for updates…" }
     guard result else { return "Couldn’t check for updates" }
     if let available { return "Fold \(available) is available" }
@@ -158,12 +226,38 @@ struct UpdateCheckView: View {
         Bookplate(color: look.accent)
         Text(title).font(.title3.bold())
         Spacer()
-        if result == nil && staged == nil || installing { ProgressView().controlSize(.small) }
+        if verifying || (result == nil && staged == nil && !installing && issue == nil) { ProgressView().controlSize(.small) }
       }
       if staged != nil {
-        Text("Choose Restart to Install from the Fold menu when you’re ready.")
-      } else if installing {
-        Text("Keep writing. Fold will ask before restarting.")
+        Text("Fold will save your draft and restart.")
+      } else if verifying {
+        Text("Checking the download and code signature.")
+      } else if let progress {
+        TimelineView(.periodic(from: .now, by: 0.1)) { _ in
+          let total = progress.totalUnitCount
+          let bytes = progress.completedUnitCount
+          let fraction = FoldInstaller.fraction(received: bytes, total: total)
+          HStack(spacing: 12) {
+            if let fraction {
+              Capsule().fill(look.selection).frame(height: 7)
+                .overlay(alignment: .leading) {
+                  GeometryReader { bounds in
+                    Capsule().fill(look.accent).frame(width: bounds.size.width * fraction)
+                  }
+                }
+                .accessibilityRepresentation {
+                  ProgressView("Downloading Fold", value: fraction)
+                }
+              Text(fraction, format: .percent.precision(.fractionLength(0))).accessibilityHidden(true)
+            } else {
+              ProgressView().controlSize(.small)
+              if bytes > 0 { Text(bytes, format: .byteCount(style: .file)) }
+              else { Text("Connecting…") }
+            }
+          }.monospacedDigit().foregroundStyle(look.subtle)
+        }
+      } else if let issue {
+        Text(issue).fixedSize(horizontal: false, vertical: true)
       } else if result == false {
         Text("Check your internet connection and try again.")
       } else if result == true && available != nil {
@@ -172,15 +266,21 @@ struct UpdateCheckView: View {
         Text("You’re running Fold \(installed).")
       }
       HStack {
-        Button("Close") { dismiss() }.keyboardShortcut(.cancelAction)
         Spacer()
-        if staged == nil && !installing {
-          if result == false {
+        Button(staged != nil ? "Later" : installing ? "Continue in background" : "Close") {
+          dismiss()
+        }.keyboardShortcut(.cancelAction)
+        if staged != nil {
+          Button("Restart Now", action: restart).buttonStyle(.foldPrimary)
+        } else if !installing {
+          if issue != nil {
+            Button("Try again", action: install).buttonStyle(.foldPrimary)
+          } else if result == false {
             Button("Try again") { result = nil; attempt += 1 }.buttonStyle(.foldPrimary)
           } else if result == true && available != nil {
             Link("Release notes ↗", destination: URL(string: "https://writewithfold.com/changelog")!)
             #if !FOLD_PREVIEW
-            Button("Download update") { dismiss(); install() }.buttonStyle(.foldPrimary)
+            Button("Download update", action: install).buttonStyle(.foldPrimary)
             #endif
           }
         }

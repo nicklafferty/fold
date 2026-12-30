@@ -541,7 +541,10 @@ struct Desk: View {
   private var unlocked: Bool { access.unlocked }
   @StateObject var model = Model()
   @State private var update: String?
-  @State private var installing = false
+  @State private var downloadProgress: Progress?
+  @State private var verifying = false
+  @State private var updateIssue: String?
+  private var installing: Bool { downloadProgress != nil }
 
   @State private var staged: (version: String, folder: URL)?
   @State private var confirmRestart = false
@@ -551,16 +554,18 @@ struct Desk: View {
       let installed = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
     else { return }
     let app = Bundle.main.bundleURL
-    installing = true
+    let progress = Progress(totalUnitCount: -1)
+    updateIssue = nil
+    downloadProgress = progress
     Task { @MainActor in
-      defer { installing = false }
+      defer { downloadProgress = nil; verifying = false }
       do {
-        let folder = try await Task.detached(priority: .utility) {
-          try FoldInstaller.prepare(app: app, installed: installed, version: update)
-        }.value
+        let folder = try await FoldInstaller.prepare(app: app, installed: installed,
+          version: update, progress: progress) { verifying = true }
         staged = (update, folder)
       } catch {
-        model.error = error.localizedDescription + " You can also download Fold from More views."
+        if model.showingUpdateCheck { updateIssue = error.localizedDescription }
+        else { model.error = error.localizedDescription + " You can also download Fold from More views." }
       }
     }
   }
@@ -603,7 +608,12 @@ struct Desk: View {
         }
         .sheet(isPresented: $model.showingUpdateCheck) {
           UpdateCheckView(look: iconTheme, available: $update, staged: staged?.version,
-            installing: installing, install: install)
+            progress: downloadProgress, verifying: verifying, issue: updateIssue,
+            install: install, restart: restart)
+            .onDisappear { updateIssue = nil }
+            .onChange(of: model.error) {
+              if model.error != nil { model.showingUpdateCheck = false }
+            }
         }
         .alert("Restart to update Fold?", isPresented: $confirmRestart) {
           Button("Later", role: .cancel) {}

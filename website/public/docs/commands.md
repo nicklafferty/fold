@@ -20,7 +20,7 @@ The command palette finds actions and articles across your connected sites.
 7. Type “docs” to open the help center or “Search Console” to open search traffic for this site. Try “model” to find the scorecard or “Buffer” to open Social posts for the current article.
 8. Choose Remove AI writing just below Ask AI about this post to preview cuts across the current post. Edit the suggestions or uncheck lines before applying them together.
 9. Choose Your voice profile to build a guide from past posts or open Writing insights. Choose Write like me to try a rewrite of the paragraph at your cursor.
-10. Type “update” and choose Check for updates to check immediately. If a newer version is available, review the release notes or choose Download update.
+10. Type “update” and choose Check for updates to check immediately. If a newer version is available, review the release notes or choose Download update. Watch the progress, then choose Restart Now or Later. Run the same command to return to a background download.
 
 ## Why it’s helpful
 
