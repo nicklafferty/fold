@@ -8,27 +8,23 @@ const colors = source => [...source.matchAll(/0x([0-9a-f]{6})\b/gi)].map(m=>'#'+
 
 export function checkPreviews(generate = false) {
   const html = read('public/index.html')
-  const js = read('public/site.js')
-  const views = [...html.matchAll(/data-view="([\w-]+)"/g)].map(m=>m[1])
-  const panels = [...html.matchAll(/data-preview="([\w-]+)"( hidden)?>/g)]
-  assert(views.length && new Set(views).size === views.length, 'Missing or duplicate feature tabs')
-  assert.deepEqual(panels.map(m=>m[1]),views,'Each tab needs one matching HTML preview in order')
-  const captions = js.split('const captions = {')[1].split('\n}')[0]
-  for(const [index, panel] of panels.entries()) {
-    assert.equal(Boolean(panel[2]),index!==0,'Show only the first preview initially')
-    assert.match(captions,new RegExp("^  '?" + panel[1] + "'?: .+",'m'),'Missing caption for '+panel[1])
-  }
-  const tour = html.slice(html.indexOf('<section id="tour"'),html.indexOf('<section id="decider"'))
-  assert.doesNotMatch(tour,/<img|\.png|<picture/i)
+  const desk = read('public/desk.js')
+  const lessons = desk.split('const lessons = {')[1].split('\n  }')[0]
+  const views = [...lessons.matchAll(/^    '?([\w-]+)'?: \[/gm)].map(m=>m[1])
+  const panels = [...html.matchAll(/data-example="([\w-]+)" hidden>/g)].map(m=>m[1])
+  assert(views.length && new Set(views).size === views.length, 'Missing or duplicate editor examples')
+  assert.deepEqual(panels.sort(),views.sort(),'Each editor example needs one matching HTML panel')
+  const icons = [...html.matchAll(/data-icon="([\w-]+)"/g)].map(m=>m[1])
+  assert.deepEqual(icons.sort(),views,'Each editor example needs a sidebar icon')
+  const examples = html.slice(html.indexOf('<section class="examples"'),html.indexOf('</section>'))
+  assert.doesNotMatch(examples,/<img|\.png|<picture/i)
+  assert.doesNotMatch(html,/data-view=|data-preview=|id="screen"/)
   assert.match(html,/href="\/previews.css\?v=/)
   const styles = read('public/previews.css')
   assert.doesNotMatch(styles,/url\(/)
   assert.doesNotMatch(html,/id="zoom"|id="expanded"/)
   assert.match(html,/src="\/demos.js\?v=/)
   assert.match(html,/href="\/demos.css\?v=/)
-  const demos = read('public/demos.js')
-  const groups = demos.match(/const groups = (\[[\s\S]*?\]);/)[1].match(/[a-z-]+/g)
-  assert.deepEqual(groups.sort(),views.slice().sort(),'Every feature must be in one workflow')
   assert(readFileSync(file('public/perplexity.svg')).length)
   assert.match(styles,/user-select:\s*text/)
   const look = read('../Sources/Look.swift')

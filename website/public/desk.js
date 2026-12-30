@@ -123,6 +123,8 @@
     }
     pane.replaceChildren(safe(template.content))
   }
+  const icon = (key) =>
+    $('#lesson-icons').content.querySelector(`[data-icon="${key}"]`).cloneNode(true)
   const lessons = {
     'write-highlights': [
       'Highlights',
@@ -207,7 +209,7 @@
       )
       b.dataset.lesson = key
       b.title = description
-      const svg = $('[data-view="' + key + '"] svg').cloneNode(true)
+      const svg = icon(key)
       b.prepend(svg)
       lessonList.append(b)
     }
@@ -217,7 +219,7 @@
       const name = lessons[key][0],
         tab = el('div', null, lesson === key ? 'active' : '')
       const select = button(name, () => showLesson(key))
-      select.prepend($('[data-view="' + key + '"] svg').cloneNode(true))
+      select.prepend(icon(key))
       const close = button('×', () => {
         tabsOpen = tabsOpen.filter((t) => t !== key)
         showLesson(lesson === key ? null : lesson)
@@ -1015,5 +1017,4 @@
   const sync = () => ($('.site img').src = $('.logo img').src)
   sync()
   new MutationObserver(sync).observe($('.logo img'), { attributes: true })
-  $('#trial').before($('#tour'))
 })()

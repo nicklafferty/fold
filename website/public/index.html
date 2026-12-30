@@ -10,21 +10,20 @@
 <link rel="icon" href="/fold.png">
 <link rel="stylesheet" href="/style.css?v=084&tour=css1">
 <script defer src="/theme.js?v=084"></script>
-<script defer src="/site.js?v=084&docs=1"></script>
+<script defer src="/site.js?v=084&desk=2"></script>
 <link rel="stylesheet" href="/preview-colors.css?v=084">
 <link rel="stylesheet" href="/previews.css?v=084">
 <link rel="stylesheet" href="/demos.css?v=084&logos=1">
-<script defer src="/examples.js?v=084"></script>
-<script defer src="/demos.js?v=084&docs=1&desk=1"></script>
+<script defer src="/demos.js?v=084&docs=1&desk=2"></script>
 <link rel="stylesheet" href="/practice.css?v=084">
 <script defer src="/practice.js?v=084"></script>
-<link rel="stylesheet" href="/desk.css?v=084">
+<link rel="stylesheet" href="/desk.css?v=084&desk=2">
 <script defer src="/marked.min.js?v=084"></script>
-<script defer src="/desk.js?v=084"></script>
+<script defer src="/desk.js?v=084&desk=2"></script>
 </head>
 <body>
 <header><a class="logo" href="/"><img src="/fold.png" alt="" width="36" height="36">Fold</a>
-<nav><a href="#tour">Features</a><a href="/docs">Docs</a><a href="/changelog">Changelog</a><a href="https://github.com/nicklafferty/fold">GitHub ↗</a></nav>
+<nav><a href="#features">Features</a><a href="/docs">Docs</a><a href="/changelog">Changelog</a><a href="https://github.com/nicklafferty/fold">GitHub ↗</a></nav>
 <div class="themes" role="group" aria-label="Preview a Fold theme" hidden>
 <button data-look="midnight" aria-pressed="true">Midnight</button>
 <button data-look="paper" aria-pressed="false">Paper</button>
@@ -48,6 +47,83 @@
 <div class="work">
 <div class="tools"><button data-do="side" aria-label="Toggle library">◧</button><button data-do="write">Write</button><button data-do="split">Split</button><button data-do="palette">Commands <kbd>⌘K</kbd></button><button data-do="refresh">Refresh</button><button data-do="eval">Evals</button><button data-do="export" class="solid">Export ↓</button></div>
 <div class="tabs"></div>
+<template id="lesson-icons">
+<svg data-icon="inline-diff" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M3 7h7m-3.5-3.5v7M14 7h7M3 17h7m4 0h7"/></svg>
+<svg data-icon="refresh" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M20 11a8 8 0 1 0-2 7M20 4v7h-7"/></svg>
+<svg data-icon="evals" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M9 4v16m6-16v16"/></svg>
+<svg data-icon="live-astro" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2ZM12 4v16"/></svg>
+<svg data-icon="tabs" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M3 7h18v13H3zM5 7V3h6v4M3 11h18"/></svg>
+<svg data-icon="library" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M4 4v16M9 4v16M14 5l3-1 4 15-3 1Z"/></svg>
+<svg data-icon="write-highlights" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M3 21l1-5L17 3a3 3 0 0 1 4 4L8 20ZM14 6l4 4"/></svg>
+<svg data-icon="history" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M3 5v5h5M3 10a9 9 0 1 1 2 8M12 7v5l3 2"/></svg>
+<svg data-icon="maintenance" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M3 12h5l3-8 4 16 2-8h4"/></svg>
+<svg data-icon="push" aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M12 16V3M6 9l6-6 6 6M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/></svg>
+</template>
+<section class="examples" hidden>
+<div class="lesson-title"><span></span><button data-do="back">Back to draft</button></div>
+<div class="lesson-body">
+  <div class="fold-ui" data-example="inline-diff" hidden>
+    <div class="change remove"><span>−</span><div><del>Out of the</del> 40 marketers I surveyed, <del>a total of</del> 37 <del>said they</del> use AI to build tools, automations, or agents.</div></div>
+    <div class="change add"><span>+</span><div><ins>Of the</ins> 40 marketers I surveyed, 37 use AI to build tools, automations, or agents.</div></div>
+    <div class="bar"><span class="muted">Suggested edit</span><span class="accent">Refine</span> Reject <span class="primary">Accept</span></div>
+  </div>
+  <div class="fold-ui" data-example="refresh" hidden>
+    <!-- refresh --><div class="fold-ui practice"><div class="practice-head"><strong>Refresh post</strong><div role="group" aria-label="Refresh post"><button type="button" aria-pressed="true">Audit</button><button type="button" aria-pressed="false">Review</button><button type="button" aria-pressed="false">Draft</button></div></div><div aria-live="polite"><div class="sample-body"><div class="refresh-pair"><div><strong>Update first</strong><p>“Most marketers” hides the most interesting part of your survey. Give readers the count and the sample size.</p></div><div><label>How many of the 40 marketers built tools with AI?<input data-count type="number" min="0" max="40" required value="37"></label></div></div><button data-step="1">Prepare edits</button></div><div class="sample-body" hidden><div class="refresh-pair"><div><strong>Original</strong><p>Most marketers I surveyed use AI to build tools.</p></div><label>Suggested<textarea data-wording rows="4" required></textarea></label></div><div class="sample-row"><button data-original data-step="2">Keep original</button><button data-step="2">Save &amp; accept</button></div></div><div class="sample-body" hidden><strong>How marketers use AI</strong><div class="sample-page" data-result></div><button data-step="0">Try again</button></div></div></div><!-- /refresh -->
+  </div>
+  <div class="fold-ui" data-example="evals" hidden>
+    <div class="bar"><strong>Compare rewrites</strong><span class="accent">▥　All versions</span></div>
+    <div class="columns">
+      <div><strong>A · GPT-6.3-Astra</strong><div class="prose">37 of the 40 marketers I surveyed build tools, automations, or agents with AI.</div><span class="primary">Pick A</span></div>
+      <div><strong>B · Opus 5.6</strong><div class="prose">I surveyed 40 marketers. All but three use AI to build tools, automations, or agents.</div><span class="primary">Pick B</span></div>
+      <div><strong>C · Gemini Neon</strong><div class="prose">Who’s building tools, automations, or agents with AI? In my survey, 37 out of 40 marketers.</div><span class="primary">Pick C</span></div>
+    </div>
+  </div>
+  <div class="fold-ui" data-example="live-astro" hidden>
+    <div class="bar"><strong>Write　<span class="accent">Split</span></strong><span class="muted">✓ Live preview</span></div>
+    <div class="columns">
+      <div><strong class="heading">How AI is splitting marketers into builders and tastemakers</strong><div class="prose">37 of the 40 marketers I surveyed build tools, automations, or agents with AI.<br><br>## How often do the agents run?<br><br>**60%** have agents running on a schedule.</div></div>
+      <div class="webpage"><strong class="heading">How AI is splitting marketers into builders and tastemakers</strong>37 of the 40 marketers I surveyed build tools, automations, or agents with AI.<strong class="heading">How often do the agents run?</strong><div><strong>60%</strong> have agents running on a schedule.</div></div>
+    </div>
+  </div>
+  <div class="fold-ui" data-example="tabs" hidden>
+    <div class="post-strip" role="group" aria-label="Open posts"></div>
+    <div class="pad" aria-live="polite">
+      <div class="post-page"><strong class="heading">How marketers use AI</strong><div class="prose">Of the 40 marketers I surveyed, 37 use AI to build tools, automations, or agents.</div></div>
+      <div class="post-page" hidden><strong class="heading">Survey methods</strong><div class="prose">I asked each marketer to walk me through the last thing they built. Then I grouped their answers by task.</div></div>
+      <div class="post-page" hidden><strong class="heading">Interview notes</strong><div class="prose">One question kept coming up in the interviews. Who takes over when the automation breaks?</div></div>
+    </div>
+  </div>
+  <div class="fold-ui" data-example="library" hidden>
+    <div class="columns">
+      <div class="rail"><strong>All sites　⌄</strong><div class="field muted">⌕　Search all sites</div><strong class="accent">Working Set　⌄</strong><div class="muted">Pinned</div><div class="picked">How AI is splitting marketers into builders and tastemakers</div><div>How We Run Growth Circuit With Grok Bot</div><div class="muted">Recently opened</div><div>AI marketing workshops and demo nights in NYC</div></div>
+      <div><strong class="heading">How AI is splitting marketers into builders and tastemakers</strong><div class="prose">37 of the 40 marketers I surveyed build tools, automations, or agents with AI.<br><br>I also went back through 17 podcast interviews.</div></div>
+    </div>
+  </div>
+  <div class="fold-ui" data-example="write-highlights" hidden>
+    <div class="prose pad">The survey <span class="passive">was completed</span> by 40 marketers who use AI <span class="adverb">heavily</span>. <span class="long">I <span class="filler">basically</span> wanted to know how many of them were <span class="adverb">actively</span> building tools, automations, or agents with AI and what they used those tools for at work.</span></div>
+    <div class="bar key"><span>Highlights</span><span>Long 1</span><span>Passive 1</span><span>Adverb 2</span><span>Filler 1</span></div>
+  </div>
+  <div class="fold-ui" data-example="history" hidden>
+    <div class="bar"><strong>Revision history</strong><span class="accent">Changes</span> Git diff</div>
+    <div class="columns"><div class="rail"><div class="picked">Today · 10:35 AM<br><span class="muted">You</span></div><div>Yesterday · 9:35 AM<br><span class="muted">You</span></div><div>Dec 24 · 4:16 PM<br><span class="muted">You</span></div></div>
+      <div><strong>How AI is splitting marketers into builders and tastemakers</strong><div class="prose"><del>I also went back through 17 podcast interviews.</del><br><br><ins>I reread 17 podcast interviews.</ins></div><span class="accent">Restore earlier version</span></div>
+    </div>
+  </div>
+  <div class="fold-ui" data-example="maintenance" hidden>
+    <!-- maintenance --><div class="fold-ui practice"><div class="practice-head"><strong>Site maintenance</strong><div role="group" aria-label="Site maintenance"><button type="button" aria-pressed="true">What to fix</button><button type="button" aria-pressed="false">Lost clicks</button><button type="button" aria-pressed="false">Chat</button></div></div><div aria-live="polite"><div class="sample-body"><div class="sample-row"><span>How marketers use AI</span><span>410 fewer clicks</span></div><div class="sample-row"><span>No links in</span><span>7 posts</span></div><div class="sample-row"><span>Unresolved links</span><span>3 posts</span></div><button data-step="1">Review search traffic →</button></div><div class="sample-body" hidden><div class="sample-row"><span>Google clicks</span><span>Previous 90 days → Last 90 days</span></div><div class="sample-row"><span>How marketers use AI</span><span>820 → 410</span></div><div class="sample-row"><span>Building internal links</span><span>190 → 165</span></div><button data-step="2">Ask about results →</button></div><div class="sample-body" hidden><div class="sample-quote">Which post should I update first?</div><div class="sample-page">Start with How marketers use AI. It lost 410 clicks, half its previous traffic. Check which queries dropped before rewriting the headline.</div></div></div></div><!-- /maintenance -->
+  </div>
+  <div class="fold-ui" data-example="push" hidden>
+    <div class="bar"><strong>New pull request</strong><span class="muted">@nicklafferty</span></div>
+    <div class="pad rail"><div class="muted">Growth-Circuit/growth-circuit → main</div>
+      <div class="field"><strong>Update 3 posts on Growth Circuit</strong></div>
+      <div class="field">Add links between related posts and tighten the introductions.</div>
+      <div class="muted">3 of 3 selected</div>
+      <div class="field pr-files"><div><span class="accent">☑</span>How AI is splitting marketers into builders and tastemakers</div><div><span class="accent">☑</span>AI marketing workshops and demo nights in NYC</div><div><span class="accent">☑</span>How We Run Growth Circuit With Grok Bot</div></div>
+    </div>
+    <div class="bar"><span>Cancel</span><span class="primary">Create pull request</span></div>
+  </div>
+</div>
+</section>
 <div class="pages"><textarea id="source" spellcheck="true" aria-label="Markdown draft" placeholder="Start writing…"></textarea><div class="render" hidden></div></div>
 <div class="status"><span></span><button data-do="undo">Undo</button><button data-do="redo">Redo</button><output></output></div>
 </div>
@@ -61,176 +137,30 @@
   <span class="provider"><img src="/gemini-color.svg" alt="">Gemini</span>
 </div>
 </section>
-<section id="trial"><div class="fold-ui contest">
-<div class="intro"><strong>Which line would you keep?</strong><span class="muted">Sample Eval　·　⌘E</span></div>
-<div class="draft"><span class="muted">Original</span> Out of the 40 marketers I surveyed, a total of 37 said they use AI to build tools, automations, or agents.</div>
-<div class="picks">
-<button><span>A</span>37 of the 40 marketers I surveyed build tools, automations, or agents with AI.</button>
-<button><span>B</span>I surveyed 40 marketers. All but three use AI to build tools, automations, or agents.</button>
-<button><span>C</span>Who’s building tools, automations, or agents with AI? In my survey, 37 out of 40 marketers.</button>
+<section id="features" class="benefits" aria-labelledby="why">
+<h2 id="why">Why download <em>Fold?</em></h2>
+<div class="benefit-list">
+<div><h3><a href="/docs#eval-comparison">Compare real AI rewrites ↗</a></h3>
+<p>Select a paragraph and press <kbd>⌘E</kbd>. Compare replies from Claude, Codex and Gemini side by side. Hide the names until you pick a favorite.</p></div>
+<div><h3><a href="/docs#decider-setup">Review drafts offline ↗</a></h3>
+<p>Spot filler and find links to older posts on your Mac. Add Perplexity’s optional Decider model to get suggestions based on edits you’ve made.</p></div>
+<div><h3><a href="/docs#search-console">Find posts worth updating ↗</a></h3>
+<p>Connect Google Search Console to see which pages lost clicks over the last 90 days. Open a matching draft right from the report.</p></div>
+<div><h3><a href="/docs#batch-push">Publish through GitHub ↗</a></h3>
+<p>Press <kbd>⌘P</kbd> to review your changes. Choose which posts to include and send them together in one pull request.</p></div>
 </div>
-<div class="verdict"><span aria-live="polite">Pick a rewrite to see it in the draft.</span><button hidden>Try again ↻</button></div>
-</div></section>
-<section id="tour" aria-label="Explore Fold">
-<h2>From draft to <em>published.</em></h2>
-<div class="phases"><button>Write</button><button>Edit</button><button>Compare</button><button>Publish</button></div>
-<div class="controls" hidden>
-<button aria-pressed="true" data-view="inline-diff"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M3 7h7m-3.5-3.5v7M14 7h7M3 17h7m4 0h7"/></svg>Inline diff</button>
-<button aria-pressed="false" data-view="refresh"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M20 11a8 8 0 1 0-2 7M20 4v7h-7"/></svg>Refresh post</button>
-<button aria-pressed="false" data-view="evals"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M9 4v16m6-16v16"/></svg>Evals</button>
-<button aria-pressed="false" data-view="live-astro"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2ZM12 4v16"/></svg>Split</button>
-<button aria-pressed="false" data-view="tabs"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M3 7h18v13H3zM5 7V3h6v4M3 11h18"/></svg>Tabs</button>
-<button aria-pressed="false" data-view="library"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M4 4v16M9 4v16M14 5l3-1 4 15-3 1Z"/></svg>Library</button>
-<button aria-pressed="false" data-view="write-highlights"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M3 21l1-5L17 3a3 3 0 0 1 4 4L8 20ZM14 6l4 4"/></svg>Write</button>
-<button aria-pressed="false" data-view="history"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M3 5v5h5M3 10a9 9 0 1 1 2 8M12 7v5l3 2"/></svg>History</button>
-<button aria-pressed="false" data-view="maintenance"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M3 12h5l3-8 4 16 2-8h4"/></svg>Maintenance</button>
-<button aria-pressed="false" data-view="push"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16"><path d="M12 16V3M6 9l6-6 6 6M3 15v4a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-4"/></svg>Push</button>
-</div>
-<figure>
-<figcaption aria-live="polite">If a rewrite misses the point, refine it right in your draft before you accept it.</figcaption>
-<div id="stage">
-<div class="fold-ui" id="screen">
-  <div data-preview="inline-diff">
-    <div class="change remove"><span>−</span><div><del>Out of the</del> 40 marketers I surveyed, <del>a total of</del> 37 <del>said they</del> use AI to build tools, automations, or agents.</div></div>
-    <div class="change add"><span>+</span><div><ins>Of the</ins> 40 marketers I surveyed, 37 use AI to build tools, automations, or agents.</div></div>
-    <div class="bar"><span class="muted">Suggested edit</span><span class="accent">Refine</span> Reject <span class="primary">Accept</span></div>
-  </div>
-  <div data-preview="refresh" hidden>
-    <!-- refresh --><div class="fold-ui practice"><div class="practice-head"><strong>Refresh post</strong><div role="group" aria-label="Refresh post"><button type="button" aria-pressed="true">Audit</button><button type="button" aria-pressed="false">Review</button><button type="button" aria-pressed="false">Draft</button></div></div><div aria-live="polite"><div class="sample-body"><div class="refresh-pair"><div><strong>Update first</strong><p>“Most marketers” hides the most interesting part of your survey. Give readers the count and the sample size.</p></div><div><label>How many of the 40 marketers built tools with AI?<input data-count type="number" min="0" max="40" required value="37"></label></div></div><button data-step="1">Prepare edits</button></div><div class="sample-body" hidden><div class="refresh-pair"><div><strong>Original</strong><p>Most marketers I surveyed use AI to build tools.</p></div><label>Suggested<textarea data-wording rows="4" required></textarea></label></div><div class="sample-row"><button data-original data-step="2">Keep original</button><button data-step="2">Save &amp; accept</button></div></div><div class="sample-body" hidden><strong>How marketers use AI</strong><div class="sample-page" data-result></div><button data-step="0">Try again</button></div></div></div><!-- /refresh -->
-  </div>
-  <div data-preview="evals" hidden>
-    <div class="bar"><strong>Compare rewrites</strong><span class="accent">▥　All versions</span></div>
-    <div class="columns">
-      <div><strong>A · GPT-6.3-Astra</strong><div class="prose">37 of the 40 marketers I surveyed build tools, automations, or agents with AI.</div><span class="primary">Pick A</span></div>
-      <div><strong>B · Opus 5.6</strong><div class="prose">I surveyed 40 marketers. All but three use AI to build tools, automations, or agents.</div><span class="primary">Pick B</span></div>
-      <div><strong>C · Gemini Neon</strong><div class="prose">Who’s building tools, automations, or agents with AI? In my survey, 37 out of 40 marketers.</div><span class="primary">Pick C</span></div>
-    </div>
-  </div>
-  <div data-preview="live-astro" hidden>
-    <div class="bar"><strong>Write　<span class="accent">Split</span></strong><span class="muted">✓ Live preview</span></div>
-    <div class="columns">
-      <div><strong class="heading">How AI is splitting marketers into builders and tastemakers</strong><div class="prose">37 of the 40 marketers I surveyed build tools, automations, or agents with AI.<br><br>## How often do the agents run?<br><br>**60%** have agents running on a schedule.</div></div>
-      <div class="webpage"><strong class="heading">How AI is splitting marketers into builders and tastemakers</strong>37 of the 40 marketers I surveyed build tools, automations, or agents with AI.<strong class="heading">How often do the agents run?</strong><div><strong>60%</strong> have agents running on a schedule.</div></div>
-    </div>
-  </div>
-  <div data-preview="tabs" hidden>
-    <div class="post-strip" role="group" aria-label="Open posts"></div>
-    <div class="pad" aria-live="polite">
-      <div class="post-page"><strong class="heading">How marketers use AI</strong><div class="prose">Of the 40 marketers I surveyed, 37 use AI to build tools, automations, or agents.</div></div>
-      <div class="post-page" hidden><strong class="heading">Survey methods</strong><div class="prose">I asked each marketer to walk me through the last thing they built. Then I grouped their answers by task.</div></div>
-      <div class="post-page" hidden><strong class="heading">Interview notes</strong><div class="prose">One question kept coming up in the interviews. Who takes over when the automation breaks?</div></div>
-    </div>
-  </div>
-  <div data-preview="library" hidden>
-    <div class="columns">
-      <div class="rail"><strong>All sites　⌄</strong><div class="field muted">⌕　Search all sites</div><strong class="accent">Working Set　⌄</strong><div class="muted">Pinned</div><div class="picked">How AI is splitting marketers into builders and tastemakers</div><div>How We Run Growth Circuit With Grok Bot</div><div class="muted">Recently opened</div><div>AI marketing workshops and demo nights in NYC</div></div>
-      <div><strong class="heading">How AI is splitting marketers into builders and tastemakers</strong><div class="prose">37 of the 40 marketers I surveyed build tools, automations, or agents with AI.<br><br>I also went back through 17 podcast interviews.</div></div>
-    </div>
-  </div>
-  <div data-preview="write-highlights" hidden>
-    <div class="prose pad">The survey <span class="passive">was completed</span> by 40 marketers who use AI <span class="adverb">heavily</span>. <span class="long">I <span class="filler">basically</span> wanted to know how many of them were <span class="adverb">actively</span> building tools, automations, or agents with AI and what they used those tools for at work.</span></div>
-    <div class="bar key"><span>Highlights</span><span>Long 1</span><span>Passive 1</span><span>Adverb 2</span><span>Filler 1</span></div>
-  </div>
-  <div data-preview="history" hidden>
-    <div class="bar"><strong>Revision history</strong><span class="accent">Changes</span> Git diff</div>
-    <div class="columns"><div class="rail"><div class="picked">Today · 10:35 AM<br><span class="muted">You</span></div><div>Yesterday · 9:35 AM<br><span class="muted">You</span></div><div>Dec 24 · 4:16 PM<br><span class="muted">You</span></div></div>
-      <div><strong>How AI is splitting marketers into builders and tastemakers</strong><div class="prose"><del>I also went back through 17 podcast interviews.</del><br><br><ins>I reread 17 podcast interviews.</ins></div><span class="accent">Restore earlier version</span></div>
-    </div>
-  </div>
-  <div data-preview="maintenance" hidden>
-    <!-- maintenance --><div class="fold-ui practice"><div class="practice-head"><strong>Site maintenance</strong><div role="group" aria-label="Site maintenance"><button type="button" aria-pressed="true">What to fix</button><button type="button" aria-pressed="false">Lost clicks</button><button type="button" aria-pressed="false">Chat</button></div></div><div aria-live="polite"><div class="sample-body"><div class="sample-row"><span>How marketers use AI</span><span>410 fewer clicks</span></div><div class="sample-row"><span>No links in</span><span>7 posts</span></div><div class="sample-row"><span>Unresolved links</span><span>3 posts</span></div><button data-step="1">Review search traffic →</button></div><div class="sample-body" hidden><div class="sample-row"><span>Google clicks</span><span>Previous 90 days → Last 90 days</span></div><div class="sample-row"><span>How marketers use AI</span><span>820 → 410</span></div><div class="sample-row"><span>Building internal links</span><span>190 → 165</span></div><button data-step="2">Ask about results →</button></div><div class="sample-body" hidden><div class="sample-quote">Which post should I update first?</div><div class="sample-page">Start with How marketers use AI. It lost 410 clicks, half its previous traffic. Check which queries dropped before rewriting the headline.</div></div></div></div><!-- /maintenance -->
-  </div>
-  <div data-preview="push" hidden>
-    <div class="bar"><strong>New pull request</strong><span class="muted">@nicklafferty</span></div>
-    <div class="pad rail"><div class="muted">Growth-Circuit/growth-circuit → main</div>
-      <div class="field"><strong>Update 3 posts on Growth Circuit</strong></div>
-      <div class="field">Add links between related posts and tighten the introductions.</div>
-      <div class="muted">3 of 3 selected</div>
-      <div class="field pr-files"><div><span class="accent">☑</span>How AI is splitting marketers into builders and tastemakers</div><div><span class="accent">☑</span>AI marketing workshops and demo nights in NYC</div><div><span class="accent">☑</span>How We Run Growth Circuit With Grok Bot</div></div>
-    </div>
-    <div class="bar"><span>Cancel</span><span class="primary">Create pull request</span></div>
-  </div>
-</div>
-
-</div>
-
-</figure>
-</section>
-<section id="decider" aria-labelledby="review-title">
-<div class="review-intro">
-<div>
-<h2 id="review-title">Get to <em>the point.</em></h2>
-<p>Fold learns from your previous edits and suggests lines you can drop. Powered by <span class="provider"><img src="/perplexity.svg" alt="">Perplexity’s</span> free Decider model that runs locally on your machine.</p>
-</div>
-<div class="example">
-<div class="example-head"><strong>Try a sample edit</strong><span>Fold</span></div>
-<p id="passage"><mark>It’s worth noting that we saw some interesting results.</mark> <span>37 of the 40 marketers I surveyed build tools, automations, or agents with AI.</span></p>
-<div class="decision" hidden>
-<span id="reason" role="status"></span>
-<div><button id="cut">Cut</button><button id="keep">Keep</button><button id="undo" hidden>Undo</button></div>
-</div>
-</div>
-</div>
-</section>
-<section id="guide">
-<h2>How Fold <em>works.</em></h2>
-<article><b>01</b><div><h3>Start with a blank page or your whole site</h3>
-<p>Open a local draft without signing in. If you already have a blog, choose its folder or paste a GitHub URL. Fold finds your posts. Try the <a href="/docs#shortcut-tour">shortcut tour</a> during setup. Click a tab below to replay a step.</p>
-<!-- onboarding --><div class="fold-ui lessons">
-  <div role="group" aria-label="Explore the shortcut tour">
-    <button aria-pressed="true">Commands</button><button aria-pressed="false">Edit a line</button><button aria-pressed="false">Evals</button>
-  </div>
-  <div aria-live="polite">
-    <div><strong>Find any command</strong><span>Use ↑ and ↓ to explore commands. Press Return to continue the tour.</span><div><kbd>⌘</kbd><kbd>K</kbd></div></div>
-    <div hidden><strong>Edit a single line</strong><span>Select a line and ask AI for a rewrite.</span><div><kbd>⌘</kbd><kbd>K</kbd></div></div>
-    <div hidden><strong>Compare AI rewrites</strong><span>Compare three responses and pick your favorite.</span><div><kbd>⌘</kbd><kbd>E</kbd></div></div>
-  </div>
-</div><!-- /onboarding -->
-</div></article>
-<article><b>02</b><div class="libraries">
-<div><h3>All your sites in one library</h3><p>Use Search all sites to filter posts by title or path. Press <kbd>Esc</kbd> to clear the search. Click the pencil beside a site’s icon to rename it on your Mac. Press <kbd>⌘K</kbd> to find a post by title, slug or URL. Press <kbd>⌘0</kbd> to browse them together or <kbd>⌘1</kbd> through <kbd>⌘9</kbd> to switch sites.</p></div>
-<div class="fold-ui sites"><div>All sites <span>⌘0</span></div><div>nicklafferty/fold <span>⌘1</span></div><div>Field notes <span>⌘2</span></div><div class="accent">＋ Add new website</div></div>
-</div></article>
-<article><b>03</b><div><h3>Rewrite just the words you select</h3>
-<p>Select a passage, press <kbd>⌘K</kbd> and ask for a rewrite. Read the changes in your draft, refine them or accept them. Press <kbd>⌘Z</kbd> to undo. Works with your existing <span class="provider"><img src="data:image/svg+xml;base64,PHN2ZyBoZWlnaHQ9IjFlbSIgc3R5bGU9ImZsZXg6bm9uZTtsaW5lLWhlaWdodDoxIiB2aWV3Qm94PSIwIDAgMjQgMjQiIHdpZHRoPSIxZW0iIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PHRpdGxlPkNsYXVkZTwvdGl0bGU+PHBhdGggZD0iTTQuNzA5IDE1Ljk1NWw0LjcyLTIuNjQ3LjA4LS4yMy0uMDgtLjEyOEg5LjJsLS43OS0uMDQ4LTIuNjk4LS4wNzMtMi4zMzktLjA5Ny0yLjI2Ni0uMTIyLS41NzEtLjEyMUwwIDExLjc4NGwuMDU1LS4zNTIuNDgtLjMyMS42ODYuMDYgMS41Mi4xMDMgMi4yNzguMTU4IDEuNjUyLjA5NyAyLjQ0OS4yNTVoLjM4OWwuMDU1LS4xNTctLjEzNC0uMDk4LS4xMDMtLjA5Ny0yLjM1OC0xLjU5Ni0yLjU1Mi0xLjY4OC0xLjMzNi0uOTcyLS43MjQtLjQ5MS0uMzY0LS40NjItLjE1OC0xLjAwOC42NTYtLjcyMi44ODEuMDYuMjI1LjA2MS44OTMuNjg2IDEuOTA4IDEuNDc2IDIuNDkxIDEuODMzLjM2NS4zMDQuMTQ1LS4xMDMuMDE5LS4wNzMtLjE2NC0uMjc0LTEuMzU1LTIuNDQ2LTEuNDQ2LTIuNDktLjY0NC0xLjAzMi0uMTctLjYxOWEyLjk3IDIuOTcgMCAwMS0uMTA0LS43MjlMNi4yODMuMTM0IDYuNjk2IDBsLjk5Ni4xMzQuNDIuMzY0LjYyIDEuNDE0IDEuMDAyIDIuMjI5IDEuNTU1IDMuMDMuNDU2Ljg5OC4yNDMuODMyLjA5MS4yNTVoLjE1OFY5LjAxbC4xMjgtMS43MDYuMjM3LTIuMDk1LjIzLTIuNjk1LjA4LS43Ni4zNzYtLjkxLjc0Ny0uNDkyLjU4NC4yOC40OC42ODUtLjA2Ny40NDQtLjI4NiAxLjg1MS0uNTU5IDIuOTAzLS4zNjQgMS45NDJoLjIxMmwuMjQzLS4yNDIuOTg1LTEuMzA2IDEuNjUyLTIuMDY0LjczLS44Mi44NS0uOTA0LjU0Ny0uNDMxaDEuMDMzbC43NiAxLjEyOS0uMzQgMS4xNjYtMS4wNjQgMS4zNDctLjg4MSAxLjE0Mi0xLjI2NCAxLjctLjc5IDEuMzYuMDczLjExLjE4OC0uMDIgMi44NTYtLjYwNiAxLjU0My0uMjggMS44NDEtLjMxNS44MzMuMzg4LjA5MS4zOTUtLjMyOC44MDctMS45NjkuNDg2LTIuMzA5LjQ2Mi0zLjQzOS44MTMtLjA0Mi4wMy4wNDkuMDYxIDEuNTQ5LjE0Ni42NjIuMDM2aDEuNjIybDMuMDIuMjI1Ljc5LjUyMi40NzQuNjM4LS4wNzkuNDg1LTEuMjE1LjYyLTEuNjQtLjM4OS0zLjgyOS0uOTEtMS4zMTItLjMyOWgtLjE4MnYuMTFsMS4wOTMgMS4wNjggMi4wMDYgMS44MSAyLjUwOSAyLjMzLjEyNy41NzgtLjMyMi40NTUtLjM0LS4wNDktMi4yMDUtMS42NTctLjg1MS0uNzQ3LTEuOTI2LTEuNjJoLS4xMjh2LjE3bC40NDQuNjQ5IDIuMzQ1IDMuNTIxLjEyMiAxLjA4LS4xNy4zNTMtLjYwOC4yMTMtLjY2OC0uMTIyLTEuMzc0LTEuOTI1LTEuNDE1LTIuMTY3LTEuMTQzLTEuOTQzLS4xNC4wOC0uNjc0IDcuMjU0LS4zMTYuMzctLjcyOS4yOC0uNjA3LS40NjEtLjMyMi0uNzQ3LjMyMi0xLjQ3Ni4zODktMS45MjQuMzE1LTEuNTMuMjg2LTEuOS4xNy0uNjMyLS4wMTItLjA0Mi0uMTQuMDE4LTEuNDM0IDEuOTY3LTIuMTggMi45NDUtMS43MjYgMS44NDUtLjQxNC4xNjQtLjcxNy0uMzcuMDY3LS42NjIuNDAxLS41ODkgMi4zODgtMy4wMzYgMS40NC0xLjg4Mi45My0xLjA4Ni0uMDA2LS4xNThoLS4wNTVMNC4xMzIgMTguNTZsLTEuMTMuMTQ2LS40ODctLjQ1Ni4wNjEtLjc0Ni4yMzEtLjI0MyAxLjkwOC0xLjMxMi0uMDA2LjAwNnoiIGZpbGw9IiNEOTc3NTciIGZpbGwtcnVsZT0ibm9uemVybyI+PC9wYXRoPjwvc3ZnPg==" alt="">Claude</span>, <span class="provider"><img src="data:image/svg+xml;base64,PHN2ZyBmaWxsPSJjdXJyZW50Q29sb3IiIGZpbGwtcnVsZT0iZXZlbm9kZCIgaGVpZ2h0PSIxZW0iIHN0eWxlPSJmbGV4Om5vbmU7bGluZS1oZWlnaHQ6MSIgdmlld0JveD0iMCAwIDI0IDI0IiB3aWR0aD0iMWVtIiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciPjx0aXRsZT5PcGVuQUk8L3RpdGxlPjxwYXRoIGQ9Ik05LjIwNSA4LjY1OHYtMi4yNmMwLS4xOS4wNzItLjMzMy4yMzgtLjQyOGw0LjU0My0yLjYxNmMuNjE5LS4zNTcgMS4zNTYtLjUyMyAyLjExNy0uNTIzIDIuODU0IDAgNC42NjIgMi4yMTIgNC42NjIgNC41NjYgMCAuMTY3IDAgLjM1Ny0uMDI0LjU0N2wtNC43MS0yLjc1OWEuNzk3Ljc5NyAwIDAwLS44NTYgMGwtNS45NyAzLjQ3M3ptMTAuNjA5IDguOFYxMi4wNmMwLS4zMzMtLjE0My0uNTctLjQyOS0uNzM3bC01Ljk3LTMuNDczIDEuOTUtMS4xMThhLjQzMy40MzMgMCAwMS40NzYgMGw0LjU0MyAyLjYxN2MxLjMwOS43NiAyLjE4OSAyLjM3OCAyLjE4OSAzLjk0OCAwIDEuODA4LTEuMDcgMy40NzMtMi43NiA0LjE2M3pNNy44MDIgMTIuNzAzbC0xLjk1LTEuMTQyYy0uMTY3LS4wOTUtLjIzOS0uMjM4LS4yMzktLjQyOFY1Ljg5OWMwLTIuNTQ1IDEuOTUtNC40NzIgNC41OTEtNC40NzIgMSAwIDEuOTI3LjMzMyAyLjcxMi45MjhMOC4yMyA1LjA2N2MtLjI4NS4xNjYtLjQyOC40MDQtLjQyOC43Mzd2Ni44OTh6TTEyIDE1LjEyOGwtMi43OTUtMS41N3YtMy4zM0wxMiA4LjY1OGwyLjc5NSAxLjU3djMuMzNMMTIgMTUuMTI4em0xLjc5NiA3LjIzYy0xIDAtMS45MjctLjMzMi0yLjcxMi0uOTI3bDQuNjg2LTIuNzEyYy4yODUtLjE2Ni40MjgtLjQwNC40MjgtLjczN3YtNi44OThsMS45NzQgMS4xNDJjLjE2Ny4wOTUuMjM4LjIzOC4yMzguNDI4djUuMjMzYzAgMi41NDUtMS45NzQgNC40NzItNC42MTQgNC40NzJ6bS01LjYzNy01LjMwM2wtNC41NDQtMi42MTdjLTEuMzA4LS43NjEtMi4xODgtMi4zNzgtMi4xODgtMy45NDhBNC40ODIgNC40ODIgMCAwMTQuMjEgNi4zMjd2NS40MjNjMCAuMzMzLjE0My41NzEuNDI4LjczOGw1Ljk0NyAzLjQ0OS0xLjk1IDEuMTE4YS40MzIuNDMyIDAgMDEtLjQ3NiAwem0tLjI2MiAzLjljLTIuNjg4IDAtNC42NjItMi4wMjEtNC42NjItNC41MTkgMC0uMTkuMDI0LS4zOC4wNDctLjU3bDQuNjg2IDIuNzFjLjI4Ni4xNjcuNTcxLjE2Ny44NTYgMGw1Ljk3LTMuNDQ4djIuMjZjMCAuMTktLjA3LjMzMy0uMjM3LjQyOGwtNC41NDMgMi42MTZjLS42MTkuMzU3LTEuMzU2LjUyMy0yLjExNy41MjN6bTUuODk5IDIuODNhNS45NDcgNS45NDcgMCAwMDUuODI3LTQuNzU2QzIyLjI4NyAxOC4zMzkgMjQgMTUuODQgMjQgMTMuMjk2YzAtMS42NjUtLjcxMy0zLjI4Mi0xLjk5OC00LjQ0OC4xMTktLjUuMTktLjk5OS4xOS0xLjQ5OCAwLTMuNDAxLTIuNzU5LTUuOTQ3LTUuOTQ2LTUuOTQ3LS42NDIgMC0xLjI2LjA5NS0xLjg4LjMxQTUuOTYyIDUuOTYyIDAgMDAxMC4yMDUgMGE1Ljk0NyA1Ljk0NyAwIDAwLTUuODI3IDQuNzU3QzEuNzEzIDUuNDQ3IDAgNy45NDUgMCAxMC40OWMwIDEuNjY2LjcxMyAzLjI4MyAxLjk5OCA0LjQ0OC0uMTE5LjUtLjE5IDEtLjE5IDEuNDk5IDAgMy40MDEgMi43NTkgNS45NDYgNS45NDYgNS45NDYuNjQyIDAgMS4yNi0uMDk1IDEuODgtLjMwOWE1Ljk2IDUuOTYgMCAwMDQuMTYyIDEuNzEzeiI+PC9wYXRoPjwvc3ZnPg==" alt="">OpenAI</span>, or <span class="provider"><img src="data:image/svg+xml;base64,PHN2ZyBoZWlnaHQ9IjFlbSIgc3R5bGU9ImZsZXg6bm9uZTtsaW5lLWhlaWdodDoxIiB2aWV3Qm94PSIwIDAgMjQgMjQiIHdpZHRoPSIxZW0iIHhtbG5zPSJodHRwOi8vd3d3LnczLm9yZy8yMDAwL3N2ZyI+PHRpdGxlPkdlbWluaTwvdGl0bGU+PHBhdGggZD0iTTIwLjYxNiAxMC44MzVhMTQuMTQ3IDE0LjE0NyAwIDAxLTQuNDUtMy4wMDEgMTQuMTExIDE0LjExMSAwIDAxLTMuNjc4LTYuNDUyLjUwMy41MDMgMCAwMC0uOTc1IDAgMTQuMTM0IDE0LjEzNCAwIDAxLTMuNjc5IDYuNDUyIDE0LjE1NSAxNC4xNTUgMCAwMS00LjQ1IDMuMDAxYy0uNjUuMjgtMS4zMTguNTA1LTIuMDAyLjY3OGEuNTAyLjUwMiAwIDAwMCAuOTc1Yy42ODQuMTcyIDEuMzUuMzk3IDIuMDAyLjY3N2ExNC4xNDcgMTQuMTQ3IDAgMDE0LjQ1IDMuMDAxIDE0LjExMiAxNC4xMTIgMCAwMTMuNjc5IDYuNDUzLjUwMi41MDIgMCAwMC45NzUgMGMuMTcyLS42ODUuMzk3LTEuMzUxLjY3Ny0yLjAwM2ExNC4xNDUgMTQuMTQ1IDAgMDEzLjAwMS00LjQ1IDE0LjExMyAxNC4xMTMgMCAwMTYuNDUzLTMuNjc4LjUwMy41MDMgMCAwMDAtLjk3NSAxMy4yNDUgMTMuMjQ1IDAgMDEtMi4wMDMtLjY3OHoiIGZpbGw9IiMzMTg2RkYiPjwvcGF0aD48cGF0aCBkPSJNMjAuNjE2IDEwLjgzNWExNC4xNDcgMTQuMTQ3IDAgMDEtNC40NS0zLjAwMSAxNC4xMTEgMTQuMTExIDAgMDEtMy42NzgtNi40NTIuNTAzLjUwMyAwIDAwLS45NzUgMCAxNC4xMzQgMTQuMTM0IDAgMDEtMy42NzkgNi40NTIgMTQuMTU1IDE0LjE1NSAwIDAxLTQuNDUgMy4wMDFjLS42NS4yOC0xLjMxOC41MDUtMi4wMDIuNjc4YS41MDIuNTAyIDAgMDAwIC45NzVjLjY4NC4xNzIgMS4zNS4zOTcgMi4wMDIuNjc3YTE0LjE0NyAxNC4xNDcgMCAwMTQuNDUgMy4wMDEgMTQuMTEyIDE0LjExMiAwIDAxMy42NzkgNi40NTMuNTAyLjUwMiAwIDAwLjk3NSAwYy4xNzItLjY4NS4zOTctMS4zNTEuNjc3LTIuMDAzYTE0LjE0NSAxNC4xNDUgMCAwMTMuMDAxLTQuNDUgMTQuMTEzIDE0LjExMyAwIDAxNi40NTMtMy42NzguNTAzLjUwMyAwIDAwMC0uOTc1IDEzLjI0NSAxMy4yNDUgMCAwMS0yLjAwMy0uNjc4eiIgZmlsbD0idXJsKCNsb2JlLWljb25zLWdlbWluaS0wLV9SXzBfKSI+PC9wYXRoPjxwYXRoIGQ9Ik0yMC42MTYgMTAuODM1YTE0LjE0NyAxNC4xNDcgMCAwMS00LjQ1LTMuMDAxIDE0LjExMSAxNC4xMTEgMCAwMS0zLjY3OC02LjQ1Mi41MDMuNTAzIDAgMDAtLjk3NSAwIDE0LjEzNCAxNC4xMzQgMCAwMS0zLjY3OSA2LjQ1MiAxNC4xNTUgMTQuMTU1IDAgMDEtNC40NSAzLjAwMWMtLjY1LjI4LTEuMzE4LjUwNS0yLjAwMi42NzhhLjUwMi41MDIgMCAwMDAgLjk3NWMuNjg0LjE3MiAxLjM1LjM5NyAyLjAwMi42NzdhMTQuMTQ3IDE0LjE0NyAwIDAxNC40NSAzLjAwMSAxNC4xMTIgMTQuMTEyIDAgMDEzLjY3OSA2LjQ1My41MDIuNTAyIDAgMDAuOTc1IDBjLjE3Mi0uNjg1LjM5Ny0xLjM1MS42NzctMi4wMDNhMTQuMTQ1IDE0LjE0NSAwIDAxMy4wMDEtNC40NSAxNC4xMTMgMTQuMTEzIDAgMDE2LjQ1My0zLjY3OC41MDMuNTAzIDAgMDAwLS45NzUgMTMuMjQ1IDEzLjI0NSAwIDAxLTIuMDAzLS42Nzh6IiBmaWxsPSJ1cmwoI2xvYmUtaWNvbnMtZ2VtaW5pLTEtX1JfMF8pIj48L3BhdGg+PHBhdGggZD0iTTIwLjYxNiAxMC44MzVhMTQuMTQ3IDE0LjE0NyAwIDAxLTQuNDUtMy4wMDEgMTQuMTExIDE0LjExMSAwIDAxLTMuNjc4LTYuNDUyLjUwMy41MDMgMCAwMC0uOTc1IDAgMTQuMTM0IDE0LjEzNCAwIDAxLTMuNjc5IDYuNDUyIDE0LjE1NSAxNC4xNTUgMCAwMS00LjQ1IDMuMDAxYy0uNjUuMjgtMS4zMTguNTA1LTIuMDAyLjY3OGEuNTAyLjUwMiAwIDAwMCAuOTc1Yy42ODQuMTcyIDEuMzUuMzk3IDIuMDAyLjY3N2ExNC4xNDcgMTQuMTQ3IDAgMDE0LjQ1IDMuMDAxIDE0LjExMiAxNC4xMTIgMCAwMTMuNjc5IDYuNDUzLjUwMi41MDIgMCAwMC45NzUgMGMuMTcyLS42ODUuMzk3LTEuMzUxLjY3Ny0yLjAwM2ExNC4xNDUgMTQuMTQ1IDAgMDEzLjAwMS00LjQ1IDE0LjExMyAxNC4xMTMgMCAwMTYuNDUzLTMuNjc4LjUwMy41MDMgMCAwMDAtLjk3NSAxMy4yNDUgMTMuMjQ1IDAgMDEtMi4wMDMtLjY3OHoiIGZpbGw9InVybCgjbG9iZS1pY29ucy1nZW1pbmktMi1fUl8wXykiPjwvcGF0aD48ZGVmcz48bGluZWFyR3JhZGllbnQgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiIGlkPSJsb2JlLWljb25zLWdlbWluaS0wLV9SXzBfIiB4MT0iNyIgeDI9IjExIiB5MT0iMTUuNSIgeTI9IjEyIj48c3RvcCBzdG9wLWNvbG9yPSIjMDhCOTYyIj48L3N0b3A+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjMDhCOTYyIiBzdG9wLW9wYWNpdHk9IjAiPjwvc3RvcD48L2xpbmVhckdyYWRpZW50PjxsaW5lYXJHcmFkaWVudCBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSIgaWQ9ImxvYmUtaWNvbnMtZ2VtaW5pLTEtX1JfMF8iIHgxPSI4IiB4Mj0iMTEuNSIgeTE9IjUuNSIgeTI9IjExIj48c3RvcCBzdG9wLWNvbG9yPSIjRjk0NTQzIj48L3N0b3A+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjRjk0NTQzIiBzdG9wLW9wYWNpdHk9IjAiPjwvc3RvcD48L2xpbmVhckdyYWRpZW50PjxsaW5lYXJHcmFkaWVudCBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSIgaWQ9ImxvYmUtaWNvbnMtZ2VtaW5pLTItX1JfMF8iIHgxPSIzLjUiIHgyPSIxNy41IiB5MT0iMTMuNSIgeTI9IjEyIj48c3RvcCBzdG9wLWNvbG9yPSIjRkFCQzEyIj48L3N0b3A+PHN0b3Agb2Zmc2V0PSIuNDYiIHN0b3AtY29sb3I9IiNGQUJDMTIiIHN0b3Atb3BhY2l0eT0iMCI+PC9zdG9wPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjwvc3ZnPg==" alt="">Gemini</span> subscriptions.</p><div class="fold-ui guide-shot">
-    <div class="change remove"><span>−</span><div><del>Out of the</del> 40 marketers I surveyed, <del>a total of</del> 37 <del>said they</del> use AI to build tools, automations, or agents.</div></div>
-    <div class="change add"><span>+</span><div><ins>Of the</ins> 40 marketers I surveyed, 37 use AI to build tools, automations, or agents.</div></div>
-    <div class="bar"><span class="muted">Suggested edit</span><span class="accent">Refine</span> Reject <span class="primary">Accept</span></div></div></div></article>
-<article><b>04</b><div><h3>Review &amp; Polish</h3>
-<p>Trim filler and find claims that need a source. Fold also finds places to link to older posts and spots where those posts could point readers to your new one. Keep the edits you like. Fold learns which suggestions you skip so you see fewer of them next time.</p><div class="fold-ui review rail">
-<div class="bar"><strong>Review &amp; Polish</strong><span class="accent">What gets checked?</span></div>
-<div class="pad">
-<strong class="accent">AI tells · 1</strong><div class="field">☑　<del>It’s worth noting that 60% run agents on a schedule.</del><br>　 　60% run agents on a schedule.</div>
-<strong class="accent">Links to older posts · 1</strong><div class="field">☑　We use <u>Grok Bot</u> to run Growth Circuit.</div>
-<strong class="accent">Links from older posts · 1</strong><div class="field">☑　In our <u>survey of 40 marketers</u>, 37 build with AI.</div>
-</div><div class="bar"><span>Local rules ⌄</span><span class="primary">Apply 3 to drafts</span></div></div></div></article>
-<article><b>05</b><div><h3>Batch edits into one pull request</h3>
-<p>Press <kbd>⌘P</kbd> to see what changed. Choose the posts you want to send together, then press <kbd>⌘Return</kbd> to create a pull request with GitHub CLI.</p><div class="fold-ui guide-shot">
-    <div class="bar"><strong>New pull request</strong><span class="muted">@nicklafferty</span></div>
-    <div class="pad rail"><div class="muted">Growth-Circuit/growth-circuit → main</div>
-      <div class="field"><strong>Update 3 posts on Growth Circuit</strong></div>
-      <div class="field">Add links between related posts and tighten the introductions.</div>
-      <div class="muted">3 of 3 selected</div>
-      <div class="field pr-files"><div><span class="accent">☑</span>How AI is splitting marketers into builders and tastemakers</div><div><span class="accent">☑</span>AI marketing workshops and demo nights in NYC</div><div><span class="accent">☑</span>How We Run Growth Circuit With Grok Bot</div></div>
-    </div>
-    <div class="bar"><span>Cancel</span><span class="primary">Create pull request</span></div></div></div></article>
 </section>
 <section id="faq" class="review-notes" aria-labelledby="faq-title">
 <h2 id="faq-title">Frequently asked <em>questions.</em></h2>
+<details><summary>How much does Fold cost?</summary><p>Fold is free to download and use. AI requests use your provider’s plan and count toward its limits.</p></details>
+<details><summary>Will Fold run on my Mac?</summary><p>Fold requires an Apple silicon Mac running macOS 26 or later. You can write offline without a GitHub or AI account.</p></details>
 <details><summary>Where does the browser editor save my writing?</summary><p>Fold saves drafts in this browser when local storage is available. Use Export to keep a Markdown file on your device. The demos use sample responses and never send your writing to AI or publish it to GitHub.</p></details>
-<details><summary>Do I need GitHub or an AI account?</summary><p>No. You can write and save drafts on your Mac without either account. Connect GitHub when you want to publish. Sign in with GitHub CLI to create pull requests in Fold, or finish them in your browser.</p></details>
-<details><summary>Can I keep several posts open?</summary><p>Yes. Press <kbd>⌘T</kbd> and search by title or URL, or hold ⌘ and click a post in the sidebar to <a href="/docs#editor-tabs">open a new tab</a>. When you reopen Fold, your last site, tabs and active post are right where you left them.</p></details>
-<details><summary>Can I use one Google login for several repos?</summary><p>Yes. In <a href="/docs#search-console">Search Console</a>, choose Add property, pick a property and a repo, then click Connect property. Repeat for each site or add several properties to one repo. Open Repo connections to see which property is active for each site. Fold uses one report at a time to avoid counting the same clicks twice.</p></details>
-<details><summary>Which posts should I update first?</summary><p>Start with posts that have lost clicks or have no incoming links. Click your site name and choose <a href="/docs#site-maintenance">Site maintenance</a> for a ranked shortlist. Connect <a href="/docs#search-console">Google Search Console</a> to include traffic. After asking AI about the results, choose <a href="/docs#maintenance-chat">Prepare edits</a> and review each draft before saving.</p></details>
-<details><summary>How does Fold handle long drafts?</summary><p>You can scroll through a draft while AI replies. Fold adds new text to the answer without redrawing the editor for every chunk. In a 12,000-word draft on an M4 Mac, the first character after a save took 7.85 ms to process and draw, down from 14.34 ms at the median. <a href="/docs#autosave">How saving works</a>.</p></details>
-<details><summary>Can I preview X posts and YouTube videos?</summary><p>Yes. Open Split or Preview, choose Embeds and select a post or video. On supported Hugo sites, press <kbd>⌘K</kbd> and search for “embed” to insert one from a link. Fold opens it in a separate viewer. <a href="/docs#preview-embeds">Try the example</a>.</p></details>
-<details><summary>How do I update Fold?</summary><p>Click the site name with the colored dot in the sidebar and choose Update Available. Keep writing while Fold downloads the update. Choose Restart Now when you’re ready, or Later to return to your draft. On 0.7.7, the toolbar dot downloads and restarts in one step. <a href="/docs#install-fold">See update instructions for your version</a></p></details>
-<details><summary>What’s in the 3.9 MB download?</summary><p>The 3.9 MB download contains just the Fold app. AI models and command-line tools are separate, optional downloads. For example, Decider runs locally and downloads about 5.8 GB of model data.</p></details>
-<details><summary>Can I update an entire post?</summary><p>Yes. Choose <a href="/docs#rewrite-post">Refresh post</a> in chat to send the full draft to your selected model. Answer questions, paste sources and review each section before applying edits. Fold doesn’t browse for fresh data.</p></details>
-<details><summary>Which AI models does Fold support?</summary><p>Fold supports OpenAI models through Codex, Claude models through Claude Code and Gemini models through Antigravity. Your account and installed tools determine which models appear. Open Settings → Models to connect a provider. Choose View guide for setup help, then click the model name in chat to see your choices. <a href="/docs#supported-models">See model options</a>.</p></details>
-<details><summary>Can I use my existing AI subscription?</summary><p>Yes, if your plan includes access to your provider’s command-line tool. Open Settings → Models to connect Claude, Codex or Gemini (via Antigravity). Comparing three models sends three requests.</p></details>
-<details><summary>How much of my draft does AI see?</summary><p>Maintenance chat sends up to 40 result summaries and three prior exchanges. Bulk AI edits send the full bodies of up to 10 selected posts, one at a time. By default, AI sees your selection plus up to 500 characters on each side for inline edits and Evals. Fold also includes a nearby heading when available. Choose Selection or Full post in chat to change that. Only the selected text gets replaced.</p></details>
-<details><summary>Can I review a draft offline?</summary><p>Yes. Fold can check your writing and suggest internal links on your Mac. For suggestions based on your past edits, install <a href="https://docs.perplexity.ai/docs/decisions/decider-for-mac">Decider for Mac</a> and enable it in Settings → Optional tools.</p></details>
+<details><summary>Which AI models can I use?</summary><p>Fold supports Claude through Claude Code, OpenAI models through Codex and Gemini through Antigravity. Your plan and installed tools determine which models appear. <a href="/docs#supported-models">See model options</a>.</p></details>
+<details><summary>How much of my draft does AI see?</summary><p>By default, inline edits and comparisons send your selection, up to 500 characters on either side and a nearby heading when available. You can choose Selection or Full post in chat. <a href="/docs#rewrite-post">Refresh post</a> uses the full draft.</p></details>
+</section>
+<section class="download" aria-label="Download Fold">
+<a class="cta" href="https://github.com/nicklafferty/fold/releases/latest/download/Fold.zip">Download for Mac <span>↓</span></a>
+<a href="/docs">Explore the help center →</a>
 </section>
 </main>
 <footer><span>Made by <a href="https://nicklafferty.com/">Nick Lafferty</a></span><a href="/changelog">Fold 0.8.4 changelog →</a></footer>

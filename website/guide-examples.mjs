@@ -402,3 +402,23 @@ set('rewrite-post', 'Refresh post', {
   Review: '<div class="refresh-pair"><div><strong>Original</strong><p>Most marketers I surveyed use AI to build tools.</p></div><label>Suggested<textarea data-wording rows="4" required></textarea></label></div><div class="sample-row"><button data-original data-step="2">Keep original</button><button data-step="2">Save &amp; accept</button></div>',
   Draft: '<strong>How marketers use AI</strong><div class="sample-page" data-result></div><button data-step="0">Try again</button>',
 })
+
+export const onboarding = `<div class="fold-ui lessons">
+  <div role="group" aria-label="Explore the shortcut tour">
+    <button aria-pressed="true">Commands</button><button aria-pressed="false">Edit a line</button><button aria-pressed="false">Evals</button>
+  </div>
+  <div aria-live="polite">
+    <div><strong>Find any command</strong><span>Use ↑ and ↓ to explore commands. Press Return to continue the tour.</span><div><kbd>⌘</kbd><kbd>K</kbd></div></div>
+    <div hidden><strong>Edit a single line</strong><span>Select a line and ask AI for a rewrite.</span><div><kbd>⌘</kbd><kbd>K</kbd></div></div>
+    <div hidden><strong>Compare AI rewrites</strong><span>Compare three responses and pick your favorite.</span><div><kbd>⌘</kbd><kbd>E</kbd></div></div>
+  </div>
+</div>`
+scenes['shortcut-tour'] = onboarding
+scenes['review-polish'] = `<div class="fold-ui review rail">
+<div class="bar"><strong>Review &amp; Polish</strong><span class="accent">What gets checked?</span></div>
+<div class="pad">
+<strong class="accent">AI tells · 1</strong><div class="field">☑　<del>It’s worth noting that 60% run agents on a schedule.</del><br>　 　60% run agents on a schedule.</div>
+<strong class="accent">Links to older posts · 1</strong><div class="field">☑　We use <u>Grok Bot</u> to run Growth Circuit.</div>
+<strong class="accent">Links from older posts · 1</strong><div class="field">☑　In our <u>survey of 40 marketers</u>, 37 build with AI.</div>
+</div><div class="bar"><span>Local rules ⌄</span><span class="primary">Apply 3 to drafts</span></div></div>`
+scenes['switch-sites'] = `<div class="fold-ui sites"><div>All sites <span>⌘0</span></div><div>nicklafferty/fold <span>⌘1</span></div><div>Field notes <span>⌘2</span></div><div class="accent">＋ Add new website</div></div>`

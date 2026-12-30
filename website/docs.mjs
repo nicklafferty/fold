@@ -110,7 +110,7 @@ const links = {
 const views = new Map(
   [
     ...home.matchAll(
-      /  <div data-preview="([\w-]+)"(?: hidden)?>([\s\S]*?)\n  <\/div>/g,
+      /  <div class="fold-ui" data-example="([\w-]+)" hidden>([\s\S]*?)\n  <\/div>/g,
     ),
   ].map((m) => [
     m[1],
@@ -122,26 +122,8 @@ const views = new Map(
   ]),
 )
 assert.deepEqual([...views.keys()].sort(), Object.values(links).sort())
-const extract = (start, end) => {
-  const i = home.indexOf(start),
-    j = home.indexOf(end, i)
-  assert(i >= 0 && j > i, start)
-  return home.slice(i, j)
-}
 const demo = Object.fromEntries(
   Object.entries(links).map(([id, key]) => [id, views.get(key)]),
-)
-demo['review-polish'] = extract(
-  '<div class="fold-ui review rail">',
-  '</div></article>',
-)
-demo['switch-sites'] = extract(
-  '<div class="fold-ui sites">',
-  '\n</div></article>',
-)
-demo['shortcut-tour'] = extract(
-  '<div class="fold-ui lessons">',
-  '<!-- /onboarding -->',
 )
 Object.assign(demo, scenes, { "editor-tabs": views.get("tabs") })
 for (const id of Object.keys(demo))
@@ -232,7 +214,7 @@ for (const [category, groups] of Object.entries(categories)) {
   }
   nav.push('</div></div>')
 }
-const themes = extract('<div class="themes"', '</header>')
+const themes = home.match(/<div class="themes"[\s\S]*?(?=<\/header>)/)[0]
 const markup = `<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">

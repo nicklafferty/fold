@@ -1,60 +1,7 @@
-if (document.querySelector('.picks')) {
-  const choices = [...document.querySelectorAll('.picks button')];
-  const draft = document.querySelector('.draft'),
-    initial = draft.innerHTML;
-  const note = document.querySelector('.verdict span'),
-    reset = document.querySelector('.verdict button');
-  const instruction = note.textContent;
-  const models = ['GPT-6.3-Astra', 'Opus 5.6', 'Gemini Neon'];
-  const letters = choices.map((b) => b.firstChild.textContent);
-  choices.forEach(
-    (choice, i) =>
-      (choice.onclick = () => {
-        choices.forEach((b, j) => {
-          b.setAttribute('aria-pressed', i === j);
-          b.firstChild.textContent =
-            (i === j ? '✓ ' : '') + letters[j] + ' · ' + models[j];
-        });
-        draft.querySelector('span').textContent = 'Your draft';
-        draft.lastChild.textContent = choice.lastChild.textContent;
-        note.textContent = '';
-        reset.hidden = false;
-      }),
-  );
-  reset.onclick = () => {
-    draft.innerHTML = initial;
-    note.textContent = instruction;
-    reset.hidden = true;
-    choices.forEach((b, i) => {
-      b.removeAttribute('aria-pressed');
-      b.firstChild.textContent = letters[i];
-    });
-    choices[0].focus();
-  };
-  const groups = [
-    ['write-highlights', 'live-astro', 'tabs', 'library'],
-    ['refresh', 'inline-diff', 'history'],
-    ['evals'],
-    ['maintenance', 'push'],
-  ];
-  for (const view of groups.flat())
-    controls.append(controls.querySelector('[data-view="' + view + '"]'));
-  const phases = [...document.querySelectorAll('.phases button')];
-  phases.forEach(
-    (btn, i) =>
-      (btn.onclick = () => {
-        phases.forEach((b, j) => b.setAttribute('aria-pressed', i === j));
-        for (const tab of controls.children)
-          tab.hidden = !groups[i].includes(tab.dataset.view);
-        controls.querySelector('[data-view="' + groups[i][0] + '"]').click();
-      }),
-  );
-  phases[0].click();
-}
 (() => {
   const one = (el, q) => el.querySelector(q),
     all = (el, q) => Array.from(el.querySelectorAll(q));
-  const panel = (name) => one(document, '[data-preview="' + name + '"]');
+  const panel = (name) => one(document, '[data-preview="' + name + '"], [data-example="' + name + '"]');
   function btn(label, fn, style = '') {
     const b = document.createElement('button');
     b.type = 'button';
@@ -95,11 +42,6 @@ if (document.querySelector('.picks')) {
   }
   function demo(el, start) {
     if (!el) return;
-    // Desk can provide a second, isolated instance of a gallery example.
-    if (el.dataset.preview) {
-      const copy = document.querySelector('#desk [data-example="' + el.dataset.preview + '"]');
-      if (copy) demo(copy, start);
-    }
     const template = el.innerHTML;
     const restart = () => {
       el.innerHTML = template;
@@ -116,62 +58,64 @@ if (document.querySelector('.picks')) {
     }
     restart();
   }
-  const tour = one(document, '.lessons'),
-    tabs = all(tour, 'button');
-  const scenes = [
-    [
-      'Find a command',
-      'K',
-      '<div class="palette"><div>Search commands…</div><div class="picked">Model scorecard　↵</div></div>',
-    ],
-    [
-      'Rewrite a selection',
-      'K',
-      '<div><del>I conducted a survey of 40 marketers.</del></div><div><ins>I surveyed 40 marketers.</ins></div>',
-    ],
-    [
-      'Pick a rewrite',
-      'E',
-      '<div class="versions"><div><small>A</small>37 of 40</div><div class="winner"><small>B ✓</small>All but 3</div><div><small>C</small>93%</div></div>',
-    ],
-  ];
-  const scene = one(tour, '[aria-live]');
-  scene.className = 'scene';
-  scene.removeAttribute('aria-live');
-  let timer;
-  function show(i, play) {
-    clearTimeout(timer);
-    tabs.forEach((b, j) => b.setAttribute('aria-pressed', i === j));
-    const [title, key, result] = scenes[i];
-    scene.innerHTML =
-      '<div><kbd>⌘</kbd><kbd>' +
-      key +
-      '</kbd></div><strong>' +
-      title +
-      '</strong><div class="result">' +
-      result +
-      '</div>';
-    if (play && i < 2) timer = setTimeout(() => show(i + 1, true), 4000);
+  const tour = one(document, '.lessons');
+  if (tour) {
+    const tabs = all(tour, 'button');
+    const scenes = [
+      [
+        'Find a command',
+        'K',
+        '<div class="palette"><div>Search commands…</div><div class="picked">Model scorecard　↵</div></div>',
+      ],
+      [
+        'Rewrite a selection',
+        'K',
+        '<div><del>I conducted a survey of 40 marketers.</del></div><div><ins>I surveyed 40 marketers.</ins></div>',
+      ],
+      [
+        'Pick a rewrite',
+        'E',
+        '<div class="versions"><div><small>A</small>37 of 40</div><div class="winner"><small>B ✓</small>All but 3</div><div><small>C</small>93%</div></div>',
+      ],
+    ];
+    const scene = one(tour, '[aria-live]');
+    scene.className = 'scene';
+    scene.removeAttribute('aria-live');
+    let timer;
+    function show(i, play) {
+      clearTimeout(timer);
+      tabs.forEach((b, j) => b.setAttribute('aria-pressed', i === j));
+      const [title, key, result] = scenes[i];
+      scene.innerHTML =
+        '<div><kbd>⌘</kbd><kbd>' +
+        key +
+        '</kbd></div><strong>' +
+        title +
+        '</strong><div class="result">' +
+        result +
+        '</div>';
+      if (play && i < 2) timer = setTimeout(() => show(i + 1, true), 4000);
+    }
+    tabs.forEach(
+      (tab, i) =>
+        (tab.onclick = () => {
+          observer.disconnect();
+          show(i, false);
+        }),
+    );
+    const observer = new IntersectionObserver(
+      ([e]) => {
+        if (e.isIntersecting) {
+          observer.disconnect();
+          show(0, !matchMedia('(prefers-reduced-motion: reduce)').matches);
+        }
+      },
+      { threshold: 0.55 },
+    );
+    show(0, false);
+    observer.observe(tour);
+    tour.onfocusin = () => clearTimeout(timer);
   }
-  tabs.forEach(
-    (tab, i) =>
-      (tab.onclick = () => {
-        observer.disconnect();
-        show(i, false);
-      }),
-  );
-  const observer = new IntersectionObserver(
-    ([e]) => {
-      if (e.isIntersecting) {
-        observer.disconnect();
-        show(0, !matchMedia('(prefers-reduced-motion: reduce)').matches);
-      }
-    },
-    { threshold: 0.55 },
-  );
-  show(0, false);
-  observer.observe(tour);
-  tour.onfocusin = () => clearTimeout(timer);
   function diff(el, finish) {
     const before = one(el, '.remove div').textContent,
       after = one(el, '.add div');
@@ -197,8 +141,6 @@ if (document.querySelector('.picks')) {
       ),
     );
   }
-  const [edit, pr] = all(document, '.guide-shot');
-  demo(edit, diff);
   demo(panel('inline-diff'), diff);
   // Keep the form in the DOM so Undo restores the exact choices and wording.
   function receipt(el, title, summary, groups, back) {
@@ -296,7 +238,6 @@ if (document.querySelector('.picks')) {
     };
     boxes.forEach((b) => (b.onchange = update));
   }
-  demo(pr, push);
   demo(panel('push'), push);
   demo(one(document, '.review'), (el, finish) => {
     const rows = all(el, '.field'),

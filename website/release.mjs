@@ -1,4 +1,4 @@
-import scenes, {manualUpdate, oneClick} from './guide-examples.mjs'
+import scenes, {manualUpdate, oneClick, onboarding} from './guide-examples.mjs'
 import {checkPreviews} from './previews.mjs'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
@@ -18,16 +18,6 @@ const date = new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'
 // Existing releases predate the screenshot requirement. New releases must
 // include a feature capture, a before/after pair, or explicitly be non-visual.
 checkPreviews(!mode)
-const onboarding = `<div class="fold-ui lessons">
-  <div role="group" aria-label="Explore the shortcut tour">
-    <button aria-pressed="true">Commands</button><button aria-pressed="false">Edit a line</button><button aria-pressed="false">Evals</button>
-  </div>
-  <div aria-live="polite">
-    <div><strong>Find any command</strong><span>Use ↑ and ↓ to explore commands. Press Return to continue the tour.</span><div><kbd>⌘</kbd><kbd>K</kbd></div></div>
-    <div hidden><strong>Edit a single line</strong><span>Select a line and ask AI for a rewrite.</span><div><kbd>⌘</kbd><kbd>K</kbd></div></div>
-    <div hidden><strong>Compare AI rewrites</strong><span>Compare three responses and pick your favorite.</span><div><kbd>⌘</kbd><kbd>E</kbd></div></div>
-  </div>
-</div>`
 const captures = []
 function gallery(v, shots) {
   if (v.localeCompare('0.6.4','en',{numeric:true}) < 0 || shots === 'no-ui') return ''
@@ -87,7 +77,6 @@ const update = (file, content) => {
 const home = read('public/index.html').replace(/Fold [\d.]+ changelog/,'Fold '+version+' changelog')
   .replace(/<!-- refresh -->[\s\S]*?<!-- \/refresh -->/, '<!-- refresh -->'+scenes['rewrite-post']+'<!-- /refresh -->')
   .replace(/<!-- maintenance -->[\s\S]*?<!-- \/maintenance -->/, '<!-- maintenance -->'+scenes['site-maintenance']+'<!-- /maintenance -->')
-  .replace(/<!-- onboarding -->[\s\S]*?<!-- \/onboarding -->/, '<!-- onboarding -->'+onboarding+'<!-- /onboarding -->')
   .replace(/\?v=\d+/g,'?v='+version.replaceAll('.',''))
 update('public/version.txt', version + '\n')
 update('public/index.html',home)
