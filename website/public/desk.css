@@ -821,15 +821,16 @@ body .lab .popup :is(p, small) {
 }
 
 .live-label {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
+  white-space: nowrap;
   margin-right: 6px;
   color: var(--accent);
   font-weight: 600;
 }
 .live-label::before {
   content: '';
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 7px;
   width: 8px;
   height: 8px;
   border-radius: 50%;
