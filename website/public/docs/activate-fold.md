@@ -17,7 +17,8 @@ New users can try Fold for Mac for seven days. No card is required. A license co
 4. Paste the code into Activate Fold and click Activate. If the editor is already open, you can keep writing.
 5. Fold checks the trial when you launch the app. If time runs out while you’re writing, finish your session. At the next launch, you can activate or choose Export a saved draft. Open your site folder, select the draft’s .json file, then save a Markdown copy. Repeat for any other drafts. Your original files stay in place.
 6. To reinstall, use the saved code. If you lost the code, reopen the original confirmation page in your browser history. If you still need help, keep your Stripe receipt and contact the seller before paying again.
-7. AI provider plans and Buffer accounts are separate. You can skip both in onboarding.
+7. Press ⌘, and choose License & billing. Select Open Stripe billing and use your checkout email to sign in to Link. Open your order history to find Fold. Guest buyers may need to create a Link account first. Check your email for the receipt. Existing installs with free access have no order unless you purchased a license.
+8. AI provider plans and Buffer accounts are separate. You can skip both in onboarding.
 
 ## Why it’s helpful
 

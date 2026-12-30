@@ -121,3 +121,34 @@ struct ActivateFold: View {
     activate(.permanent)
   }
 }
+
+struct FoldBilling: View {
+  let look: Look
+  let access: FoldLicense.Access
+  // Stripe Managed Payments uses Link. Link verifies the buyer's email.
+  static let orders = URL(string: "https://app.onelink.com/")!
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 14) {
+      Label("License & billing", systemImage: "creditcard").font(.headline)
+      switch access {
+      case .permanent:
+        Text("Fold is active on this Mac. No renewal required.")
+      case .trial(let end):
+        Text("Free trial until " + end.formatted() + ". No automatic charge.")
+        Text("To enter a code, close Settings and choose Fold → Activate Fold.")
+      case .eligible, .expired:
+        Text("Open Fold again to activate your license.")
+      }
+      Divider()
+      Text("Already purchased? Sign in to Link with your checkout email and open your order history. Link also emails your receipt.")
+        .foregroundStyle(look.subtle)
+      Button("Open Stripe billing ↗") { NSWorkspace.shared.open(Self.orders) }
+        .buttonStyle(.foldPrimary)
+      Link("License help ↗", destination: FoldHelp.url("activate-fold")).foregroundStyle(look.accent)
+    }
+    .fixedSize(horizontal: false, vertical: true)
+    .padding(20).frame(width: 340, alignment: .leading)
+    .foregroundStyle(look.text).background(look.canvas)
+  }
+}

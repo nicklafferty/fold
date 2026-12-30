@@ -9,6 +9,7 @@ import Synchronization
     let name = UUID().uuidString
     let d = UserDefaults(suiteName: name)!
     defer { d.removePersistentDomain(forName: name) }
+    precondition(FoldBilling.orders.absoluteString == "https://app.onelink.com/")
     let start = Date(timeIntervalSince1970: 1_800_000_000)
     let end = start.addingTimeInterval(604800)
     precondition(FoldLicense.access(d) == .eligible)

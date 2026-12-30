@@ -114,6 +114,7 @@ struct WritingSettings: View {
   private enum PromptPage: String, CaseIterable {
     case general = "General", audit = "Audit", refresh = "Refresh edits"
   }
+  @State private var billing = false
   @State private var promptPage = PromptPage.general
   private var promptText: Binding<String> {
     switch promptPage {
@@ -198,6 +199,14 @@ struct WritingSettings: View {
           }.buttonStyle(.plain).accessibilityAddTraits(tab.group == item ? .isSelected : [])
         }
         Spacer()
+        Button {
+          billing = true
+        } label: {
+          Label("License & billing", systemImage: "creditcard")
+        }.buttonStyle(.foldSecondary)
+          .popover(isPresented: $billing, arrowEdge: .trailing) {
+            FoldBilling(look: look, access: FoldLicense.access())
+          }
         Text(m.site.name).font(.callout.bold())
         Text(provider.rawValue).foregroundStyle(look.subtle)
       }.padding(.horizontal, 13).padding(.vertical, 24).frame(width: 199).background(look.rail)

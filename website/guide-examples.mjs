@@ -396,7 +396,7 @@ set('search-console', 'Search Console', {
 set('activate-fold', 'Activate Fold', {
   Trial: '<p>Try Fold free for 7 days. No card required.</p><button data-step="1">Try a sample license</button>',
   Activate: '<p>FOLD1.•••••••• · Example only</p><button data-step="2">Activate example</button>',
-  Ready: '<strong>Ready to write offline</strong><p>On a new Mac, continue to setup.</p><button data-step="0">Try again</button>',
+  Ready: '<strong>Ready to write offline</strong><p>Continue to setup. Find your order later in Settings → License &amp; billing → Open Stripe billing.</p><button data-step="0">Try again</button>',
 })
 set('social-posts', 'Social posts', {
   Drafts: '<div class="sample-row"><strong>◕ 4/5 · Share on social</strong><span>X · Sample draft</span></div><label>Edit the finding<textarea rows="3" data-social-copy>37 of the 40 marketers I surveyed built tools with AI. What did you build?</textarea></label><button data-step="1">Try a sample queue</button>',
