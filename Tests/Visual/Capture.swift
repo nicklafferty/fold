@@ -348,7 +348,7 @@ import WebKit
       ("practice", "Practice Command K", 1), ("search-posts", "Explore the command palette", 1),
       ("edit-shortcut", "Practice Command K on a selection", 1), ("editing", "Try an inline edit in Split", 1),
       ("eval-shortcut", "Practice Command E", 1), ("evals-demo", "Compare three named models", 1),
-      ("providers", "See connected providers", 1), ("tools", "Optional AI tools", 1), ("ready", "Confirm before opening the editor", 1),
+      ("providers", "See connected providers", 1), ("tools", "Optional tools", 1), ("ready", "Confirm before opening the editor", 1),
       ("suggested", "Open the suggested folder", 1), ("none", "Deselect all folders", 1), ("samples", "Choose writing samples", 2),
       ("filter", "Filter sample posts", 2), ("profile", "Review a local voice profile", 3),
       ("milestones", "See the next milestones", 4),

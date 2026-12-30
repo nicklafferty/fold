@@ -20,6 +20,6 @@ if [[ "${FOLD_LIVE_EDITS:-0}" == 1 ]]; then
   "$temp/live-edits"
   exit
 fi
-swiftc -module-cache-path /private/tmp/folio-mod "${sources[@]}" "$temp/Desk.swift" Tests/Drafts.swift Tests/Flows.swift Tests/LocalReviewTests.swift Tests/MaintenanceTests.swift -o "$temp/drafts"
+swiftc -module-cache-path /private/tmp/folio-mod "${sources[@]}" "$temp/Desk.swift" Tests/Drafts.swift Tests/Flows.swift Tests/LocalReviewTests.swift Tests/MaintenanceTests.swift Tests/SocialTests.swift -o "$temp/drafts"
 "$temp/drafts" "$@"
 if [[ "${FOLIO_TEST_WEBSITES:-0}" == 1 ]]; then ./test-websites.sh; fi

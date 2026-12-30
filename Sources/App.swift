@@ -249,6 +249,10 @@ struct Desk: View {
           .frame(width: 24, height: 30).contentShape(Rectangle())
       }.accessibilityLabel("Revision history")
         .toolbarHint("Revision history", .history).keyboardShortcut("h", modifiers: [.command, .shift])
+      Button { m.perform(.distribute) } label: {
+        Image(systemName: "paperplane").frame(width: 24, height: 30).contentShape(Rectangle())
+      }.accessibilityLabel("Social posts").toolbarHint("Plan social posts for X and LinkedIn")
+        .disabled(m.selected == nil || m.busy)
       Button("Review") { m.perform(.polish) }
         .font(.system(size: 12, weight: .semibold))
         .foregroundStyle(look.accent).toolbarHint("Review & Polish").disabled(m.selected == nil)
@@ -493,6 +497,7 @@ struct Desk: View {
       .sheet(item: $m.localReview) { kind in LocalReviewSheet(m: m, kind: kind) }
       .sheet(item: $m.artworkPanel) { kind in ArtworkPanel(m: m, initial: kind) }
       .sheet(isPresented: $m.showingHistory) { History(m: m) }
+      .sheet(isPresented: $m.showingSocial) { SocialSheet(m: m, look: look) }
       .sheet(isPresented: $m.polishing) { PolishSheet(m: m, look: look) }
       .sheet(isPresented: $m.confirm) { PushSheet(m: m, look: look) }
       .alert(

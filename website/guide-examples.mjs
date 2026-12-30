@@ -393,6 +393,12 @@ set('search-console', 'Search Console', {
   'Lost clicks': line('How marketers use AI', '820 → 410 clicks') + line('Change', '410 fewer clicks') + line('Impressions', '28,650') + line('CTR', '1.4%'),
   'Low CTR': line('Building internal links', '12 clicks from 1,200 impressions') + writing('Review the page title and description.'),
 })
+set('social-posts', 'Social posts', {
+  Drafts: '<div class="sample-row"><strong>◕ 4/5 · Share on social</strong><span>X · Sample draft</span></div><label>Edit the finding<textarea rows="3" data-social-copy>37 of the 40 marketers I surveyed built tools with AI. What did you build?</textarea></label><button data-step="1">Try a sample queue</button>',
+  Queue: '<strong>Next available · X</strong><p data-social-result></p><button data-step="2">Simulate publishing</button>',
+  Sent: '<strong>● 5/5 · Shared</strong><p data-social-result></p><button data-step="3">See sample results</button>',
+  Insights: line('Sample impressions', '1,820') + line('Clicks', '22') + line('Comments', '3') + '<button data-step="0">Edit draft again</button>',
+})
 set('editor-tabs', 'Open drafts', {
   'AI survey': writing('37 of the 40 marketers I surveyed build tools with AI.') + '<button data-step="1">Open methods in a new tab</button>',
   Methods: writing('I asked 40 marketers what they built last month.') + '<button data-step="0">Back to AI survey</button>',

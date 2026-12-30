@@ -1,4 +1,9 @@
 [
+  ["0.9.0", "2026-12-30", "Turn one article into a week of social posts", [
+    "Open Social posts with ⌘K. A five-part flywheel tracks each article from draft to publication and sharing. Start with four editable drafts for X and LinkedIn, preview a chart or ask for a new angle.",
+    "Connect Buffer during optional setup or from any article. Choose a channel, schedule a time, take the next queue slot or publish now. Each post needs your confirmation.",
+    "Open Insights to compare clicks, impressions, comments, reactions and reposts for an article or the entire site. Use a sent post to draft a follow-up."
+  ], "social-posts", ["social-posts", "install-fold", "commands"]],
   ["0.8.4", "2026-12-29", "Refresh a post one section at a time", [
     "Choose Refresh post in chat to audit your draft. Review dated claims, quotes and structure, then answer questions or add a source alongside the findings.",
     "Compare the original and suggested sections side by side. Edit a suggestion, keep the original or review individual lines. Only the edits you accept go into your draft.",

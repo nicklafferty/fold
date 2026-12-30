@@ -50,6 +50,7 @@ import Synchronization
       precondition(!group.pages.isEmpty && group.pages.allSatisfy { $0.group == group })
     }
     checkHighlights()
+    try await SocialTests.run()
     await checkProviderCatalog()
     checkComparisonSelection()
     try await LocalReviewTests.run()

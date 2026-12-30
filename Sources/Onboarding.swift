@@ -36,6 +36,8 @@ struct Onboarding: View {
   @State private var revealed: Stage?
   @State var index = [ArticleHit]()
   @State var picked: ArticleHit?
+  @State private var bufferSetup = false
+  @State private var bufferCount = 0
   @State var localSetup = false
   @State var jevSetup = false
   @State var profileReady = false
@@ -227,16 +229,22 @@ struct Onboarding: View {
     .shadow(color: .black.opacity(0.24), radius: 24, y: 10)
   }
   @ViewBuilder var tools: some View {
-    headline("Optional AI tools")
-    Text("You can write and review with local rules for free.").foregroundStyle(look.subtle)
+    headline("Optional tools")
+    Text("You can set these up later.").foregroundStyle(look.subtle)
     VStack(spacing: 18) {
       tool("Review on your Mac", "Decider checks your writing locally. The model download is 5.8 GB.", "Decider…") { localSetup = true }
-      Divider()
       Divider()
       tool("Write in your voice", "Build a voice profile from posts you choose.", profileReady ? "Edit profile…" : "Set up…") {
         prepare(posts)
       }
-    }.frame(width: 480).padding(.top, 20)
+      Divider()
+      tool("Share with Buffer", "Turn an article into X and LinkedIn posts. Open Social posts with ⌘K.", bufferCount == 0 ? "Connect…" : "Connected ✓") {
+        bufferSetup = true
+      }
+    }.frame(width: 480).padding(.top, 12)
+      .sheet(isPresented: $bufferSetup) {
+        BufferSetup(look: look) { bufferCount = $0.count }.buttonStyle(.foldSecondary)
+      }
       .sheet(isPresented: $localSetup) {
         VStack(alignment: .leading, spacing: 20) {
           DeciderSetup(site: site)

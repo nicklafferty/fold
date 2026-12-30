@@ -32,7 +32,7 @@ const sections = {
   review: 'Review & Polish',
   links: 'Topic map and links',
   'local-tools': 'Decider and Jev',
-  publish: 'Publish to GitHub',
+  publish: 'GitHub and social publishing',
 }
 const categories = {
   'Set up Fold': ['start', 'library', 'appearance'],
@@ -106,6 +106,7 @@ const links = {
   'inline-diff': 'inline-diff',
   'eval-comparison': 'evals',
   'batch-push': 'push',
+  'social-posts': 'social',
 }
 const views = new Map(
   [

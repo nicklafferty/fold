@@ -12,6 +12,12 @@ for (const scene of document.querySelectorAll('.practice')) {
       tab.focus({preventScroll: true})
     }
   }
+  const social = scene.querySelector('[data-social-copy]')
+  if (social) {
+    const sync = () => scene.querySelectorAll('[data-social-result]').forEach(p => p.textContent = social.value)
+    social.addEventListener('input', sync)
+    sync()
+  }
   const count = scene.querySelector('[data-count]')
   if (count) {
     const wording = scene.querySelector('[data-wording]')

@@ -192,6 +192,7 @@ enum Mode: String, CaseIterable {
   @Published var analyzed = ""
   @Published var history: [Revision] = []
   @Published var showingHistory = false
+  @Published var showingSocial = false
   @Published var polishing = false
   @Published var confirm = false
   @Published var discard = false

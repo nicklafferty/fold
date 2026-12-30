@@ -138,6 +138,7 @@
       'Inline edits',
       'Refine a sentence, compare the wording and accept or reject it.',
     ],
+    social: ['Social posts', 'Edit a sample post, simulate its Buffer queue and explore Insights. Nothing is sent.'],
     refresh: [
       'Refresh post',
       'Answer the audit question and edit the proposed wording.',
@@ -161,7 +162,7 @@
   const host = $('.examples', desk)
   const lessonList = el('div', null, 'lesson-list')
   let lesson = null
-  let tabsOpen = ['write-highlights', 'refresh']
+  let tabsOpen = ['write-highlights', 'refresh', 'social']
   if (host) {
     const label = el('div', 'Examples', 'label')
     $('.shelf', desk).before(label, lessonList)

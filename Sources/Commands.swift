@@ -19,6 +19,7 @@ enum DeskAction: String, CaseIterable {
   case hero = "Import cover image"
   case social = "Import social image"
   case polish = "Review & Polish"
+  case distribute = "Social posts"
   case push = "Push to GitHub"
   case reviewCut = "What would I cut?"
   case reviewLead = "Find my opening"
@@ -46,6 +47,7 @@ enum DeskAction: String, CaseIterable {
     case .embedVideo: return "play.rectangle"
     case .embedPodcast: return "headphones"
     case .polish: return "wand.and.stars"
+    case .distribute: return "paperplane"
     case .push: return "arrow.up"
     case .theme: return "paintpalette"
     case .scorecard: return "chart.bar"
@@ -75,6 +77,7 @@ enum DeskAction: String, CaseIterable {
     case .searchConsole: return "gsc traffic google analytics oauth"
     case .maintenance: return "health what to fix bulk find replace links scheduled dates"
     case .polish: return "ai tells filler checker internal links publish"
+    case .distribute: return "content flywheel share twitter x linkedin buffer schedule chart repurpose analytics"
     case .push: return "publish pull request"
     case .embedTweet: return "insert x post twitter shortcode"
     case .embedVideo: return "insert clip video shortcode"
@@ -189,6 +192,7 @@ extension Model {
   }
   func perform(_ action: DeskAction) {
     switch action {
+    case .distribute: if selected != nil && !busy && save(true) { showingSocial = true }
     case .docs: NSWorkspace.shared.open(FoldHelp.url())
     case .searchConsole: if !busy && save(true) { maintenance = .google }
     case .maintenance: if !busy && save(true) { maintenance = .health }
