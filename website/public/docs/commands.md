@@ -18,6 +18,7 @@ The command palette finds actions and articles across your connected sites.
 5. When your library loads, Fold looks for tweet, x and youtube examples in your posts. It checks `layouts/shortcodes` for youtube, youtube-clip and spotify templates. A timed YouTube link needs a youtube-clip template. If a command is missing, refresh after committing and pushing the example or template.
 6. Choose Site maintenance to check links, review traffic or ask AI which posts need attention.
 7. Type “docs” to open the help center or “Search Console” to open search traffic for this site. Try “model” to find the scorecard or “Buffer” to open Social posts for the current article.
+8. Type “Remove AI tells” to preview cuts across the current post. Edit the suggestions or uncheck lines before applying them together.
 
 ## Why it’s helpful
 

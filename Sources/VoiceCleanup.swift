@@ -1,0 +1,381 @@
+import SwiftUI
+
+/// English editing cues, never an authorship score. Offsets use TextKit's UTF-16 coordinates.
+struct VoiceCleanup: Identifiable, Sendable {
+  let id = UUID()
+  let session: UUID
+  let body: String
+  let lines: [Line]
+  let originals: [Int: String]
+
+  struct Hit: Sendable {
+    let range: NSRange
+    let replacement: String?
+    let why: String
+  }
+
+  // Match whole constructions. Single words like "significant" and "robust" have precise uses.
+  private static let plain = [
+    "delve into": "explore", "delves into": "explores", "delving into": "exploring",
+    "delve deeper into": "look more closely at", "take a deep dive into": "explore",
+    "dive deep into": "explore",
+    "in the realm of": "in",
+    "a myriad of": "many", "a plethora of": "many", "a multitude of": "many",
+    "a diverse array of": "a range of", "a wide array of": "a range of",
+    "a comprehensive overview of": "an overview of",
+    "harness the power of": "use", "harnessing the power of": "using",
+    "leverage the power of": "use", "leveraging the power of": "using",
+    "in an effort to": "to", "in a bid to": "to",
+    "in the ever-evolving world of": "in",
+    "in the ever-changing landscape of": "in", "in the ever-evolving landscape of": "in",
+    "in today's fast-paced world of": "in", "in today's digital landscape of": "in",
+    "has the capacity to": "can", "in order to": "to", "due to the fact that": "because",
+    "in the event that": "if", "at this point in time": "now",
+    "in spite of the fact that": "although", "for the purpose of": "for",
+    "each and every": "each", "make use of": "use", "utilize": "use",
+    "utilizing": "using", "utilizes": "uses", "facilitate the creation of": "help create",
+  ]
+  private static let lead = #"(?:(?:It(?: is|['’]s) (?:worth (?:noting|mentioning|remembering|pointing out)|(?:important|essential|crucial|interesting) to (?:note|remember|mention|understand|recognize))|The (?:fact of the matter|reality|truth) is|It goes without saying) that|(?:In today['’]s (?:digital age|(?:fast[- ]paced|ever[- ]evolving|rapidly changing|ever[- ]changing) (?:digital )?(?:world|landscape))|At the end of the day|In conclusion|To sum (?:it |things )?up|In summary|In a nutshell|Without further ado|As we all know|Needless to say|Put simply|To put it simply|When all is said and done|As a matter of fact|First and foremost|At its core|In essence|All things considered),) +(?=[A-Za-z0-9])"#
+  private static let notes = Preflight.notes.map { ($0.0.pattern, $0.1) } + [
+    (#"\b(?:an unwavering commitment|a stark reminder|an indelible mark|a (?:deeper|nuanced) understanding|(?:the )?complex interplay|(?:provides?|offers?) valuable insights?|a (?:significant|key) role in shaping)\b"#,
+     "What did you learn or see firsthand? Give one detail."),
+    (#"\b(?:a rich tapestry of|a testament to|a beacon of|a shining example of|a paradigm shift|a pivotal role|a cornerstone of|at the forefront of|redefines? what['’]s possible|ushers? in a new era|a new era of)\b"#,
+     "Name the change. What could someone do afterward?"),
+    (#"\b(?:seamlessly (?:integrates?|blends?|combines?)|frictionless experience|unlock(?:ing)? (?:new possibilities|the power of|your (?:full )?potential)|(?:cutting[- ]edge|state[- ]of[- ]the[- ]art|next[- ]generation|innovative|scalable|holistic) (?:tools?|solutions?|approach|technology|platforms?)|drive meaningful (?:impact|change)|actionable insights|empower(?:s|ing)? (?:businesses|teams|users) to)\b"#,
+     "Show what the tool does with an example."),
+    (#"\b(?:research (?:shows|suggests)|(?:some|many) experts (?:believe|say|suggest)|according to (?:recent studies|industry experts)|it is widely (?:believed|accepted))\b"#,
+     "Which source? Give readers a name, date or link."),
+    (#"\b(?:under(?:score|line)s?|highlights?|showcases?|emphasizes?|underscoring|highlighting|showcasing) (?:the |its )?(?:critical |growing )?(?:importance|significance|need|potential|power) of\b"#,
+     "Let the evidence speak or explain the consequence."),
+    (#"\b(?:here['’]s (?:the kicker|the thing|where it gets interesting)|let['’]s (?:unpack (?:this|that)|break (?:it|this) down|dive right in)|buckle up|look no further|the bottom line is|now more than ever|in an increasingly digital world|in the grand scheme of things)\b"#,
+     "Try opening with the next concrete detail."),
+    (#"\b(?:as an ai (?:language model|assistant)|as of my (?:last update|knowledge cutoff)|i hope this helps|let me know if you['’]d like me to)\b"#,
+     "This sounds like a chat response. Does it belong in the post?"),
+  ]
+  // A single compiled pass with non-overlapping alternatives, most actionable first.
+  private static let matcher: NSRegularExpression = {
+    let phrases = plain.keys.sorted { $0.count > $1.count }.joined(separator: "|")
+      .replacingOccurrences(of: "'", with: "['’]")
+    let patterns = [#"(?:(?<=^)|(?<=[.!?] ))"# + lead, #"\b(?:"# + phrases + #")\b"#] + notes.map(\.0)
+    // Test the word start once, before trying all alternatives. A comma can
+    // also introduce a trailing editorial aside.
+    let choices = patterns.map { pattern in
+      let inner = pattern.hasPrefix(#"\b"#) ? String(pattern.dropFirst(2)) : pattern
+      return "(" + inner + ")"
+    }.joined(separator: "|")
+    let prefix = #"(?:\b(?=[a-z])|(?=,))"#
+    return try! NSRegularExpression(pattern: prefix + "(?:" + choices + ")",
+                                    options: [.caseInsensitive, .anchorsMatchLines])
+  }()
+
+  // Skip structural lines and literal spans before generating any edits.
+  private static let protected = try! NSRegularExpression(pattern:
+    #"(?m)<!--(?s:.*?)(?:-->|\z)|^(?:[ \t]*(?:[#>]|\[|\||<(?!\!--)|\{\{|:::)|    |\t).*|\[[^\]\r\n]*\](?:\([^\r\n]*?\))?|`+[^`\r\n]*`+|“[^”]*”|"[^"]*"|‘[^’\r\n]*’|(?<!\w)'[^'\r\n]+'(?!\w)|<[^>\r\n]*>|\{\{.*?\}\}|(?i:https?://|www\.)\S+|(?<!\w)/\S+"#)
+  private static let fence = try! NSRegularExpression(pattern: #"(?m)^[ \t]*(`{3,}|~{3,})(.*)$"#)
+
+  static func phrase(_ value: String) -> String {
+    value.lowercased().replacingOccurrences(of: "’", with: "'").trimmingCharacters(in: .whitespaces)
+  }
+
+  static func filtered(_ hits: [Hit], in body: String, keeping kept: Set<String>?) -> [Hit] {
+    guard let kept, !kept.isEmpty else { return hits }
+    let text = body as NSString
+    return hits.filter { !kept.contains(phrase(text.substring(with: $0.range))) }
+  }
+
+  static func scan(_ body: String) -> [Hit] {
+    let text = body as NSString
+    let full = NSRange(location: 0, length: text.length)
+    let matches = matcher.matches(in: body, range: full)
+    guard !matches.isEmpty else { return [] }
+    var skip = protected.matches(in: body, range: full).map(\.range)
+    var open: (String, Int)?
+    for match in fence.matches(in: body, range: full) {
+      let marker = text.substring(with: match.range(at: 1))
+      if let (start, offset) = open {
+        if marker.hasPrefix(start), text.substring(with: match.range(at: 2)).trimmingCharacters(in: .whitespaces).isEmpty {
+          skip.append(NSRange(location: offset, length: NSMaxRange(match.range) - offset))
+          open = nil
+        }
+      } else { open = (marker, match.range.location) }
+    }
+    if let (_, offset) = open { skip.append(NSRange(location: offset, length: text.length - offset)) }
+    skip.sort { $0.location < $1.location }
+    var cursor = 0
+    return matches.compactMap { match in
+      let range = match.range
+      guard text.rangeOfCharacter(from: .newlines, options: [], range: range).location == NSNotFound else { return nil }
+      while cursor < skip.count && NSMaxRange(skip[cursor]) <= range.location { cursor += 1 }
+      guard cursor == skip.count || skip[cursor].location >= NSMaxRange(range),
+            Range(range, in: body) != nil else { return nil }
+      if match.range(at: 1).location != NSNotFound {
+        return Hit(range: range, replacement: "", why: "Start with the point.")
+      }
+      if match.range(at: 2).location != NSNotFound {
+        let original = text.substring(with: range)
+        guard original != original.uppercased(),
+              let simple = plain[original.lowercased().replacingOccurrences(of: "’", with: "'")] else { return nil }
+        return Hit(range: range, replacement: original.first?.isUppercase == true ? capitalized(simple) : simple,
+                   why: "Use simpler wording.")
+      }
+      guard let index = notes.indices.first(where: { match.range(at: $0 + 3).location != NSNotFound }) else { return nil }
+      return Hit(range: range, replacement: nil, why: notes[index].1)
+    }
+  }
+
+  static func capitalized(_ s: String) -> String { s.prefix(1).uppercased() + s.dropFirst() }
+
+  struct Line: Identifiable, Sendable {
+    var id: Int { range.location }
+    let range: NSRange
+    let original: String
+    let hits: [Hit]
+    func approved(_ edit: String, port: Int, client: Decider = .shared) async throws -> Bool {
+      let answer = try await client.reviewChoice(port,
+        "Original: \(original)\nRevision: \(edit)",
+        "Choose accept only if the revision preserves facts, qualifiers, grammar, meaning and voice. When unsure choose keep.",
+        ["accept", "keep"])
+      return answer.label == "accept"
+    }
+    var proposed: String {
+      let result = NSMutableString(string: original)
+      for hit in hits.reversed() {
+        guard let replacement = hit.replacement else { continue }
+        let local = NSRange(location: hit.range.location - id, length: hit.range.length)
+        result.replaceCharacters(in: local, with: replacement)
+        if replacement.isEmpty && local.location < result.length {
+          let next = result.rangeOfComposedCharacterSequence(at: local.location)
+          result.replaceCharacters(in: next, with: result.substring(with: next).uppercased())
+        }
+      }
+      return result as String
+    }
+  }
+
+  init(session: UUID, body: String, hits: [Hit]) {
+    self.session = session
+    self.body = body
+    let text = body as NSString
+    var rows = [Line]()
+    var i = 0
+    while i < hits.count {
+      var end = 0
+      text.getLineStart(nil, end: nil, contentsEnd: &end, for: hits[i].range)
+      let start = text.lineRange(for: hits[i].range).location
+      let range = NSRange(location: start, length: end - start)
+      let first = i
+      while i < hits.count && hits[i].range.location < end { i += 1 }
+      rows.append(Line(range: range, original: text.substring(with: range), hits: Array(hits[first..<i])))
+    }
+    lines = rows
+    originals = Dictionary(uniqueKeysWithValues: rows.map { ($0.id, $0.original) })
+  }
+
+  func applying(_ edits: [Int: String]) -> String {
+    let result = NSMutableString(string: body)
+    for line in lines.reversed() {
+      if let value = edits[line.id], !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+        result.replaceCharacters(in: line.range, with: value)
+      }
+    }
+    return result as String
+  }
+}
+
+extension Model {
+  func applyCleanup(_ plan: VoiceCleanup, edits: [Int: String]) -> Bool {
+    guard session == plan.session, selected != nil, !busy, mode.writing,
+          post.body.utf8.elementsEqual(plan.body.utf8),
+          let view = editor, view.window != nil, !view.hasMarkedText(),
+          view.string.utf8.elementsEqual(plan.body.utf8) else { return false }
+    let result = plan.applying(edits)
+    guard result != plan.body, save(true) else { return false }
+    let oldScope = scope
+    defer { scope = oldScope }
+    prefix = post.meta
+    scope = NSRange(location: 0, length: plan.body.utf16.count)
+    let origin = view.enclosingScrollView?.contentView.bounds.origin
+    let selection = view.selectedRange()
+    guard applyAI(result, author: "Remove AI tells") else { return false }
+    var caret = selection.location
+    for line in plan.lines where line.id < selection.location {
+      guard let edit = edits[line.id] else { continue }
+      let offset = selection.location - line.id
+      caret += offset >= line.range.length ? edit.utf16.count - line.range.length : min(offset, edit.utf16.count) - offset
+    }
+    view.setSelectedRange(NSRange(location: min(caret, result.utf16.count), length: 0))
+    if let origin { view.enclosingScrollView?.contentView.scroll(to: origin) }
+    return true
+  }
+}
+
+struct VoiceCleanupSheet: View {
+  @ObservedObject var m: Model
+  let look: Look
+  @State private var plan: VoiceCleanup
+  @Environment(\.dismiss) private var dismiss
+  @State private var edits: [Int: String]
+  @State private var customized = Set<Int>()
+  @State private var skipped = Set<Int>()
+  @State private var held = Set<Int>()
+  @State private var checking = false
+  @State private var checked = 0
+  @State private var message = ""
+
+  init(m: Model, look: Look, plan: VoiceCleanup) {
+    self.m = m
+    self.look = look
+    _plan = State(initialValue: plan)
+    _edits = State(initialValue: Dictionary(uniqueKeysWithValues: plan.lines.compactMap { line in
+      let suggestion = line.proposed
+      return suggestion == line.original ? nil : (line.id, suggestion)
+    }))
+  }
+
+  private var selected: [Int: String] {
+    edits.filter { !skipped.contains($0.key) && plan.originals[$0.key] != $0.value && !$0.value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+  }
+
+  private func original(_ line: VoiceCleanup.Line) -> AttributedString {
+    var text = AttributedString(line.original)
+    for hit in line.hits {
+      let local = NSRange(location: hit.range.location - line.id, length: hit.range.length)
+      if let span = Range(local, in: line.original), let r = Range(span, in: text) {
+        text[r].backgroundColor = Color(nsColor: m.highlightStyle.color(.tells)).opacity(0.33)
+        if hit.replacement != nil { text[r].strikethroughStyle = .single }
+      }
+    }
+    return text
+  }
+
+  private func keep(_ phrase: String) {
+    var kept = m.highlightStyle.keptPhrases ?? []
+    kept.insert(VoiceCleanup.phrase(phrase))
+    let hits = VoiceCleanup.filtered(plan.lines.flatMap(\.hits), in: plan.body, keeping: kept)
+    let next = VoiceCleanup(session: plan.session, body: plan.body, hits: hits)
+    let previous = Dictionary(uniqueKeysWithValues: plan.lines.map { ($0.id, $0) })
+    for line in next.lines where line.hits.count != previous[line.id]?.hits.count {
+      edits[line.id] = line.proposed == line.original ? nil : line.proposed
+    }
+    edits = edits.filter { next.originals[$0.key] != nil }
+    held = []
+    message = "Fold will keep “\(phrase)” across posts. Change this in Settings → Highlights."
+    plan = next
+    m.highlightStyle.keptPhrases = kept
+  }
+
+  private func row(_ line: VoiceCleanup.Line) -> some View {
+    let id = line.id
+    let advice = line.hits.filter { $0.replacement == nil }.map(\.why)
+    return VStack(alignment: .leading, spacing: 10) {
+      HStack {
+        if edits[id] != nil {
+          Toggle("Use edit", isOn: Binding(get: { !skipped.contains(id) }, set: { use in
+            if use { skipped.remove(id) } else { skipped.insert(id) }
+            message = ""
+          })).toggleStyle(.checkbox)
+        } else { Label("Your call", systemImage: "pencil") }
+        if held.contains(id) { Text("Decider suggests keeping the original").foregroundStyle(look.subtle) }
+        Spacer()
+        Menu {
+          ForEach(line.hits, id: \.range.location) { hit in
+            let phrase = (plan.body as NSString).substring(with: hit.range).trimmingCharacters(in: .whitespaces)
+            Button("Always keep “\(phrase)”") { keep(phrase) }
+          }
+        } label: { Image(systemName: "ellipsis.circle") }
+          .accessibilityLabel("Always keep a phrase")
+          .disabled(!customized.isEmpty)
+          .help(customized.isEmpty ? "Always keep a phrase" : "Finish custom edits before changing phrase preferences.")
+          .menuStyle(.borderlessButton).fixedSize()
+        if edits[id] == nil {
+          Button("Rewrite") { edits[id] = line.original }
+        } else {
+          Button("Reset") {
+            edits[id] = line.proposed == line.original ? nil : line.proposed
+            skipped.remove(id)
+            customized.remove(id)
+            held.remove(id)
+            message = ""
+          }.buttonStyle(.plain).foregroundStyle(look.accent)
+        }
+      }.font(.callout.weight(.medium))
+      Text(original(line)).foregroundStyle(look.subtle).fixedSize(horizontal: false, vertical: true)
+      if edits[id] != nil {
+        TextField("Write your version", text: Binding(get: { edits[id] ?? "" }, set: { value in
+          edits[id] = value
+          customized.insert(id)
+          held.remove(id)
+          skipped.remove(id)
+          message = ""
+        }), axis: .vertical).textFieldStyle(.plain).padding(10)
+          .background(look.canvas, in: RoundedRectangle(cornerRadius: 7))
+          .accessibilityLabel("Suggested wording")
+      }
+      ForEach(Array(Set(advice)).sorted(), id: \.self) { note in
+        Text(note).font(.callout).foregroundStyle(look.accent)
+      }
+    }.font(.system(size: 15)).padding(16).background(look.rail, in: RoundedRectangle(cornerRadius: 12))
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 14) {
+      Text("Remove AI tells").font(.title.bold())
+      if plan.lines.isEmpty {
+        ContentUnavailableView("No stock phrases found", systemImage: "checkmark.circle",
+          description: Text("Fold checks for common English writing patterns."))
+      } else {
+        Text("Edit the suggestions or uncheck any you want to keep. Only checked changes go into your draft.")
+          .foregroundStyle(look.subtle).fixedSize(horizontal: false, vertical: true)
+        ScrollView {
+          LazyVStack(spacing: 12) {
+            ForEach(plan.lines) { line in row(line) }
+          }.padding(.trailing, 6)
+        }.disabled(checking)
+      }
+      if !message.isEmpty { Text(message).foregroundStyle(look.subtle) }
+      Divider()
+      HStack {
+        Button(plan.lines.isEmpty ? "Done" : "Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
+        Spacer()
+        if checking {
+          ProgressView().controlSize(.small)
+          Text("Checking \(checked) of \(selected.count)…")
+        } else if !plan.lines.isEmpty {
+          if Decider.port(m.site) != nil {
+            Button("Check with Decider") { checking = true }.disabled(selected.isEmpty)
+              .help("Check selected changes on this Mac. Set aside edits that might change the meaning.")
+          }
+          Button(skipped.isEmpty ? "Apply all edits" : "Apply selected") {
+            if m.applyCleanup(plan, edits: selected) { dismiss() }
+            else { message = "Couldn’t apply these edits. Close this window and check the current draft." }
+          }.buttonStyle(.foldPrimary).disabled(selected.isEmpty)
+        }
+      }
+    }.padding(22).buttonStyle(.foldSecondary).tint(look.accent)
+      .frame(width: min(720, (NSScreen.main?.visibleFrame.width ?? 900) - 80),
+             height: plan.lines.isEmpty ? 290 : min(620, (NSScreen.main?.visibleFrame.height ?? 840) - 120))
+      .background(look.canvas).foregroundStyle(look.text)
+      .task(id: checking) {
+        guard checking, let port = Decider.port(m.site) else { return }
+        defer { checking = false }
+        checked = 0
+        message = ""
+        let choices = selected
+        var rejected = Set<Int>()
+        do {
+          for line in plan.lines {
+            guard let edit = choices[line.id] else { continue }
+            try Task.checkCancellation()
+            if try await !line.approved(edit, port: port) { rejected.insert(line.id) }
+            checked += 1
+          }
+          try Task.checkCancellation()
+          held = rejected
+          skipped.formUnion(rejected)
+          message = "Decider checked \(checked) on this Mac. Set aside \(held.count)."
+        } catch {
+          message = "Decider couldn’t finish. Your selections are unchanged."
+        }
+      }
+  }
+}

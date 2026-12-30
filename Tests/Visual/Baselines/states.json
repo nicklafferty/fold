@@ -231,6 +231,16 @@
   },
   {
     "flow" : "Write and revise",
+    "id" : "voice-highlights",
+    "title" : "Spot AI tells"
+  },
+  {
+    "flow" : "Write and revise",
+    "id" : "voice-cleanup",
+    "title" : "Review AI tells"
+  },
+  {
+    "flow" : "Write and revise",
     "id" : "write-timber",
     "title" : "Hide passive voice and use Snowy Timber"
   },

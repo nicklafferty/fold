@@ -155,7 +155,7 @@ enum Mode: String, CaseIterable {
   @Published var maintenance: MaintenancePage?
   var canSwitchSite: Bool {
     maintenance == nil && !busy && !creating && !palette && !studio && !onboarding && !showSettings
-      && localReview == nil && artworkPanel == nil && !showingHistory && !polishing && !confirm && !discard && error == nil
+      && localReview == nil && artworkPanel == nil && !showingHistory && cleanup == nil && !polishing && !confirm && !discard && error == nil
   }
 
   func switchLibrary(to target: Site?) {
@@ -175,7 +175,12 @@ enum Mode: String, CaseIterable {
   @Published var highlightStyle = HighlightStyle()
   #else
   @Published var highlightStyle = HighlightStyle.load() {
-    didSet { highlightStyle.save() }
+    didSet {
+      highlightStyle.save()
+      if oldValue.keptPhrases != highlightStyle.keptPhrases {
+        stats.filterTells(in: analyzed, keeping: highlightStyle.keptPhrases)
+      }
+    }
   }
   #endif
   // A new typing burst changes the footer even when the draft was already
@@ -193,6 +198,7 @@ enum Mode: String, CaseIterable {
   @Published var history: [Revision] = []
   @Published var showingHistory = false
   @Published var showingSocial = false
+  @Published var cleanup: VoiceCleanup?
   @Published var polishing = false
   @Published var confirm = false
   @Published var discard = false
@@ -265,7 +271,7 @@ enum Mode: String, CaseIterable {
     chat.decide(turn, .applied)
     return true
   }
-  @discardableResult func applyAI(_ replacement: String) -> Bool {
+  @discardableResult func applyAI(_ replacement: String, author: String = "AI") -> Bool {
     let old = draft.text
     let replacementText = prefix + (post.body as NSString).replacingCharacters(in: scope, with: replacement)
     guard replacementText != old else { return false }
@@ -273,7 +279,7 @@ enum Mode: String, CaseIterable {
     do {
       try recordCheckpoint(
         Revision(
-          time: Date(), site: site.name, path: post.path, before: old, after: new, author: "AI"))
+          time: Date(), site: site.name, path: post.path, before: old, after: new, author: author))
       checkpoint = new
       // Register the same range replacement as typing so earlier typing and redo survive.
       let source = mode == .source
@@ -285,7 +291,7 @@ enum Mode: String, CaseIterable {
         view.breakUndoCoalescing()
         view.insertText(replacement, replacementRange: range)
         view.breakUndoCoalescing()
-        view.undoManager?.setActionName("AI Edit")
+        view.undoManager?.setActionName(author == "AI" ? "AI Edit" : author)
       }
       edit(new)
       prefix = post.meta
@@ -478,7 +484,9 @@ enum Mode: String, CaseIterable {
       guard let self, !Task.isCancelled else { return }
       analyzing = nil
       guard post.body.utf8.elementsEqual(body.utf8) else { return }
-      stats = result
+      var filtered = result
+      filtered.filterTells(in: body, keeping: highlightStyle.keptPhrases)
+      stats = filtered
       analyzed = body
     }
     #endif

@@ -433,3 +433,8 @@ scenes['review-polish'] = `<div class="fold-ui review rail">
 <strong class="accent">Links from older posts · 1</strong><div class="field">☑　In our <u>survey of 40 marketers</u>, 37 build with AI.</div>
 </div><div class="bar"><span>Local rules ⌄</span><span class="primary">Apply 3 to drafts</span></div></div>`
 scenes['switch-sites'] = `<div class="fold-ui sites"><div>All sites <span>⌘0</span></div><div>nicklafferty/fold <span>⌘1</span></div><div>Field notes <span>⌘2</span></div><div class="accent">＋ Add new website</div></div>`
+set('ai-tells', 'Remove AI tells', {
+  Highlights: writing('<mark>It’s worth noting that</mark> we <mark>utilize</mark> 12 tools.'),
+  Review: writing('<del>It’s worth noting that we utilize 12 tools.</del><br><ins>We use 12 tools.</ins>'),
+  'Apply all edits': writing('We use 12 tools.') + line('Undo', '⌘Z'),
+})

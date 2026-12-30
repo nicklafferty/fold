@@ -62,6 +62,12 @@ import Synchronization
     style.colors = HighlightPalette.fold.colors
     style.save(defaults)
     precondition(HighlightStyle.load(defaults) == style && style.custom?[Mark.adverb.rawValue] == 0)
+    style.colors = Array(HighlightPalette.beach.colors.prefix(4))
+    style.custom = [1, 2, 3, 4]
+    style.save(defaults)
+    let migrated = HighlightStyle.load(defaults)
+    precondition(migrated.colors == HighlightPalette.beach.colors && migrated.custom?.prefix(4) == [1, 2, 3, 4])
+    precondition(!migrated.shows(.passive) && migrated.shows(.tells))
     style.colors = []
     style.save(defaults)
     precondition(HighlightStyle.load(defaults) == HighlightStyle())
@@ -77,6 +83,45 @@ import Synchronization
       precondition(!group.pages.isEmpty && group.pages.allSatisfy { $0.group == group })
     }
     checkHighlights()
+    let sampleVoice = "It’s worth noting that we utilize 42 tools in order to ship. In conclusion, we delve into costs.\r\n\r\n🐈 Experts agree this is a game-changer.\r\n"
+    let voiceScan = Analysis(sampleVoice)
+    let plan = VoiceCleanup(session: UUID(), body: sampleVoice, hits: voiceScan.tells)
+    precondition(voiceScan.marks[.tells]?.count == 7 && plan.lines.count == 2)
+    precondition(plan.lines[0].proposed == "We use 42 tools to ship. We explore costs.")
+    precondition(plan.lines[1].proposed == plan.lines[1].original)
+    precondition(plan.applying([0: plan.lines[0].proposed]) == "We use 42 tools to ship. We explore costs.\r\n\r\n🐈 Experts agree this is a game-changer.\r\n")
+    precondition(plan.applying([0: "  "]) == sampleVoice)
+    let literal = """
+    ## Let’s dive in
+    > In conclusion, we utilize tools.
+    <!--
+    We utilize hidden markup.
+    -->
+    ~~~swift
+    We utilize a game-changer.
+    ~~~
+    `utilize` [game-changer](https://example.com/utilize) {{< utilize >}}
+    “We utilize” and "game-changer" and ‘experts agree’.
+    ![game-changer](/utilize.png)
+    I found a robust estimate. It's crucial. I paid $29.
+    ```
+    This is a game changer.
+    """
+    precondition(VoiceCleanup.scan(literal).isEmpty)
+    for line in ["It’s not just hype. It’s a problem.", "Studies show this works.", "Here’s the kicker.",
+      "We tried a holistic approach.", "We saved $50, underscoring the importance of planning."] {
+      precondition(VoiceCleanup.scan(line).first?.replacement == nil && !VoiceCleanup.scan(line).isEmpty, line)
+    }
+    var personalized = voiceScan
+    personalized.filterTells(in: sampleVoice, keeping: ["it's worth noting that", "utilize"])
+    precondition(personalized.marks[.tells]?.count == 5)
+    personalized.filterTells(in: sampleVoice, keeping: nil)
+    precondition(personalized.tells.count == 7)
+    let longPost = String(repeating: sampleVoice, count: 150)
+    let startScan = ContinuousClock.now
+    let totalHits = VoiceCleanup.scan(longPost).count
+    precondition(totalHits == 1050)
+    print("Voice cleanup passed. \(longPost.utf16.count) UTF-16 units, \(totalHits) hits in \(startScan.duration(to: .now))")
     try await SocialTests.run()
     try checkLicense()
     await checkProviderCatalog()

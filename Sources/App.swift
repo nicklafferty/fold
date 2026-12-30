@@ -343,7 +343,7 @@ struct Desk: View {
   }
   func markKey(_ labels: Bool, countColor: Color? = nil) -> some View {
     HStack(spacing: 12) {
-      ForEach(Mark.allCases.filter(m.highlightStyle.shows), id: \.self) { mark in
+      ForEach(Mark.allCases.filter { m.highlightStyle.shows($0) && ($0 != .tells || !m.stats.tells.isEmpty) }, id: \.self) { mark in
         let count = m.stats.marks[mark]?.count ?? 0
         Button {
           guard let view = m.editor as? WritingView, view.string == m.analyzed, let matches = m.stats.marks[mark],
@@ -355,7 +355,7 @@ struct Desk: View {
           HStack(spacing: 5) {
             RoundedRectangle(cornerRadius: 2).fill(Color(nsColor: m.highlightStyle.color(mark))).frame(
               width: 10, height: 10)
-            if labels { Text(["Long", "Passive", "Adverb", "Filler"][mark.rawValue]) }
+            if labels { Text(["Long", "Passive", "Adverb", "Filler", "AI tells"][mark.rawValue]) }
             Text(String(count)).monospacedDigit().foregroundStyle(countColor ?? look.text)
           }.fixedSize().contentShape(Rectangle())
         }.buttonStyle(.plain).actionPointer().disabled(count == 0).help("Jump to next " + mark.name.lowercased())
@@ -387,12 +387,21 @@ struct Desk: View {
         } label: {
           Label("Highlights", systemImage: "highlighter").fixedSize()
         }.buttonStyle(.plain).actionPointer().help("Toggle writing highlights").foregroundStyle(m.highlights && Mark.allCases.contains(where: m.highlightStyle.shows) ? look.accent : muted)
-        .contextMenu { Button("Customize highlights…") { m.perform(.highlightSettings) } }
+        .contextMenu { Button("Remove AI tells…") { m.perform(.cleanup) }; Button("Customize highlights…") { m.perform(.highlightSettings) } }
         if m.highlights {
           ViewThatFits(in: .horizontal) {
             markKey(true)
             markKey(false)
             Color.clear.frame(width: 0, height: 0)
+          }
+          if m.highlightStyle.shows(.tells) && !m.stats.tells.isEmpty {
+            Button { m.perform(.cleanup) } label: {
+              ViewThatFits(in: .horizontal) {
+                Label("Remove AI tells", systemImage: "eraser").fixedSize()
+                Image(systemName: "eraser")
+              }
+            }.buttonStyle(.plain).actionPointer().foregroundStyle(look.accent)
+              .accessibilityLabel("Remove AI tells").help("Preview changes to this post").disabled(m.busy)
           }
         }
       }
@@ -498,6 +507,7 @@ struct Desk: View {
       .sheet(item: $m.artworkPanel) { kind in ArtworkPanel(m: m, initial: kind) }
       .sheet(isPresented: $m.showingHistory) { History(m: m) }
       .sheet(isPresented: $m.showingSocial) { SocialSheet(m: m, look: look) }
+      .sheet(item: $m.cleanup) { VoiceCleanupSheet(m: m, look: look, plan: $0) }
       .sheet(isPresented: $m.polishing) { PolishSheet(m: m, look: look) }
       .sheet(isPresented: $m.confirm) { PushSheet(m: m, look: look) }
       .alert(

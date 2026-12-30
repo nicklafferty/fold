@@ -531,6 +531,27 @@ import SwiftUI
     editor.string = post.body
     window.makeFirstResponder(editor)
     editor.allowsUndo = true
+    do {
+      let source = "In conclusion, we utilize tools in order to write."
+      let copy = Post(post.path, post.meta + source)
+      model.edit(copy.text)
+      editor.string = source
+      search.query = "ai tells"
+      try check("AI tells command", search.current == .cleanup)
+      model.perform(.cleanup)
+      guard let review = model.cleanup else { throw Failure("Missing cleanup") }
+      editor.string = source + "!"
+      try check("Refuse stale cleanup", !model.applyCleanup(review, edits: [0: "Changed"]))
+      editor.string = source
+      try check("Clean up in one edit", model.applyCleanup(review, edits: [0: review.lines[0].proposed])
+        && editor.string == "We use tools to write." && model.post.meta == post.meta)
+      editor.undoManager?.undo()
+      try check("Undo all voice edits", editor.string == source)
+      model.cleanup = nil
+      model.edit(post.text)
+      editor.string = post.body
+      editor.undoManager?.removeAllActions()
+    }
     try check("Headerless Hugo post needs an intro", EmbedCatalog.needsIntro("  ", at: 2, hasHeader: false))
     model.pendingEmbed = (model.session, editor.string, editor.string.utf16.count, "{{< youtube HGxzd-eaLWs >}}")
     model.insertPendingEmbed()

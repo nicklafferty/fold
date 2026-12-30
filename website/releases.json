@@ -1,4 +1,10 @@
 [
+  ["0.9.3", "2026-12-30", "Remove AI tells in one pass", [
+    "Turn on Highlights in Write or Split to spot stock phrases, vague sources and inflated claims. Click the AI tells count to jump to the next phrase.",
+    "Choose Remove AI tells in the footer or press ⌘K and search for it. Edit the suggestions, uncheck lines you want to keep and apply the rest together. Press ⌘Z once to undo the batch.",
+    "Choose Always keep for phrases that sound like you. Fold remembers them across posts on this Mac. You can change your mind in Settings → Highlights.",
+    "The scan runs locally. If you’ve connected Decider, choose Check with Decider to set aside changes that might alter your meaning."
+  ], "ai-tells", ["ai-tells", "highlights", "highlight-rules", "highlight-colors", "commands", "decider-setup"]],
   ["0.9.2", "2026-12-30", "Try Fold free for seven days", [
     "Start a seven-day trial on your Mac without a card. There’s no automatic charge. To keep Fold, choose Activate Fold in the Fold menu and buy a $29 license once.",
     "Finish your current writing session even if the trial expires. You can still export saved drafts at the next launch. Paid licenses and existing access stay active.",

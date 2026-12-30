@@ -7,11 +7,11 @@ source: License.swift
 
 ## What it is
 
-New users can try Fold for Mac for seven days. No card is required. A license costs $29 USD once. The browser editor remains free. A Mac with an existing Fold site or local writing setup keeps access when you update.
+New users can try Fold for Mac for seven days. No card is required. A one-time payment of $29 USD buys a perpetual license with all future updates included. The browser editor remains free. A Mac with an existing Fold site or local writing setup keeps access when you update.
 
 ## How it works
 
-1. Download Fold for Mac and choose Start 7-day free trial. The clock starts when you click. The trial runs offline on this Mac and ends after 168 hours. You won’t be charged automatically.
+1. On your Mac, click Try free for 7 days. On a phone, choose Download on desktop to copy the link or open an email draft. Open Fold on your Mac and choose Start 7-day free trial. The clock starts when you click. The trial runs offline on this Mac and ends after 168 hours. You won’t be charged automatically.
 2. To buy during the trial, open the Fold menu and choose Activate Fold. You can see the trial end date there. Choose Buy Fold in the app or on writewithfold.com. Continue to Stripe. Check the total, including any applicable tax, before paying.
 3. Your license appears on the confirmation page. Fold also emails it from nick@mail.writewithfold.com. Your receipt comes separately from Stripe’s Link. Save the entire code beginning with FOLD1. in your password manager. Keep the confirmation link private. If the page still says payment unconfirmed, refresh it after your payment clears.
 4. Paste the code into Activate Fold and click Activate. If the editor is already open, you can keep writing.

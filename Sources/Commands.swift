@@ -18,6 +18,7 @@ enum DeskAction: String, CaseIterable {
   case voice = "Voice studio"
   case hero = "Import cover image"
   case social = "Import social image"
+  case cleanup = "Remove AI tells"
   case polish = "Review & Polish"
   case distribute = "Social posts"
   case push = "Push to GitHub"
@@ -46,6 +47,7 @@ enum DeskAction: String, CaseIterable {
     case .embedTweet: return "quote.bubble"
     case .embedVideo: return "play.rectangle"
     case .embedPodcast: return "headphones"
+    case .cleanup: return "eraser"
     case .polish: return "wand.and.stars"
     case .distribute: return "paperplane"
     case .push: return "arrow.up"
@@ -76,6 +78,7 @@ enum DeskAction: String, CaseIterable {
     case .docs: return "help documentation guides manual"
     case .searchConsole: return "gsc traffic google analytics oauth"
     case .maintenance: return "health what to fix bulk find replace links scheduled dates"
+    case .cleanup: return "clean up voice humanize strip clichés highlights slop"
     case .polish: return "ai tells filler checker internal links publish"
     case .distribute: return "content flywheel share twitter x linkedin buffer schedule chart repurpose analytics"
     case .push: return "publish pull request"
@@ -202,6 +205,13 @@ extension Model {
       if action == .scorecard { chat.requestedEvalSheet = .scorecard }
       assistant = true
       chat.focus = UUID()
+    case .cleanup:
+      guard selected != nil, !busy, cleanup == nil else { return }
+      if !mode.writing { navigate(.write) }
+      let body = post.body
+      let matches = analyzed.utf8.elementsEqual(body.utf8) ? stats.tells :
+        VoiceCleanup.filtered(VoiceCleanup.scan(body), in: body, keeping: highlightStyle.keptPhrases)
+      cleanup = VoiceCleanup(session: session, body: body, hits: matches)
     case .polish:
       if selected != nil && save(true) { polishing = true }
     case .push:

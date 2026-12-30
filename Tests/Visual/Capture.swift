@@ -437,6 +437,22 @@ import WebKit
     }
     m.highlights = true
     try await desk("write-highlights", "Inspect sentence highlights")
+    let generic = """
+      It’s worth noting that I checked 48 posts in order to find broken links.
+
+      In conclusion, we can leverage the power of search data to decide where to start.
+
+      Experts agree this is a game changer.
+      """
+    let sampleEditor = Model()
+    sampleEditor.store = m.store
+    let voiceExample = Post(site.root + "blog/cleanup.md", "---\ntitle: Finding broken links\n---\n" + generic)
+    sampleEditor.posts = [voiceExample]
+    sampleEditor.open(voiceExample)
+    sampleEditor.sidebar = false
+    try await render("voice-highlights", "Spot AI tells", Desk(m: sampleEditor), 1050, 620, look: .paper)
+    let cleanup = VoiceCleanup(session: m.session, body: generic, hits: VoiceCleanup.scan(generic))
+    try await render("voice-cleanup", "Review AI tells", VoiceCleanupSheet(m: m, look: .midnight, plan: cleanup), 720, 620)
     m.highlightStyle.colors = HighlightPalette.snow.colors
     m.highlightStyle.hidden.insert(Mark.passive.rawValue)
     try await desk("write-timber", "Hide passive voice and use Snowy Timber")

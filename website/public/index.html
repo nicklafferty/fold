@@ -6,24 +6,24 @@
 <title>Fold | A Markdown editor for Mac and GitHub</title>
 <meta name="description" content="Write Markdown on your Mac, preview your site, and send several posts in one GitHub pull request. Teach Fold your voice with edits you approve.">
 <link rel="canonical" href="https://writewithfold.com/">
-<meta property="og:image" content="https://writewithfold.com/fold-editor.png?v=092&retina=1&focus=1">
+<meta property="og:image" content="https://writewithfold.com/fold-editor.png?v=093&retina=1&focus=1">
 <link rel="icon" href="/fold.png">
-<link rel="stylesheet" href="/style.css?v=092&tour=css1">
-<script defer src="/theme.js?v=092"></script>
-<script defer src="/site.js?v=092&desk=2"></script>
-<link rel="stylesheet" href="/preview-colors.css?v=092">
-<link rel="stylesheet" href="/previews.css?v=092">
-<link rel="stylesheet" href="/demos.css?v=092&logos=1">
-<script defer src="/demos.js?v=092&docs=1&desk=2"></script>
-<link rel="stylesheet" href="/practice.css?v=092">
-<script defer src="/practice.js?v=092"></script>
-<link rel="stylesheet" href="/desk.css?v=092&desk=4">
-<script defer src="/marked.min.js?v=092"></script>
-<script defer src="/desk.js?v=092&desk=4"></script>
+<link rel="stylesheet" href="/style.css?v=093&tour=css1">
+<script defer src="/theme.js?v=093"></script>
+<script defer src="/site.js?v=093&desk=5"></script>
+<link rel="stylesheet" href="/preview-colors.css?v=093&desk=5">
+<link rel="stylesheet" href="/previews.css?v=093">
+<link rel="stylesheet" href="/demos.css?v=093&logos=1">
+<script defer src="/demos.js?v=093&docs=1&desk=2"></script>
+<link rel="stylesheet" href="/practice.css?v=093">
+<script defer src="/practice.js?v=093"></script>
+<link rel="stylesheet" href="/desk.css?v=093&desk=5">
+<script defer src="/marked.min.js?v=093"></script>
+<script defer src="/desk.js?v=093&desk=4"></script>
 </head>
 <body>
 <header><a class="logo" href="/"><img src="/fold.png" alt="" width="36" height="36">Fold</a>
-<nav><a href="#features">Features</a><a href="/docs">Docs</a><a href="/changelog">Changelog</a><a href="https://github.com/nicklafferty/fold">GitHub ↗</a></nav>
+<nav><a href="#features">Features</a><a href="#pricing">Pricing</a><a href="/docs">Docs</a><a href="/changelog">Changelog</a><a href="https://github.com/nicklafferty/fold">GitHub ↗</a></nav>
 <div class="themes" role="group" aria-label="Preview a Fold theme" hidden>
 <button data-look="midnight" aria-pressed="true">Midnight</button>
 <button data-look="paper" aria-pressed="false">Paper</button>
@@ -34,8 +34,17 @@
 <div class="launch"><div class="lead">
 <h1>Write in <em>your voice.</em></h1>
 <p><strong class="live-label">Live editor</strong> Type in the draft below, try an example or open your own Markdown file.</p>
-<div class="start"><button class="solid" data-do="new">Start writing</button>
-<a class="cta purchase" href="https://license.writewithfold.com/">Buy Fold · $29</a>
+<div class="start">
+<details class="handoff">
+<summary class="cta">Download on desktop <span aria-hidden="true">↗</span></summary>
+<div>
+<p>Open this link on your Mac to try Fold free for 7 days.</p>
+<input aria-label="Fold download page" value="https://writewithfold.com/#get" readonly>
+<button type="button">Copy link</button>
+<a href="mailto:?subject=Try%20Fold%20for%20Mac&amp;body=Download%20Fold%20on%20your%20Mac%20and%20try%20it%20free%20for%207%20days.%0A%0Ahttps%3A%2F%2Fwritewithfold.com%2F%23get">Email yourself ↗</a>
+<div role="status"></div>
+</div>
+</details>
 <a class="cta" id="get" href="https://github.com/nicklafferty/fold/releases/latest/download/Fold.zip">Try free for 7 days <span>↓</span></a>
 <small id="status"><strong>4.1 MB</strong><span>macOS 26+ · Apple silicon</span></small>
 </div></div></div>
@@ -154,21 +163,35 @@
 <p>Press <kbd>⌘P</kbd> to review your changes. Choose which posts to include and send them together in one pull request.</p></div>
 </div>
 </section>
+<section id="remove-ai-writing" class="benefits cleanup" aria-labelledby="cleanup-title">
+<div>
+<h2 id="cleanup-title">Remove <em>AI writing.</em></h2>
+<p>Keep the numbers and the story. Cut the stock phrases. Fold highlights AI tells as you write, then lets you review every cut and apply them all at once.</p>
+<p>Have a phrase you love? Choose Always keep and Fold will stop flagging it.</p>
+<a href="/docs#ai-tells">How it works ↗</a>
+</div>
+<div class="fold-ui cleanup-demo">
+<div class="sample-heading"><strong>AI tells</strong><span aria-live="polite">3 phrases</span></div>
+<div class="sample-draft" aria-live="polite"><mark>It’s worth noting that </mark><span>I checked 48 posts </span><mark>in order to</mark><span> find broken links.</span><br><br><mark>At the end of the day, </mark><span>eleven posts had no links pointing to them.</span></div>
+<div class="sample-actions"><span>Sample draft</span><button type="button">Remove AI tells</button></div>
+</div>
+</section>
+<section class="benefits pricing" id="pricing" aria-labelledby="price-title">
+<div><h2 id="price-title">Pay once. <em>Keep Fold.</em></h2>
+<p>Try Fold for Mac free for 7 days. No card required. If you like it, a one-time payment of $29 USD gets you a perpetual license with all future updates included.</p></div>
+<a class="cta purchase" href="https://license.writewithfold.com/">Buy Fold · $29</a>
+</section>
 <section id="faq" class="review-notes" aria-labelledby="faq-title">
 <h2 id="faq-title">Frequently asked <em>questions.</em></h2>
 <details><summary>Lost your license or moving to a new Mac?</summary><p><a href="https://license.writewithfold.com/recover">Email me my license</a>. Use the address you paid with. Download Fold on your new Mac and paste the same code to activate it.</p></details>
-<details><summary>How much does Fold cost?</summary><p>Try Fold for Mac free for seven days without a card. After that, pay $29 USD once to keep using it. There’s no automatic charge. Find your order through Settings → License &amp; billing. The browser editor stays free. Existing installations with a site or local writing setup keep access. <a href="/docs#activate-fold">How activation works</a>. AI requests use your provider’s plan and count toward its limits.</p></details>
+<details><summary>How much does Fold cost?</summary><p>Try Fold for Mac free for seven days without a card. A $29 USD perpetual license includes all future updates. There’s no automatic charge. Find your order through Settings → License &amp; billing. The browser editor stays free. Existing installations with a site or local writing setup keep access. <a href="/docs#activate-fold">How activation works</a>. AI requests use your provider’s plan and count toward its limits.</p></details>
 <details><summary>Will Fold run on my Mac?</summary><p>Fold requires an Apple silicon Mac running macOS 26 or later. You can write offline without a GitHub or AI account.</p></details>
 <details><summary>Where does the browser editor save my writing?</summary><p>Fold saves drafts in this browser when local storage is available. Use Export to keep a Markdown file on your device. The demos use sample responses and never send your writing to AI or publish it to GitHub.</p></details>
 <details><summary>Can I schedule posts on X and LinkedIn?</summary><p>Yes. Open <a href="/docs#social-posts">Social posts</a> in ⌘K to turn one article into a week of drafts. Connect Buffer to schedule each post and compare results in Insights. You can draft and copy without an account.</p></details>
+<details><summary>Do I need an AI account to remove AI writing?</summary><p>No. Fold checks for common phrases and suggests cuts on your Mac. You can edit the suggestions, keep your favorite phrases and optionally check the meaning with Decider. A highlight can’t tell you who wrote a sentence. <a href="/docs#ai-tells">See how to remove AI tells</a>.</p></details>
 <details><summary>Which AI models can I use?</summary><p>Fold supports Claude through Claude Code, OpenAI models through Codex and Gemini through Antigravity. Your plan and installed tools determine which models appear. <a href="/docs#supported-models">See model options</a>.</p></details>
 <details><summary>How much of my draft does AI see?</summary><p>By default, inline edits and comparisons send your selection, up to 500 characters on either side and a nearby heading when available. You can choose Selection or Full post in chat. <a href="/docs#rewrite-post">Refresh post</a> uses the full draft.</p></details>
 </section>
-<section class="download" aria-label="Download Fold">
-<a class="cta purchase" href="https://license.writewithfold.com/">Buy Fold · $29</a>
-<a class="cta" href="https://github.com/nicklafferty/fold/releases/latest/download/Fold.zip">Try free for 7 days <span>↓</span></a>
-<a href="/docs">Explore the help center →</a>
-</section>
 </main>
-<footer><span>Made by <a href="https://nicklafferty.com/">Nick Lafferty</a></span><a href="/changelog">Fold 0.9.2 changelog →</a></footer>
+<footer><a href="/docs">Help center ↗</a><span>Made by <a href="https://nicklafferty.com/">Nick Lafferty</a></span><a href="/changelog">Fold 0.9.3 changelog →</a></footer>
 </body></html>

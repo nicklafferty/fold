@@ -104,6 +104,10 @@ private actor SampleServer {
     try await client.ensureReady(8080)
     let probes = await server.calls
     precondition(probes == 1)
+    let sample = "In conclusion, we saved $29."
+    let proposal = VoiceCleanup(session: UUID(), body: sample, hits: VoiceCleanup.scan(sample)).lines[0]
+    let approved = try await proposal.approved("We saved $290.", port: 8080, client: client)
+    precondition(!approved)
     let offline = Decider(transport:{ _,_ in throw URLError(.cannotConnectToHost) })
     do {
       try await offline.ensureReady(8123)

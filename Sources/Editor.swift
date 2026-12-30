@@ -4,10 +4,11 @@ import UniformTypeIdentifiers
 import WebKit
 
 enum Mark: Int, CaseIterable {
-  case long, passive, adverb, filler
-  var name: String { ["Long sentence", "Possible passive", "Adverb", "Filler"][rawValue] }
-  var rule: String {
-    [
+  case long, passive, adverb, filler, tells
+  var name: String { ["Long sentence", "Possible passive", "Adverb", "Filler", "AI tells"][rawValue] }
+  var rule: String? {
+    if self == .tells { return nil }
+    return [
       #"[^.!?\n]+"#,
       #"(?i)\b(?:am|are|is|was|were|be|been|being)\s+(?:\w+ed|written|made|built|given|seen|done|taken|sent|shown|known)\b"#,
       #"(?i)\b(?!(?:only|family|early|friendly|likely|monthly|weekly|daily|reply|apply|supply|comply|imply|multiply|butterfly|assembly|holly|molly|polly|sally|kelly|emily|lilly|billy|dolly|kimberly|beverly)\b)[a-z]{3,}ly\b"#,
@@ -18,7 +19,13 @@ enum Mark: Int, CaseIterable {
 struct Analysis {
   var words = 0
   var marks: [Mark: [NSRange]] = [:]
-  static let rules = Mark.allCases.map { try! NSRegularExpression(pattern: $0.rule) }
+  private var detected = [VoiceCleanup.Hit]()
+  var tells = [VoiceCleanup.Hit]()
+  mutating func filterTells(in body: String, keeping kept: Set<String>?) {
+    tells = VoiceCleanup.filtered(detected, in: body, keeping: kept)
+    marks[.tells] = tells.map(\.range)
+  }
+  static let rules = Mark.allCases.map { $0.rule.map { try! NSRegularExpression(pattern: $0) } }
   static let ignore = try! NSRegularExpression(
     pattern: "(?ms)^```.*?^```[^\\n]*|^#+ [^\\n]*|`[^`\\n]*`|(?i:https?://|www\\.)[^\\s)]+|\\]\\(\\s*<?[^\\s)>]+|(?<![\\w:])(?:\\.{1,2})?/[^\\s)]+")
   init(_ s: String) {
@@ -27,8 +34,13 @@ struct Analysis {
     let skip = Self.ignore.matches(in: s, range: range).map { $0.range }
     words = s.split(whereSeparator: { $0.isWhitespace }).count
     for mark in Mark.allCases {
+      guard let rule = Self.rules[mark.rawValue] else {
+        detected = VoiceCleanup.scan(s)
+        filterTells(in: s, keeping: nil)
+        continue
+      }
       var cursor = 0
-      marks[mark] = Self.rules[mark.rawValue].matches(in: s, range: range).compactMap {
+      marks[mark] = rule.matches(in: s, range: range).compactMap {
         let r = $0.range
         while cursor < skip.count && NSMaxRange(skip[cursor]) <= r.location { cursor += 1 }
         if cursor < skip.count, skip[cursor].location <= r.location, NSMaxRange(skip[cursor]) >= NSMaxRange(r) {

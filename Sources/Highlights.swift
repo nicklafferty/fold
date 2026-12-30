@@ -7,14 +7,14 @@ enum HighlightPalette: String, CaseIterable {
   case twilight = "Twilight"
   case citrus = "Citrus"
 
-  // In Mark order: long sentences, passive voice, adverbs, filler.
+  // In Mark order: long sentences, passive voice, adverbs, filler, AI tells.
   var colors: [Int] {
     switch self {
-    case .fold: return [0xFFBA54, 0x6BE7B7, 0x83CAFF, 0xF3A1F5]
-    case .snow: return [0xC2B29B, 0x4C6158, 0xE1DACA, 0x6A5746]
-    case .beach: return [0xEFD47B, 0x71B1BA, 0xEEB57E, 0xE47D5E]
-    case .twilight: return [0xAC98F3, 0x83D3E1, 0xE8B4DD, 0x6487CC]
-    case .citrus: return [0xD4E968, 0x27835C, 0xFFAE55, 0xEE7167]
+    case .fold: return [0xFFBA54, 0x6BE7B7, 0x83CAFF, 0xF3A1F5, 0xFF9292]
+    case .snow: return [0xC2B29B, 0x4C6158, 0xE1DACA, 0x6A5746, 0xAB7969]
+    case .beach: return [0xEFD47B, 0x71B1BA, 0xEEB57E, 0xE47D5E, 0xBCA1E7]
+    case .twilight: return [0xAC98F3, 0x83D3E1, 0xE8B4DD, 0x6487CC, 0xFFB685]
+    case .citrus: return [0xD4E968, 0x27835C, 0xFFAE55, 0xEE7167, 0xBDB1F6]
     }
   }
 }
@@ -24,10 +24,18 @@ struct HighlightStyle: Codable, Equatable {
   var colors = HighlightPalette.fold.colors
   var hidden = Set<Int>()
   var custom: [Int]?
+  var keptPhrases: Set<String>?
   static func load(_ defaults: UserDefaults = .standard) -> Self {
     guard let data = defaults.data(forKey: key),
-      let style = try? JSONDecoder().decode(Self.self, from: data),
-      [style.colors, style.custom].compactMap({ $0 }).allSatisfy({ values in
+      var style = try? JSONDecoder().decode(Self.self, from: data) else { return Self() }
+    func migrate(_ colors: [Int]) -> [Int] {
+      guard colors.count == Mark.tells.rawValue else { return colors }
+      return HighlightPalette.allCases.first { Array($0.colors.dropLast()) == colors }?.colors
+        ?? colors + [HighlightPalette.fold.colors[Mark.tells.rawValue]]
+    }
+    style.colors = migrate(style.colors)
+    style.custom = style.custom.map(migrate)
+    guard [style.colors, style.custom].compactMap({ $0 }).allSatisfy({ values in
         values.count == Mark.allCases.count && values.allSatisfy { (0...0xFFFFFF).contains($0) }
       })
     else { return Self() }
@@ -70,7 +78,7 @@ struct HighlightSettings: View {
   @Binding var style: HighlightStyle
   let look: Look
   static let sample =
-    "The first draft was written in a hurry, so I quickly cut the parts that felt a little bit too long and sent it to my editor."
+    "In conclusion, the draft was written in a rush, so I quickly cut a little bit of it to make it fit on one page."
   static let analysis = Analysis(sample)
   var preview: AttributedString {
     var text = AttributedString(Self.sample)
@@ -127,6 +135,16 @@ struct HighlightSettings: View {
         ForEach(Mark.allCases, id: \.self) { mark in
           HStack(spacing: 14) {
             Text(mark.name)
+            if mark == .tells, let kept = style.keptPhrases, !kept.isEmpty {
+              Menu("Always keep (\(kept.count))") {
+                ForEach(kept.sorted(), id: \.self) { phrase in
+                  Button("Check “\(phrase)” again") {
+                    style.keptPhrases?.remove(phrase)
+                    if style.keptPhrases?.isEmpty == true { style.keptPhrases = nil }
+                  }
+                }
+              }.foldMenu()
+            }
             if mark == .long { Text("25+ words").font(.callout).foregroundStyle(look.subtle) }
             Spacer()
             Toggle(
@@ -141,8 +159,8 @@ struct HighlightSettings: View {
                   }
                 })
             ).labelsHidden().toggleStyle(.switch).controlSize(.small)
-          }.frame(height: 46)
-          if mark != .filler { Divider() }
+          }.frame(height: 40)
+          if mark != .tells { Divider() }
         }
       }
       Spacer(minLength: 0)
