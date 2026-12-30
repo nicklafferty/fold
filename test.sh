@@ -10,6 +10,13 @@ sources=()
 for file in Sources/*.swift; do
   if [[ "$file" != Sources/App.swift ]]; then sources+=("$file"); fi
 done
+if [[ "${FOLD_TEST_RESTART:-0}" == 1 ]]; then
+  swiftc -j 5 -module-cache-path /private/tmp/folio-mod "${sources[@]}" "$temp/Desk.swift" Tests/UpdateRestart.swift -o "$temp/restart"
+  "$temp/restart" "$temp/terminated"
+  test -f "$temp/terminated"
+  echo "Later dismissed and Restart Now terminated the test app"
+  exit
+fi
 if [[ "${FOLD_LIVE_IMAGE:-0}" == 1 ]]; then
   swiftc -j 5 -module-cache-path /private/tmp/folio-mod "${sources[@]}" "$temp/Desk.swift" Tests/LiveImage.swift -o "$temp/live-image"
   "$temp/live-image"

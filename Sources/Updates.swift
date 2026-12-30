@@ -65,6 +65,10 @@ enum FoldInstaller {
     return task
   }
 
+  @MainActor static var restartBlocked: Bool {
+    NSApp.modalWindow != nil || NSApp.windows.contains { $0.attachedSheet != nil }
+  }
+
   static func fraction(received: Int64, total: Int64) -> Double? {
     guard total > 0 else { return nil }
     return min(1, max(0, Double(received) / Double(total)))
@@ -194,7 +198,44 @@ enum FoldInstaller {
     """#
 }
 
-struct UpdateCheckView: View {
+// AppKit cancels termination while a modal sheet is attached. Hand off to
+// the installer only after SwiftUI has completed dismissal, never on Later.
+struct UpdateSheet: ViewModifier {
+  @Binding var presented: Bool
+  let look: Look
+  @Binding var available: String?
+  let staged: String?
+  let progress: Progress?
+  let verifying: Bool
+  let issue: String?
+  let install: () -> Void
+  let restart: () -> Void
+  @State private var restartRequested = false
+
+  func body(content: Content) -> some View {
+    content.sheet(isPresented: $presented, onDismiss: {
+      guard restartRequested else { return }
+      restartRequested = false
+      Task { @MainActor in
+        // SwiftUI calls onDismiss while AppKit can still be animating the sheet.
+        // Wait for detachment. The restart guard handles any remaining dialog.
+        for _ in 0..<100 {
+          if !FoldInstaller.restartBlocked { break }
+          do { try await Task.sleep(for: .milliseconds(20)) } catch { return }
+        }
+        restart()
+      }
+    }) {
+      UpdateCheckView(look: look, available: $available, staged: staged, progress: progress,
+        verifying: verifying, issue: issue, install: install) {
+          restartRequested = true
+          presented = false
+        }
+    }
+  }
+}
+
+private struct UpdateCheckView: View {
   let look: Look
   @Binding var available: String?
   let staged: String?

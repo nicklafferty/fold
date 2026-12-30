@@ -547,7 +547,6 @@ struct Desk: View {
   private var installing: Bool { downloadProgress != nil }
 
   @State private var staged: (version: String, folder: URL)?
-  @State private var confirmRestart = false
 
   private func install() {
     guard !installing, staged == nil, let update,
@@ -574,6 +573,10 @@ struct Desk: View {
     guard let staged, !installing,
       let installed = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
     else { return }
+    guard !FoldInstaller.restartBlocked else {
+      model.error = "Close the open dialog and try restarting again. Your update is still ready."
+      return
+    }
     guard model.canRestartForUpdate else {
       model.error = "Finish your current task and send or clear any unsent chat messages before restarting. The update is ready when you are."
       return
@@ -606,20 +609,11 @@ struct Desk: View {
           ActivateFold(look: iconTheme, access: access) { access = $0; showingLicense = false }
             .frame(width: 510, height: 500)
         }
-        .sheet(isPresented: $model.showingUpdateCheck) {
-          UpdateCheckView(look: iconTheme, available: $update, staged: staged?.version,
-            progress: downloadProgress, verifying: verifying, issue: updateIssue,
-            install: install, restart: restart)
-            .onDisappear { updateIssue = nil }
-            .onChange(of: model.error) {
-              if model.error != nil { model.showingUpdateCheck = false }
-            }
-        }
-        .alert("Restart to update Fold?", isPresented: $confirmRestart) {
-          Button("Later", role: .cancel) {}
-          Button("Restart Now", action: restart)
-        } message: {
-          Text("Fold will save your draft and restart.")
+        .modifier(UpdateSheet(presented: $model.showingUpdateCheck, look: iconTheme,
+          available: $update, staged: staged?.version, progress: downloadProgress,
+          verifying: verifying, issue: updateIssue, install: install, restart: restart))
+        .onChange(of: model.showingUpdateCheck) {
+          if !model.showingUpdateCheck { updateIssue = nil }
         }
         .task(priority: .background) {
           #if !FOLD_PREVIEW
@@ -670,7 +664,8 @@ struct Desk: View {
           }
         }
         if let staged {
-          Button("Restart to Install Fold \(staged.version)…") { confirmRestart = true }
+          Button("Restart to Install Fold \(staged.version)…") { model.showingUpdateCheck = true }
+            .disabled(model.showingUpdateCheck || model.showSettings || model.onboarding)
         } else if let update {
           Button(installing ? "Downloading Fold…" : "Download Fold \(update)", action: install).disabled(installing)
         }

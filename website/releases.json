@@ -1,4 +1,9 @@
 [
+  ["1.0.6", "2026-12-30", "Restart Now closes the update window first", [
+    "Fixed a problem where macOS could cancel the restart because the update window was still open. Fold now waits for that window to close before saving your draft and restarting.",
+    "If another dialog blocks the restart, close it and try again. Fold keeps the verified download ready while the app stays open.",
+    "Still on 1.0.4 or 1.0.5 and stuck after clicking Restart Now? Save your work, quit Fold, then download Fold.zip from writewithfold.com and replace the app in Applications."
+  ], "no-ui", ["install-fold", "commands"]],
   ["1.0.5", "2026-12-30", "Update from Fold 1.0.4", [
     "This release lets you try the new updater from 1.0.4. The app features are unchanged.",
     "Choose Fold → Check for Updates, then Download update. When verification finishes, choose Restart Now or Later. After restarting, check again to confirm you’re running 1.0.5."
