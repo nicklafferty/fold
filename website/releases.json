@@ -1,4 +1,8 @@
 [
+  ["1.0.5", "2026-12-30", "Update from Fold 1.0.4", [
+    "This release lets you try the new updater from 1.0.4. The app features are unchanged.",
+    "Choose Fold → Check for Updates, then Download update. When verification finishes, choose Restart Now or Later. After restarting, check again to confirm you’re running 1.0.5."
+  ], "no-ui", ["install-fold", "commands"]],
   ["1.0.4", "2026-12-30", "Download and restart from the same window", [
     "Press ⌘K with no text selected, type “update” and choose Check for updates. Choose Download update to see the transfer progress and verification in the same window.",
     "When Fold is ready, choose Restart Now to save your draft and reopen the app, or Later to keep writing. If you continue in the background, open Check for updates again to pick up where you left off.",
