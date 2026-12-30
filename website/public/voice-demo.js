@@ -10,7 +10,7 @@
     const stat = count ? '37 of them' : 'The vast majority of them'
     output.textContent = subject + ' ' + stat + ' use AI to ' + (detail ? 'build tools, automations, or agents.' : 'improve their workflows.')
     const active = [first, count, detail].filter(Boolean).length
-    explanation.textContent = active === 3 ? 'Three edits. Now you know who asked, how many answered and what they built.' : active ? active + ' of 3 edits applied' : 'Pick a preference to change the draft.'
+    explanation.textContent = active === 3 ? 'Three edits. Now you know who asked, how many answered and what they built.' : active ? active + ' of 3 edits applied' : ''
     reset.disabled = active === 0
   }
   for (const button of choices) button.onclick = () => {

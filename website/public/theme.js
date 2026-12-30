@@ -22,3 +22,13 @@ try {
   const saved = localStorage.getItem('fold.theme')
   if (saved === 'paper' || saved === 'studio') setTheme(saved)
 } catch {}
+
+// Lean the outer glow toward the pointer without moving the button.
+for (const button of document.querySelectorAll(':is(.start, .pricing, .manual header) .cta')) {
+  button.addEventListener('pointermove', event => {
+    if (event.pointerType !== 'mouse' || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const rect = button.getBoundingClientRect()
+    button.style.setProperty('--glow-x', ((event.clientX - rect.left) / rect.width - .5) * 24 + 'px')
+    button.style.setProperty('--glow-y', ((event.clientY - rect.top) / rect.height - .5) * 16 + 'px')
+  })
+}
