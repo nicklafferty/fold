@@ -449,6 +449,15 @@ scenes['review-polish'] = `<div class="fold-ui review rail">
 <strong class="accent">Links from older posts · 1</strong><div class="field">☑　In our <u>survey of 40 marketers</u>, 37 build with AI.</div>
 </div><div class="bar"><span>Local rules ⌄</span><span class="primary">Apply 3 to drafts</span></div></div>`
 scenes['switch-sites'] = `<div class="fold-ui sites"><div>All sites <span>⌘0</span></div><div>nicklafferty/fold <span>⌘1</span></div><div>Field notes <span>⌘2</span></div><div class="accent">＋ Add new website</div></div>`
+set('always-keep', 'Add to Always keep?', {
+  Suggestion: writing('You kept this phrase in 3 reviews. Fold can stop flagging it across all sites on this Mac.') +
+    line('“in order to”', '<button type="button" data-step="1">Always keep</button>') +
+    '<button type="button" data-step="2">Not now</button>',
+  Saved: writing('I checked 48 posts in order to find broken links.') +
+    line('Always keep', 'in order to') + '<button type="button" data-step="0">Try again</button>',
+  Skipped: writing('I checked 48 posts <mark>in order to</mark> find broken links.') +
+    line('Still checking', '0 of 3 reviews') + '<button type="button" data-step="0">Try again</button>',
+})
 set('highlight-rules', 'Manage phrases', {
   'Common phrases': line('research shows', 'In this post') + line('utilize', 'In this post') +
     writing('<mark>Research shows</mark> readers skim.<br>Profound’s research shows readers skim.'),

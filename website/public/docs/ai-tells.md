@@ -18,7 +18,10 @@ Fold finds stock English phrases and helps you cut them across a whole draft. An
 5. Open Settings → Highlights → Manage phrases. Common phrases puts matches from the open post first. Switch off a phrase to skip it across all sites on this Mac. The AI tells switch controls the whole category.
 6. In My phrases, type a word or phrase and press Return. Fold checks for the exact wording regardless of capitalization. Choose Rewrite to make your own edit. Remove deletes the custom check and leaves the draft alone.
 7. If you’ve connected Decider in Settings → Optional tools → Local review, choose Check with Decider. It compares each selected line with your revision on this Mac and unchecks changes it questions. You can still choose them. If the check fails, your selections stay as they were.
-8. Click Apply all edits or Apply selected. Press ⌘Z once in the editor to undo the batch. Closing the preview without applying leaves the draft alone.
+8. Uncheck Use edit or choose Keep this time on a suggestion without a rewrite. Click Apply all edits or Apply selected. If you skipped every edit, click Done to finish without changing the draft. Press ⌘Z once in the editor to undo an applied batch.
+9. After you keep the same phrase in three completed reviews, Fold offers to add it to Always keep. Click Always keep to stop flagging it across sites on this Mac. Not now leaves the check on and starts a fresh count.
+
+Each phrase counts once per review, even if it appears several times. Applying an edit that removes the phrase resets its count. Canceling, leaving advice untouched and letting Decider set an edit aside don’t count as skips. Fold stores these counts on your Mac using phrase hashes.
 
 Fold checks “research shows” when the source is unclear. A capitalized name followed by a possessive, as in “Profound’s research shows,” already identifies a source. Fold skips that wording automatically. To skip every instance, turn off “research shows” in Common phrases.
 

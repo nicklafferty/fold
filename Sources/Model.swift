@@ -179,6 +179,9 @@ enum Mode: String, CaseIterable {
     didSet {
       highlightStyle.save()
       if oldValue.keptPhrases != highlightStyle.keptPhrases || oldValue.customPhrases != highlightStyle.customPhrases {
+        let keptChanges = (oldValue.keptPhrases ?? []).symmetricDifference(highlightStyle.keptPhrases ?? [])
+        let customChanges = (oldValue.customPhrases ?? []).symmetricDifference(highlightStyle.customPhrases ?? [])
+        TellHistory().reset(keptChanges.union(customChanges))
         stats.filterTells(in: analyzed, keeping: highlightStyle.keptPhrases, custom: highlightStyle.customPhrases)
       }
     }

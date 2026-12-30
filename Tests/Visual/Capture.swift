@@ -456,6 +456,8 @@ import WebKit
     try await render("library-tells", "Find posts with AI tells", LibraryList(m: sampleEditor, look: .paper), 276, 410, look: .paper)
     let cleanup = VoiceCleanup(session: m.session, body: generic, hits: VoiceCleanup.scan(generic))
     try await render("voice-cleanup", "Review AI tells", VoiceCleanupSheet(m: m, look: .midnight, plan: cleanup), 720, 620)
+    try await render("voice-keep", "Suggest keeping a frequently skipped phrase",
+      TellSuggestions(phrases: ["in order to"], look: .paper, accept: { _ in }, close: {}), 480, 260, look: .paper)
     let clean = VoiceCleanup(session: m.session, body: "I checked the links.", hits: [])
     try await render("voice-clean", "No AI tells", VoiceCleanupSheet(m: m, look: .paper, plan: clean), 480, 340, look: .paper)
     m.highlightStyle.colors = HighlightPalette.snow.colors

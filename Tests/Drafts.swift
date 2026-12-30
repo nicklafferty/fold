@@ -85,6 +85,44 @@ import Synchronization
     precondition(m.showSettings && m.settingsTab == .highlights)
     print("Highlight palettes, visibility, custom colors, persistence and settings shortcut passed")
   }
+  static func checkTellHistory() {
+    let name = UUID().uuidString
+    let defaults = UserDefaults(suiteName: name)!
+    defer { defaults.removePersistentDomain(forName: name) }
+    func plan(_ body: String) -> VoiceCleanup {
+      VoiceCleanup(session: UUID(), body: body, hits: VoiceCleanup.scan(body))
+    }
+    let repeated = plan("Utilize tools.\nWe utilize tools.")
+    let second = repeated.lines[1].id
+    func skip(_ review: VoiceCleanup) -> [String] {
+      TellHistory(defaults).finish(review, skipped: Set(review.lines.map(\.id)), applied: [:])
+    }
+    let history = TellHistory(defaults)
+    precondition(skip(repeated).isEmpty)
+    // Untouched rows and Decider holds never enter the manual skip set.
+    precondition(history.finish(repeated, skipped: [], applied: [:]).isEmpty)
+    precondition(skip(repeated).isEmpty)
+    precondition(skip(plan("✨ We utilize tools.")) == ["utilize"])
+    precondition(skip(repeated).isEmpty) // Not now starts a fresh count.
+    precondition(skip(repeated).isEmpty)
+    precondition(history.finish(repeated, skipped: [0], applied: [second: "We use tools."]).isEmpty)
+    precondition(skip(repeated).isEmpty)
+    precondition(skip(repeated).isEmpty)
+    history.reset(["utilize"])
+    precondition(skip(repeated).isEmpty)
+    let advice = plan("Research shows it works.")
+    let mixed = plan("Research shows we utilize tools.")
+    precondition(skip(advice).isEmpty)
+    precondition(skip(mixed).isEmpty)
+    precondition(skip(mixed) == ["utilize"])
+    precondition(skip(advice).isEmpty)
+    precondition(skip(advice) == ["research shows"])
+    let pair = plan("We utilize tools in order to publish.")
+    precondition(skip(pair).isEmpty && skip(pair).isEmpty)
+    precondition(skip(pair) == ["in order to", "utilize"])
+    print("AI tell suggestions, per-review counts, manual skips and preference resets passed")
+  }
+
   @MainActor static func checkTellIndex() async throws {
     for (_, example) in VoiceCleanupSheet.examples {
       precondition(!VoiceCleanup.scan(example + " we write.").isEmpty, example)
@@ -124,6 +162,7 @@ import Synchronization
       precondition(!group.pages.isEmpty && group.pages.allSatisfy { $0.group == group })
     }
     checkHighlights()
+    checkTellHistory()
     try await checkTellIndex()
     let sampleVoice = "It’s worth noting that we utilize 42 tools in order to ship. In conclusion, we delve into costs.\r\n\r\n🐈 Experts agree this is a game-changer.\r\n"
     let voiceScan = Analysis(sampleVoice)

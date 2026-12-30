@@ -1,3 +1,4 @@
+import CryptoKit
 import SwiftUI
 
 /// English editing cues, never an authorship score. Offsets use TextKit's UTF-16 coordinates.
@@ -212,6 +213,89 @@ struct VoiceCleanup: Identifiable, Sendable {
   }
 }
 
+// Only final, explicit choices count. Keep counters separate from HighlightStyle
+// so completing a review doesn't invalidate the library's scan cache.
+struct TellHistory {
+  static let threshold = 3
+  private static let key = "fold.tellSkips.v1"
+  let defaults: UserDefaults
+  init(_ defaults: UserDefaults = .standard) { self.defaults = defaults }
+
+  private func identifier(_ phrase: String) -> String {
+    Data(SHA256.hash(data: Data(phrase.utf8))).base64EncodedString()
+  }
+
+  func reset(_ phrases: Set<String>) {
+    guard !phrases.isEmpty, var counts = defaults.dictionary(forKey: Self.key) as? [String: Int] else { return }
+    for phrase in phrases { counts.removeValue(forKey: identifier(phrase)) }
+    defaults.set(counts, forKey: Self.key)
+  }
+
+  func finish(_ plan: VoiceCleanup, skipped: Set<Int>, applied: [Int: String]) -> [String] {
+    let text = plan.body as NSString
+    var kept = Set<String>()
+    var changed = Set<String>()
+    for line in plan.lines where skipped.contains(line.id) || applied[line.id] != nil {
+      let revision = applied[line.id].map(VoiceCleanup.phrase)
+      let adviceOnly = line.hits.allSatisfy { $0.replacement == nil }
+      for hit in line.hits {
+        let phrase = VoiceCleanup.phrase(text.substring(with: hit.range))
+        if let revision {
+          if !revision.contains(phrase) { changed.insert(phrase) }
+        } else if hit.replacement != nil || adviceOnly {
+          // Unchecking an edit says nothing about unrelated advice on that line.
+          kept.insert(phrase)
+        }
+      }
+    }
+    var counts = defaults.dictionary(forKey: Self.key) as? [String: Int] ?? [:]
+    let before = counts
+    for phrase in changed { counts.removeValue(forKey: identifier(phrase)) }
+    var suggestions = [String]()
+    for phrase in kept.subtracting(changed).sorted() {
+      let id = identifier(phrase)
+      counts[id, default: 0] += 1
+      if counts[id] == Self.threshold {
+        suggestions.append(phrase)
+        counts.removeValue(forKey: id)
+      }
+    }
+    // Limit history even when a draft contains many unique variable-length cues.
+    if counts.count > 512 {
+      for key in counts.keys.sorted().prefix(counts.count - 512) { counts.removeValue(forKey: key) }
+    }
+    if counts != before { defaults.set(counts, forKey: Self.key) }
+    return suggestions
+  }
+}
+
+struct TellSuggestions: View {
+  let phrases: [String]
+  let look: Look
+  let accept: (String) -> Void
+  let close: () -> Void
+  var body: some View {
+    VStack(alignment: .leading, spacing: 16) {
+      Text("Add to Always keep?").font(.title2.bold())
+      Text("You kept \(phrases.count == 1 ? "this phrase" : "these phrases") in \(TellHistory.threshold) reviews. Fold can stop flagging \(phrases.count == 1 ? "it" : "them") across all sites on this Mac.")
+        .foregroundStyle(look.subtle).fixedSize(horizontal: false, vertical: true)
+      ScrollView {
+        VStack(spacing: 8) {
+          ForEach(phrases, id: \.self) { phrase in
+            HStack {
+              Text("“\(phrase)”").fixedSize(horizontal: false, vertical: true)
+              Spacer()
+              Button("Always keep") { accept(phrase) }.buttonStyle(.foldPrimary)
+                .accessibilityLabel("Always keep \(phrase)")
+            }.padding(12).background(look.rail, in: RoundedRectangle(cornerRadius: 10))
+          }
+        }
+      }.frame(height: min(238, CGFloat(phrases.count) * 72)).scrollBounceBehavior(.basedOnSize)
+      Button("Not now", action: close).buttonStyle(.foldSecondary).keyboardShortcut(.cancelAction)
+    }.padding(24).frame(width: 480).background(look.canvas).foregroundStyle(look.text)
+  }
+}
+
 extension Model {
   func applyCleanup(_ plan: VoiceCleanup, edits: [Int: String]) -> Bool {
     guard session == plan.session, selected != nil, !busy, mode.writing,
@@ -246,7 +330,8 @@ struct VoiceCleanupSheet: View {
   @Environment(\.dismiss) private var dismiss
   @State private var edits: [Int: String]
   @State private var customized = Set<Int>()
-  @State private var skipped = Set<Int>()
+  @State private var suggestions = [String]()
+  @State private var manualSkips = Set<Int>()
   @State private var held = Set<Int>()
   @State private var checking = false
   @State private var checked = 0
@@ -262,8 +347,12 @@ struct VoiceCleanupSheet: View {
     }))
   }
 
+  private func isSkipped(_ id: Int) -> Bool {
+    manualSkips.contains(id) || held.contains(id)
+  }
+
   private var selected: [Int: String] {
-    edits.filter { !skipped.contains($0.key) && plan.originals[$0.key] != $0.value && !$0.value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    edits.filter { !isSkipped($0.key) && plan.originals[$0.key] != $0.value && !$0.value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
   }
 
   private func original(_ line: VoiceCleanup.Line) -> AttributedString {
@@ -288,7 +377,8 @@ struct VoiceCleanupSheet: View {
       edits[line.id] = line.proposed == line.original ? nil : line.proposed
     }
     edits = edits.filter { next.originals[$0.key] != nil }
-    held = []
+    manualSkips.formIntersection(next.originals.keys)
+    held.formIntersection(edits.keys)
     message = "Fold will keep “\(phrase)” across posts. Change this in Settings → Highlights."
     plan = next
     m.highlightStyle.keptPhrases = kept
@@ -300,8 +390,9 @@ struct VoiceCleanupSheet: View {
     return VStack(alignment: .leading, spacing: 10) {
       HStack {
         if edits[id] != nil {
-          Toggle("Use edit", isOn: Binding(get: { !skipped.contains(id) }, set: { use in
-            if use { skipped.remove(id) } else { skipped.insert(id) }
+          Toggle("Use edit", isOn: Binding(get: { !isSkipped(id) }, set: { use in
+            held.remove(id)
+            if use { manualSkips.remove(id) } else { manualSkips.insert(id) }
             message = ""
           })).toggleStyle(.checkbox)
         } else { Label("Your call", systemImage: "pencil") }
@@ -318,11 +409,14 @@ struct VoiceCleanupSheet: View {
           .help(customized.isEmpty ? "Always keep a phrase" : "Finish custom edits before changing phrase preferences.")
           .menuStyle(.borderlessButton).fixedSize()
         if edits[id] == nil {
-          Button("Rewrite") { edits[id] = line.original }
+          Button(manualSkips.contains(id) ? "Undo skip" : "Keep this time") {
+            if !manualSkips.insert(id).inserted { manualSkips.remove(id) }
+          }
+          Button("Rewrite") { manualSkips.remove(id); edits[id] = line.original }
         } else {
           Button("Reset") {
             edits[id] = line.proposed == line.original ? nil : line.proposed
-            skipped.remove(id)
+            manualSkips.remove(id)
             customized.remove(id)
             held.remove(id)
             message = ""
@@ -335,7 +429,7 @@ struct VoiceCleanupSheet: View {
           edits[id] = value
           customized.insert(id)
           held.remove(id)
-          skipped.remove(id)
+          manualSkips.remove(id)
           message = ""
         }), axis: .vertical).textFieldStyle(.plain).padding(10)
           .background(look.canvas, in: RoundedRectangle(cornerRadius: 7))
@@ -389,11 +483,28 @@ struct VoiceCleanupSheet: View {
   }
 
   var body: some View {
-    if plan.lines.isEmpty {
+    if !suggestions.isEmpty {
+      TellSuggestions(phrases: suggestions, look: look, accept: { phrase in
+        m.highlightStyle.setKept(phrase, true)
+        if suggestions.count == 1 { dismiss() }
+        else { suggestions.removeAll { $0 == phrase } }
+      }, close: { dismiss() })
+    } else if plan.lines.isEmpty {
       summary
     } else {
       review
     }
+  }
+
+  private func finish() {
+    let changes = selected
+    guard m.session == plan.session, m.post.body.utf8.elementsEqual(plan.body.utf8),
+          changes.isEmpty || m.applyCleanup(plan, edits: changes) else {
+      message = "Couldn’t finish this review. Close this window and check the current draft."
+      return
+    }
+    suggestions = TellHistory().finish(plan, skipped: manualSkips, applied: changes)
+    if suggestions.isEmpty { dismiss() }
   }
 
   private var review: some View {
@@ -421,10 +532,12 @@ struct VoiceCleanupSheet: View {
             Button("Check with Decider") { checking = true }.disabled(selected.isEmpty)
               .help("Check selected changes on this Mac. Set aside edits that might change the meaning.")
           }
-          Button(skipped.isEmpty ? "Apply all edits" : "Apply selected") {
-            if m.applyCleanup(plan, edits: selected) { dismiss() }
-            else { message = "Couldn’t apply these edits. Close this window and check the current draft." }
-          }.buttonStyle(.foldPrimary).disabled(selected.isEmpty)
+          if selected.isEmpty && !manualSkips.isEmpty {
+            Button("Done", action: finish).buttonStyle(.foldPrimary)
+          } else {
+            Button(manualSkips.isEmpty && held.isEmpty ? "Apply all edits" : "Apply selected", action: finish)
+              .buttonStyle(.foldPrimary).disabled(selected.isEmpty)
+          }
         }
       }
     }.padding(22).buttonStyle(.foldSecondary).tint(look.accent)
@@ -446,8 +559,7 @@ struct VoiceCleanupSheet: View {
             checked += 1
           }
           try Task.checkCancellation()
-          held = rejected
-          skipped.formUnion(rejected)
+          held.formUnion(rejected)
           message = "Decider checked \(checked) on this Mac. Set aside \(held.count)."
         } catch {
           message = "Decider couldn’t finish. Your selections are unchanged."

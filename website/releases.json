@@ -1,4 +1,9 @@
 [
+  ["0.9.7", "2026-12-30", "Fold learns which phrases you keep", [
+    "Keep the same phrase in three completed AI tells reviews and Fold asks if you want to add it to Always keep. Choose Not now to start the count over.",
+    "Uncheck Use edit or choose Keep this time when a line has no suggested rewrite. Click Apply selected or Done to finish. Repeats count once per review. Canceled reviews and Decider skips don’t count.",
+    "Your choices stay on this Mac. To bring a phrase back, open Settings → Highlights → Manage phrases → Always keep and choose Check again."
+  ], "always-keep", ["always-keep", "ai-tells", "highlight-rules"]],
   ["0.9.6", "2026-12-30", "Choose which AI tells Fold flags", [
     "Open Settings → Highlights → Manage phrases. Matches from your current post come first. Switch off any phrase you want to keep, or turn it back on in Always keep.",
     "Add a word or phrase in My phrases. Fold flags it in the editor, sidebar and Remove AI writing review. You decide how to rewrite it. Your choices apply across sites on this Mac.",

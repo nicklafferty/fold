@@ -246,6 +246,11 @@
   },
   {
     "flow" : "Write and revise",
+    "id" : "voice-keep",
+    "title" : "Suggest keeping a frequently skipped phrase"
+  },
+  {
+    "flow" : "Write and revise",
     "id" : "voice-clean",
     "title" : "No AI tells"
   },
