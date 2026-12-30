@@ -1,4 +1,8 @@
 [
+  ["0.9.1", "2026-12-30", "Activate Fold once and write offline", [
+    "New users can buy Fold for Mac for $29 USD once. Save the code on your Stripe confirmation page and paste it into Fold. The browser editor stays free.",
+    "Updating a Mac with an existing Fold site or local writing setup preserves access. Fold verifies new license codes offline."
+  ], "activate-fold", ["activate-fold", "install-fold", "social-posts"]],
   ["0.9.0", "2026-12-30", "Turn one article into a week of social posts", [
     "Open Social posts with ⌘K. A five-part flywheel tracks each article from draft to publication and sharing. Start with four editable drafts for X and LinkedIn, preview a chart or ask for a new angle.",
     "Connect Buffer during optional setup or from any article. Choose a channel, schedule a time, take the next queue slot or publish now. Each post needs your confirmation.",

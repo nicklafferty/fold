@@ -1,9 +1,29 @@
 import AppKit
+import CryptoKit
 import SwiftUI
 import Foundation
 import Synchronization
 
 @main struct Drafts {
+  static func checkLicense() throws {
+    let name = UUID().uuidString
+    let d = UserDefaults(suiteName: name)!
+    defer { d.removePersistentDomain(forName: name) }
+    precondition(!FoldLicense.unlocked(d))
+    d.set("added later", forKey: "fold.lastSite")
+    precondition(!FoldLicense.unlocked(d))
+    d.removePersistentDomain(forName: name)
+    d.set("previous install", forKey: "fold.lastSite")
+    precondition(FoldLicense.unlocked(d))
+    let signer = Curve25519.Signing.PrivateKey()
+    let message = "FOLD1." + String(repeating: "A", count: 43)
+    let sig = try signer.signature(for: Data(message.utf8)).base64EncodedString()
+      .replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
+    let code = message + "." + sig
+    precondition(FoldLicense.valid(code, key: signer.publicKey.rawRepresentation))
+    precondition(!FoldLicense.valid(code) && !FoldLicense.valid("") && !FoldLicense.valid("FOLD1.bad"))
+    print("License verification, first run and existing installs passed")
+  }
   @MainActor static func checkHighlights() {
     let sample = "Holly emailed Kelly and Emily. Quickly, Molly read Holly’s reply carefully."
     let adverbs = (Analysis(sample).marks[.adverb] ?? []).map { (sample as NSString).substring(with: $0) }
@@ -51,6 +71,7 @@ import Synchronization
     }
     checkHighlights()
     try await SocialTests.run()
+    try checkLicense()
     await checkProviderCatalog()
     checkComparisonSelection()
     try await LocalReviewTests.run()

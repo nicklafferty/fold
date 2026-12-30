@@ -393,6 +393,11 @@ set('search-console', 'Search Console', {
   'Lost clicks': line('How marketers use AI', '820 → 410 clicks') + line('Change', '410 fewer clicks') + line('Impressions', '28,650') + line('CTR', '1.4%'),
   'Low CTR': line('Building internal links', '12 clicks from 1,200 impressions') + writing('Review the page title and description.'),
 })
+set('activate-fold', 'Activate Fold', {
+  License: '<p>One-time purchase · $29 USD</p><button data-step="1">Try a sample license</button>',
+  Activate: '<p>FOLD1.•••••••• · Example only</p><button data-step="2">Activate example</button>',
+  Ready: '<strong>Ready to write offline</strong><p>On a new Mac, continue to setup.</p><button data-step="0">Try again</button>',
+})
 set('social-posts', 'Social posts', {
   Drafts: '<div class="sample-row"><strong>◕ 4/5 · Share on social</strong><span>X · Sample draft</span></div><label>Edit the finding<textarea rows="3" data-social-copy>37 of the 40 marketers I surveyed built tools with AI. What did you build?</textarea></label><button data-step="1">Try a sample queue</button>',
   Queue: '<strong>Next available · X</strong><p data-social-result></p><button data-step="2">Simulate publishing</button>',

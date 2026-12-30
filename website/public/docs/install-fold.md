@@ -12,7 +12,7 @@ Fold is a Markdown editor for Apple silicon Macs running macOS 26 or later.
 ## How it works
 
 1. Download Fold.zip from writewithfold.com and open the ZIP.
-2. Drag Fold.app into Applications and open it. Choose Get Started.
+2. Drag Fold.app into Applications and open it. On a new installation, paste your license code from checkout, click Activate and choose Get Started.
 3. Choose Start writing without GitHub for a blank draft, or connect a project to edit existing posts.
 4. On Optional tools, choose Connect beside Share with Buffer or skip it. Open Social posts with ⌘K to connect later.
 5. Fold checks writewithfold.com/version.txt once a day without sending drafts or repository details. When you see a colored dot by the site name, open the site switcher at the top of the sidebar. Press ⌘B if the sidebar is hidden.

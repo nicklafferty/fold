@@ -518,6 +518,7 @@ struct Desk: View {
 }
 
 @main struct Fold: App {
+  @State private var unlocked = FoldLicense.unlocked()
   @StateObject var model = Model()
   @State private var update: String?
   @State private var installing = false
@@ -570,6 +571,9 @@ struct Desk: View {
   }
   var body: some Scene {
     Window("Fold", id: "folio") {
+      if !unlocked {
+        ActivateFold(look: iconTheme) { unlocked = true }
+      } else {
       Desk(m: model, update: staged?.version ?? update, installing: installing, ready: staged != nil,
         install: install, restart: restart).buttonStyle(.foldSecondary).onAppear { model.start() }
         .alert("Restart to update Fold?", isPresented: $confirmRestart) {
@@ -611,8 +615,9 @@ struct Desk: View {
           model.voiceWriter.flush()
         }
         .onDisappear { model.save(true) }
+      }
     }.defaultSize(width: 1220, height: 830).commands {
-      SiteCommands(m: model)
+      if unlocked { SiteCommands(m: model) }
       CommandGroup(after: .appInfo) {
         if let staged {
           Button("Restart to Install Fold \(staged.version)…") { confirmRestart = true }
@@ -628,7 +633,7 @@ struct Desk: View {
             || model.showSettings)
         Button("Add New Website…") { model.setup() }.keyboardShortcut(
           "o", modifiers: [.command, .shift]
-        ).disabled(model.busy || model.onboarding || model.showSettings)
+        ).disabled(!unlocked || model.busy || model.onboarding || model.showSettings)
       }
       CommandGroup(after: .toolbar) {
         Button("Site maintenance…") { model.perform(.maintenance) }.disabled(!model.canSwitchSite || model.posts.isEmpty)
@@ -647,7 +652,7 @@ struct Desk: View {
           model.settingsTab = .highlights
           model.showSettings = true
         }.keyboardShortcut(
-          ",", modifiers: .command)
+          ",", modifiers: .command).disabled(!unlocked)
       }
       CommandGroup(replacing: .printItem) {
         Button("Push to GitHub…") { model.perform(.push) }
@@ -659,7 +664,7 @@ struct Desk: View {
           .keyboardShortcut("r").disabled(model.site.offline || model.site == .empty || !model.canSwitchSite)
         Button("Build Voice Profile…") { model.setup(profile: true) }
           .disabled(model.posts.isEmpty || !model.canSwitchSite)
-        Button("Save Revision") { model.save(true) }.keyboardShortcut("s")
+        Button("Save Revision") { model.save(true) }.disabled(!unlocked).keyboardShortcut("s")
       }
     }
   }
