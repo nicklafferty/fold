@@ -1,9 +1,34 @@
 {
-  "name":"fold-license",
-  "main":"worker.mjs",
-  "compatibility_date":"2026-12-30",
-  "workers_dev":false,
-  "preview_urls":false,
-  "routes":[{"pattern":"license.writewithfold.com","custom_domain":true}],
-  "observability":{"enabled":true,"logs":{"invocation_logs":false},"traces":{"enabled":true,"head_sampling_rate":0}}
+  "name": "fold-license",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-30",
+  "workers_dev": false,
+  "preview_urls": false,
+  "send_email": [
+    {
+      "name": "EMAIL",
+      "allowed_sender_addresses": ["license@mail.writewithfold.com"],
+    },
+  ],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "fold-license-delivery",
+      "database_id": "266a76cf-25bc-491c-b701-2853572a9572",
+    },
+  ],
+  "triggers": { "crons": ["* * * * *"] },
+  "ratelimits": [
+    {
+      "name": "RECOVERY",
+      "namespace_id": "90201",
+      "simple": { "limit": 5, "period": 60 },
+    },
+  ],
+  "routes": [{ "pattern": "license.writewithfold.com", "custom_domain": true }],
+  "observability": {
+    "enabled": true,
+    "logs": { "invocation_logs": false },
+    "traces": { "enabled": true, "head_sampling_rate": 0 },
+  },
 }
