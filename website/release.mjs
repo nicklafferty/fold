@@ -23,7 +23,7 @@ function gallery(v, shots) {
   if (v.localeCompare('0.6.4','en',{numeric:true}) < 0 || shots === 'no-ui') return ''
   if (shots === 'updates') return manualUpdate
   if (shots === 'one-click') return oneClick
-  if (shots === 'browse-library' || shots === 'ai-tells' || shots === 'activate-fold' || shots === 'social-posts' || shots === 'rewrite-post' || shots === 'editor-tabs' || shots === 'search-console' || shots === 'site-maintenance' || shots === 'maintenance-chat') return scenes[shots]
+  if (shots === 'highlight-rules' || shots === 'browse-library' || shots === 'ai-tells' || shots === 'activate-fold' || shots === 'social-posts' || shots === 'rewrite-post' || shots === 'editor-tabs' || shots === 'search-console' || shots === 'site-maintenance' || shots === 'maintenance-chat') return scenes[shots]
   if (shots === 'restart') return scenes['install-fold']
   if (shots === 'insert-embed') return scenes.commands
   if (shots === 'embeds') return scenes['preview-embeds']

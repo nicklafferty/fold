@@ -148,10 +148,15 @@ actor TellIndex {
     let help: String
   }
   private var cache = [String: (body: String, summary: Summary)]()
-  private var previousKept: Set<String>?
+  private var previousKept, previousCustom: Set<String>?
 
-  func scan(posts: [Post], site: Site, store: Store, dirty: Set<String>, kept: Set<String>?) throws -> [String: TellIndex.Summary] {
-    if kept != previousKept { cache.removeAll(); previousKept = kept }
+  func scan(posts: [Post], site: Site, store: Store, dirty: Set<String>, kept: Set<String>?, custom: Set<String>? = nil) throws -> [String: TellIndex.Summary] {
+    if kept != previousKept || custom != previousCustom {
+      cache.removeAll()
+      previousKept = kept
+      previousCustom = custom
+    }
+    let matcher = VoiceCleanup.customMatcher(custom)
     var summaries = [String: TellIndex.Summary]()
     for post in posts {
       try Task.checkCancellation()
@@ -160,7 +165,7 @@ actor TellIndex {
         body = Post(post.path, draft.text).body
       }
       if cache[post.path]?.body.utf8.elementsEqual(body.utf8) != true {
-        let hits = VoiceCleanup.filtered(VoiceCleanup.scan(body), in: body, keeping: kept)
+        let hits = VoiceCleanup.filtered(VoiceCleanup.scan(body, custom: matcher), in: body, keeping: kept)
         cache[post.path] = (body, Self.summarize(hits, in: body))
       }
       summaries[post.path] = cache[post.path]?.summary
@@ -242,12 +247,12 @@ struct LibraryList: View, Equatable {
     let site: Site
     let version, saved: Int
     let dirty: Set<String>
-    let kept: Set<String>?
+    let kept, custom: Set<String>?
     let enabled: Bool
   }
   private var scanKey: ScanKey {
     ScanKey(site: inputs.site, version: inputs.version, saved: inputs.saved, dirty: inputs.dirty,
-      kept: inputs.style.keptPhrases, enabled: scanTells && inputs.style.shows(.tells))
+      kept: inputs.style.keptPhrases, custom: inputs.style.customPhrases, enabled: scanTells && inputs.style.shows(.tells))
   }
   @State private var collapsed = Set<String>()
   @State private var groups: [LibraryGroup] = []
@@ -417,7 +422,7 @@ struct LibraryList: View, Equatable {
       let key = scanKey
       guard key.enabled else { tellSummaries = [:]; ranked = false; return }
       guard let summaries = try? await tellIndex.scan(posts: m.posts, site: key.site, store: m.store,
-        dirty: key.dirty, kept: key.kept), !Task.isCancelled else { return }
+        dirty: key.dirty, kept: key.kept, custom: key.custom), !Task.isCancelled else { return }
       if summaries != tellSummaries { tellSummaries = summaries }
     }
     .onChange(of: m.site) { old, _ in

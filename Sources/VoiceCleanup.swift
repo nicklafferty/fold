@@ -83,10 +83,31 @@ struct VoiceCleanup: Identifiable, Sendable {
     return hits.filter { !kept.contains(phrase(text.substring(with: $0.range))) }
   }
 
-  static func scan(_ body: String) -> [Hit] {
+  // A named possessive already answers "which source?" for this particular cue.
+  private static let namedSource = try! NSRegularExpression(
+    pattern: #"\b\p{Lu}[\p{L}\p{M}\d.-]*['’]s[ \t]+\z"#)
+
+  static let commonPhrases = (Array(plain.keys) + [
+    "research shows", "research suggests", "studies show", "experts agree",
+    "game-changer", "a testament to", "actionable insights", "in conclusion,",
+    "at the end of the day,", "it's worth noting that", "here's the kicker",
+  ]).sorted()
+
+  // Compile once per library pass. User input is literal, even for C++ or a.b.
+  static func customMatcher(_ phrases: Set<String>?) -> NSRegularExpression? {
+    guard let phrases, !phrases.isEmpty else { return nil }
+    let options = phrases.filter { !$0.isEmpty }.sorted { $0.count > $1.count }.map {
+      NSRegularExpression.escapedPattern(for: $0).replacingOccurrences(of: "'", with: "['’]")
+    }
+    guard !options.isEmpty else { return nil }
+    let custom = #"(?<!\w)(?:"# + options.joined(separator: "|") + #")(?!\w)"#
+    return try? NSRegularExpression(pattern: "(" + custom + ")|" + matcher.pattern, options: matcher.options)
+  }
+
+  static func scan(_ body: String, custom: NSRegularExpression? = nil) -> [Hit] {
     let text = body as NSString
     let full = NSRange(location: 0, length: text.length)
-    let matches = matcher.matches(in: body, range: full)
+    let matches = (custom ?? matcher).matches(in: body, range: full)
     guard !matches.isEmpty else { return [] }
     var skip = protected.matches(in: body, range: full).map(\.range)
     var open: (String, Int)?
@@ -108,17 +129,26 @@ struct VoiceCleanup: Identifiable, Sendable {
       while cursor < skip.count && NSMaxRange(skip[cursor]) <= range.location { cursor += 1 }
       guard cursor == skip.count || skip[cursor].location >= NSMaxRange(range),
             Range(range, in: body) != nil else { return nil }
-      if match.range(at: 1).location != NSNotFound {
+      let offset = custom == nil ? 0 : 1
+      if custom != nil && match.range(at: 1).location != NSNotFound {
+        return Hit(range: range, replacement: nil, why: "You added this phrase to your AI tells.")
+      }
+      if match.range(at: offset + 1).location != NSNotFound {
         return Hit(range: range, replacement: "", why: "Start with the point.")
       }
-      if match.range(at: 2).location != NSNotFound {
+      if match.range(at: offset + 2).location != NSNotFound {
         let original = text.substring(with: range)
         guard original != original.uppercased(),
               let simple = plain[original.lowercased().replacingOccurrences(of: "’", with: "'")] else { return nil }
         return Hit(range: range, replacement: original.first?.isUppercase == true ? capitalized(simple) : simple,
                    why: "Use simpler wording.")
       }
-      guard let index = notes.indices.first(where: { match.range(at: $0 + 3).location != NSNotFound }) else { return nil }
+      guard let index = notes.indices.first(where: { match.range(at: offset + $0 + 3).location != NSNotFound }) else { return nil }
+      if text.substring(with: range).lowercased().hasPrefix("research ") {
+        let length = min(100, range.location)
+        let prefix = NSRange(location: range.location - length, length: length)
+        if namedSource.firstMatch(in: body, range: prefix) != nil { return nil }
+      }
       return Hit(range: range, replacement: nil, why: notes[index].1)
     }
   }
@@ -338,8 +368,9 @@ struct VoiceCleanupSheet: View {
         }
       }
       VStack(alignment: .leading, spacing: 10) {
-        Text("Examples Fold checks for").font(.headline)
-        ForEach(Self.examples, id: \.0) { category, example in
+        let examples = Self.examples.filter { m.highlightStyle.keptPhrases?.contains(VoiceCleanup.phrase($0.1)) != true }
+        Text(examples.isEmpty ? "Manage phrases in Settings → Highlights" : "Examples Fold checks for").font(.headline)
+        ForEach(examples, id: \.0) { category, example in
           HStack {
             Text(category).foregroundStyle(look.subtle)
             Spacer()

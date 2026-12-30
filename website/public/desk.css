@@ -804,6 +804,16 @@ body .lab .popup :is(p, small) {
 .cleanup-demo mark {color: #17151b; background: var(--tells)}
 .cleanup-demo button {background: var(--focus); color: var(--page); padding: 10px 14px}
 .cleanup-demo button:hover {filter: brightness(.92)}
+.cleanup-demo button:disabled {opacity: .55; cursor: default}
+.cleanup-demo mark.kept {background: transparent; color: inherit}
+.phrase-choices {padding: 12px 18px; border-top: 1px solid var(--edge-ui)}
+.phrase-choices label {display: flex; align-items: center; gap: 9px; padding: 7px 0; font: 14px/1.4 system-ui; cursor: pointer}
+.phrase-choices input {accent-color: var(--focus); margin: 0; flex: none; width: 16px; height: 16px}
+.tell-story, .tell-sources {grid-column: 1 / -1}
+.tell-sources {border-block: 1px solid var(--edge); padding: 18px 0}
+.tell-sources summary {cursor: pointer; font-weight: 600}
+.tell-sources p {max-width: 76ch; margin: 14px 0 0}
+.tell-sources a {display: inline; text-decoration: underline; text-underline-offset: 3px}
 .pricing {
   grid-template-columns: 1fr auto;
   max-width: min(1050px, 92%);

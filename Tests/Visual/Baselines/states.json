@@ -756,6 +756,11 @@
   },
   {
     "flow" : "Configure writing",
+    "id" : "settings-tells",
+    "title" : "Manage AI tells"
+  },
+  {
+    "flow" : "Configure writing",
     "id" : "settings-beach",
     "title" : "Beach Umbrella"
   },

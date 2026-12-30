@@ -210,7 +210,7 @@ extension Model {
       if !mode.writing { navigate(.write) }
       let body = post.body
       let matches = analyzed.utf8.elementsEqual(body.utf8) ? stats.tells :
-        VoiceCleanup.filtered(VoiceCleanup.scan(body), in: body, keeping: highlightStyle.keptPhrases)
+        VoiceCleanup.filtered(VoiceCleanup.scan(body, custom: VoiceCleanup.customMatcher(highlightStyle.customPhrases)), in: body, keeping: highlightStyle.keptPhrases)
       cleanup = VoiceCleanup(session: session, body: body, hits: matches)
     case .polish:
       if selected != nil && save(true) { polishing = true }

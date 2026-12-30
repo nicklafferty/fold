@@ -62,6 +62,15 @@ import Synchronization
     style.colors = HighlightPalette.fold.colors
     style.save(defaults)
     precondition(HighlightStyle.load(defaults) == style && style.custom?[Mark.adverb.rawValue] == 0)
+    style.setCustom("buzz phrase", true)
+    style.setKept("research shows", true)
+    style.save(defaults)
+    precondition(HighlightStyle.load(defaults) == style)
+    style.setKept("buzz phrase", true)
+    style.setCustom("buzz phrase", false)
+    precondition(style.customPhrases == nil && style.keptPhrases == ["research shows"])
+    style.setKept("research shows", false)
+    precondition(style.keptPhrases == nil)
     style.colors = Array(HighlightPalette.beach.colors.prefix(4))
     style.custom = [1, 2, 3, 4]
     style.save(defaults)
@@ -86,7 +95,11 @@ import Synchronization
     func matches(_ posts: [Post], kept: Set<String>? = nil, dirty: Set<String> = []) async throws -> TellIndex.Summary? {
       try await index.scan(posts: posts, site: Site.all[0], store: scanStore, dirty: dirty, kept: kept)[samplePost.path]
     }
+    let custom = try await index.scan(posts: [samplePost], site: Site.all[0], store: scanStore,
+      dirty: [], kept: ["utilize"], custom: ["tools"])
+    precondition(custom[samplePost.path]?.count == 3 && custom[samplePost.path]?.help.contains("“tools”") == true)
     let initial = try await matches([samplePost])
+    precondition(initial?.help.contains("“tools”") == false)
     let filtered = try await matches([samplePost], kept: ["utilize"])
     let changedPost = try await matches([Post(samplePost.path, "We write.")])
     try scanStore.save(Draft(base: samplePost.text, text: "We utilize tools."), Site.all[0].folder + "/" + samplePost.path + ".json")
@@ -141,6 +154,19 @@ import Synchronization
       "We tried a holistic approach.", "We saved $50, underscoring the importance of planning."] {
       precondition(VoiceCleanup.scan(line).first?.replacement == nil && !VoiceCleanup.scan(line).isEmpty, line)
     }
+    for text in ["Profound’s research shows a shift.", "We saw that Profound's research suggests a shift."] {
+      precondition(VoiceCleanup.scan(text).isEmpty, text)
+    }
+    let cues = "Research shows a shift. Recent research suggests another."
+    precondition(VoiceCleanup.scan(cues).count == 2)
+    let personalText = "✨ Big Win. Big winners. C++ a.b axb. We utilize tools. `big win` [big win](/big-win)"
+    var check = Analysis(personalText, custom: ["big win", "c++", "a.b"])
+    precondition(check.tells.count == 4 && check.tells.last?.replacement == "use")
+    precondition(check.tells.first?.replacement == nil)
+    check.filterTells(in: personalText, keeping: ["big win"], custom: ["big win"])
+    precondition(check.tells.count == 1)
+    check.filterTells(in: personalText, keeping: nil, custom: ["big win"])
+    precondition(check.tells.count == 2)
     var personalized = voiceScan
     personalized.filterTells(in: sampleVoice, keeping: ["it's worth noting that", "utilize"])
     precondition(personalized.marks[.tells]?.count == 5)

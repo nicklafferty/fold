@@ -822,6 +822,7 @@ import WebKit
         812, 572)
 
     }
+    try await render("settings-tells", "Manage AI tells", TellPreferences(style: .constant(HighlightStyle()), look: .paper, current: ["research shows", "utilize"]), 510, 490, look: .paper)
     m.highlightStyle.colors = HighlightPalette.beach.colors
     try await render("settings-beach", "Beach Umbrella", WritingSettings.fixture(m,.highlights,""),812,572)
     m.highlightStyle.hidden.insert(Mark.filler.rawValue)

@@ -449,6 +449,14 @@ scenes['review-polish'] = `<div class="fold-ui review rail">
 <strong class="accent">Links from older posts · 1</strong><div class="field">☑　In our <u>survey of 40 marketers</u>, 37 build with AI.</div>
 </div><div class="bar"><span>Local rules ⌄</span><span class="primary">Apply 3 to drafts</span></div></div>`
 scenes['switch-sites'] = `<div class="fold-ui sites"><div>All sites <span>⌘0</span></div><div>nicklafferty/fold <span>⌘1</span></div><div>Field notes <span>⌘2</span></div><div class="accent">＋ Add new website</div></div>`
+set('highlight-rules', 'Manage phrases', {
+  'Common phrases': line('research shows', 'In this post') + line('utilize', 'In this post') +
+    writing('<mark>Research shows</mark> readers skim.<br>Profound’s research shows readers skim.'),
+  'My phrases': line('Add a phrase', 'move the needle') +
+    writing('Did the change <mark>move the needle</mark>?') + line('Your call', 'Rewrite'),
+  'Always keep': line('utilize', 'Check again') +
+    writing('We utilize 12 tools <mark>in order to</mark> publish each issue.'),
+})
 set('ai-tells', 'Remove AI tells', {
   Highlights: writing('<mark>It’s worth noting that</mark> we <mark>utilize</mark> 12 tools.'),
   Review: writing('<del>It’s worth noting that we utilize 12 tools.</del><br><ins>We use 12 tools.</ins>'),

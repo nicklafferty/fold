@@ -20,23 +20,29 @@ struct Analysis {
   var words = 0
   var marks: [Mark: [NSRange]] = [:]
   private var detected = [VoiceCleanup.Hit]()
+  private var customPhrases: Set<String>?
   var tells = [VoiceCleanup.Hit]()
-  mutating func filterTells(in body: String, keeping kept: Set<String>?) {
+  mutating func filterTells(in body: String, keeping kept: Set<String>?, custom: Set<String>? = nil) {
+    if custom != customPhrases {
+      customPhrases = custom
+      detected = VoiceCleanup.scan(body, custom: VoiceCleanup.customMatcher(custom))
+    }
     tells = VoiceCleanup.filtered(detected, in: body, keeping: kept)
     marks[.tells] = tells.map(\.range)
   }
   static let rules = Mark.allCases.map { $0.rule.map { try! NSRegularExpression(pattern: $0) } }
   static let ignore = try! NSRegularExpression(
     pattern: "(?ms)^```.*?^```[^\\n]*|^#+ [^\\n]*|`[^`\\n]*`|(?i:https?://|www\\.)[^\\s)]+|\\]\\(\\s*<?[^\\s)>]+|(?<![\\w:])(?:\\.{1,2})?/[^\\s)]+")
-  init(_ s: String) {
+  init(_ s: String, custom: Set<String>? = nil) {
     let ns = s as NSString
     let range = NSRange(location: 0, length: ns.length)
     let skip = Self.ignore.matches(in: s, range: range).map { $0.range }
     words = s.split(whereSeparator: { $0.isWhitespace }).count
     for mark in Mark.allCases {
       guard let rule = Self.rules[mark.rawValue] else {
-        detected = VoiceCleanup.scan(s)
-        filterTells(in: s, keeping: nil)
+        customPhrases = custom
+        detected = VoiceCleanup.scan(s, custom: VoiceCleanup.customMatcher(custom))
+        filterTells(in: s, keeping: nil, custom: custom)
         continue
       }
       var cursor = 0

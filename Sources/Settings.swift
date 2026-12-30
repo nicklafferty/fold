@@ -314,7 +314,10 @@ struct WritingSettings: View {
         case .shortcuts: ShortcutList(look: look, sites: m.sites, names: m.siteNames)
         case .appearance: AppearancePage(look: $look)
         case .highlights:
-          HighlightSettings(style: $m.highlightStyle, look: look)
+          HighlightSettings(style: $m.highlightStyle, look: look) {
+            let text = m.analyzed as NSString
+            return Set(m.stats.tells.map { VoiceCleanup.phrase(text.substring(with: $0.range)) })
+          }
         case .local:
           hint(
             "Find repeated ideas, check claims for missing evidence, or review a rewrite. Decider runs these checks on your Mac."

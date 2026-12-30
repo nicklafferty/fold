@@ -15,7 +15,7 @@ const escape = (s) =>
     .replaceAll('"', '&quot;')
 const inline = (s) =>
   escape(s)
-    .replace(/\[([^\]\n]+)\]\((https:\/\/(?:console\.cloud\.google\.com\/[a-zA-Z0-9./_-]+|publish\.buffer\.com\/settings\/api|license\.writewithfold\.com\/recover))\)/g, '<a href="$2">$1</a>')
+    .replace(/\[([^\]\n]+)\]\((https:\/\/(?:console\.cloud\.google\.com\/[a-zA-Z0-9./_-]+|publish\.buffer\.com\/settings\/api|license\.writewithfold\.com\/recover|pubmed\.ncbi\.nlm\.nih\.gov\/40601754\/|aclanthology\.org\/2025\.coling-main\.426\/|en\.wikipedia\.org\/wiki\/Wikipedia:Signs_of_AI_writing))\)/g, '<a href="$2">$1</a>')
     .replace(/`([^`]+)`/g, '<code>$1</code>')
     .replace(/(⇧?⌘(?:Return|[\w,.[\]]|[0-9]))/g, '<kbd>$1</kbd>')
 const sections = {

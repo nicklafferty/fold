@@ -25,6 +25,21 @@ struct HighlightStyle: Codable, Equatable {
   var hidden = Set<Int>()
   var custom: [Int]?
   var keptPhrases: Set<String>?
+  var customPhrases: Set<String>?
+
+  mutating func setKept(_ phrase: String, _ keep: Bool) {
+    var kept = keptPhrases ?? []
+    if keep { kept.insert(phrase) } else { kept.remove(phrase) }
+    keptPhrases = kept.isEmpty ? nil : kept
+  }
+
+  mutating func setCustom(_ phrase: String, _ add: Bool) {
+    var custom = customPhrases ?? []
+    if add { custom.insert(phrase) } else { custom.remove(phrase) }
+    customPhrases = custom.isEmpty ? nil : custom
+    setKept(phrase, false)
+  }
+
   static func load(_ defaults: UserDefaults = .standard) -> Self {
     guard let data = defaults.data(forKey: key),
       var style = try? JSONDecoder().decode(Self.self, from: data) else { return Self() }
@@ -77,13 +92,18 @@ struct HighlightStyle: Codable, Equatable {
 struct HighlightSettings: View {
   @Binding var style: HighlightStyle
   let look: Look
+  var postPhrases: () -> Set<String> = { [] }
+  @State private var current = Set<String>()
+  @State private var managing = false
   static let sample =
     "In conclusion, the draft was written in a rush, so I quickly cut a little bit of it to make it fit on one page."
   static let analysis = Analysis(sample)
   var preview: AttributedString {
     var text = AttributedString(Self.sample)
+    var sample = Self.analysis
+    sample.filterTells(in: Self.sample, keeping: style.keptPhrases, custom: style.customPhrases)
     for mark in Mark.allCases where style.shows(mark) {
-      for span in Self.analysis.marks[mark] ?? [] {
+      for span in sample.marks[mark] ?? [] {
         guard let range = Range(span, in: Self.sample), let r = Range(range, in: text) else {
           continue
         }
@@ -135,15 +155,12 @@ struct HighlightSettings: View {
         ForEach(Mark.allCases, id: \.self) { mark in
           HStack(spacing: 14) {
             Text(mark.name)
-            if mark == .tells, let kept = style.keptPhrases, !kept.isEmpty {
-              Menu("Always keep (\(kept.count))") {
-                ForEach(kept.sorted(), id: \.self) { phrase in
-                  Button("Check “\(phrase)” again") {
-                    style.keptPhrases?.remove(phrase)
-                    if style.keptPhrases?.isEmpty == true { style.keptPhrases = nil }
-                  }
-                }
-              }.foldMenu()
+            if mark == .tells {
+              Button("Manage phrases…") {
+                current = postPhrases()
+                managing = true
+              }.buttonStyle(.foldSecondary)
+                .sheet(isPresented: $managing) { TellPreferences(style: $style, look: look, current: current) }
             }
             if mark == .long { Text("25+ words").font(.callout).foregroundStyle(look.subtle) }
             Spacer()
@@ -165,5 +182,103 @@ struct HighlightSettings: View {
       }
       Spacer(minLength: 0)
     }
+  }
+}
+
+struct TellPreferences: View {
+  @Binding var style: HighlightStyle
+  let look: Look
+  @Environment(\.dismiss) private var dismiss
+  var current = Set<String>()
+  @State private var query = ""
+  @State private var tab = Tab.common
+  private enum Tab: String, CaseIterable {
+    case common = "Common phrases", custom = "My phrases", kept = "Always keep"
+  }
+
+  private var key: String { VoiceCleanup.phrase(query) }
+  private var rows: [String] {
+    let phrases: [String]
+    switch tab {
+    case .common: phrases = current.sorted() + VoiceCleanup.commonPhrases.filter { !current.contains($0) }
+    case .custom: phrases = (style.customPhrases ?? []).sorted()
+    case .kept: phrases = (style.keptPhrases ?? []).sorted()
+    }
+    return key.isEmpty ? phrases : phrases.filter { $0.contains(key) }
+  }
+  private var canAdd: Bool {
+    guard tab != .common, !key.isEmpty, key.count <= 120,
+          !key.contains(where: \.isNewline), !rows.contains(key) else { return false }
+    return tab == .kept || !VoiceCleanup.commonPhrases.contains(key)
+  }
+  private func add() {
+    guard canAdd else { return }
+    if tab == .kept { style.setKept(key, true) }
+    else { style.setCustom(key, true) }
+    query = ""
+  }
+  private func enabled(_ phrase: String) -> Binding<Bool> {
+    Binding(get: { style.keptPhrases?.contains(phrase) != true },
+            set: { style.setKept(phrase, !$0) })
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 14) {
+      HStack {
+        Text("AI tells").font(.title2.bold())
+        Spacer()
+        Button("Done") { dismiss() }.buttonStyle(.foldSecondary).keyboardShortcut(.cancelAction)
+      }
+      Picker("Phrases", selection: $tab) {
+        ForEach(Tab.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+      }.pickerStyle(.segmented).labelsHidden().onChange(of: tab) { query = "" }
+      Group {
+        switch tab {
+        case .common: Text("Turn off a phrase to always keep it. Fold skips named sources like “Profound’s research shows” automatically.")
+        case .custom: Text("Add a word or phrase to flag for review. You decide how to rewrite it.")
+        case .kept: Text("Fold skips these exact matches. Remove a phrase to let Fold check it again.")
+        }
+      }.foregroundStyle(look.subtle).frame(height: 40, alignment: .topLeading)
+      HStack {
+        TextField(tab == .common ? "Search common phrases" : "Type a phrase", text: $query)
+          .onSubmit { add() }
+        if tab != .common {
+          Button(tab == .custom ? "Add phrase" : "Always keep", action: add)
+            .buttonStyle(.foldPrimary).disabled(!canAdd)
+        }
+      }
+      ScrollView {
+        LazyVStack(alignment: .leading, spacing: 0) {
+          if rows.isEmpty {
+            Text(key.count > 120 ? "Use up to 120 characters." :
+              tab == .common ? "No results. Use My phrases to add a check or Always keep to skip a match." :
+              tab == .custom && VoiceCleanup.commonPhrases.contains(key) ? "Already in Common phrases." :
+              key.isEmpty ? "No phrases added yet." : "Press Return to add this phrase.")
+              .foregroundStyle(look.subtle).padding(12)
+          }
+          ForEach(rows, id: \.self) { phrase in
+            HStack {
+              Text(phrase)
+              Spacer()
+              if tab == .common && current.contains(phrase) {
+                Text("In this post").font(.caption).foregroundStyle(look.subtle)
+              }
+              if tab != .kept {
+                Toggle("Flag “\(phrase)”", isOn: enabled(phrase)).labelsHidden().toggleStyle(.switch).controlSize(.small)
+              }
+              if tab != .common {
+                Button(tab == .kept ? "Check again" : "Remove") {
+                  if tab == .kept { style.setKept(phrase, false) }
+                  else { style.setCustom(phrase, false) }
+                }.buttonStyle(.foldSecondary)
+              }
+            }.frame(minHeight: 42).padding(.horizontal, 12)
+            Divider()
+          }
+        }
+      }.background(look.rail, in: RoundedRectangle(cornerRadius: 10))
+      Text("Applies to all sites on this Mac. Capitalization doesn’t matter.")
+        .font(.callout).foregroundStyle(look.subtle)
+    }.padding(24).frame(width: 510, height: 490).foregroundStyle(look.text).background(look.canvas)
   }
 }

@@ -1,4 +1,9 @@
 [
+  ["0.9.6", "2026-12-30", "Choose which AI tells Fold flags", [
+    "Open Settings → Highlights → Manage phrases. Matches from your current post come first. Switch off any phrase you want to keep, or turn it back on in Always keep.",
+    "Add a word or phrase in My phrases. Fold flags it in the editor, sidebar and Remove AI writing review. You decide how to rewrite it. Your choices apply across sites on this Mac.",
+    "Fold still asks for a source when you write “research shows.” It skips “Profound’s research shows” because you’ve already named the source."
+  ], "highlight-rules", ["ai-tells", "highlight-rules", "highlights", "browse-library"]],
   ["0.9.5", "2026-12-30", "See which phrases Fold found", [
     "Hover over the AI tells count beside a post to see the first eight distinct phrases in reading order. A ×2 means the phrase appears twice.",
     "Open the post and choose Remove AI writing in ⌘K to review every match. Phrases you’ve marked Always keep stay out of the preview.",

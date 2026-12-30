@@ -178,8 +178,8 @@ enum Mode: String, CaseIterable {
   @Published var highlightStyle = HighlightStyle.load() {
     didSet {
       highlightStyle.save()
-      if oldValue.keptPhrases != highlightStyle.keptPhrases {
-        stats.filterTells(in: analyzed, keeping: highlightStyle.keptPhrases)
+      if oldValue.keptPhrases != highlightStyle.keptPhrases || oldValue.customPhrases != highlightStyle.customPhrases {
+        stats.filterTells(in: analyzed, keeping: highlightStyle.keptPhrases, custom: highlightStyle.customPhrases)
       }
     }
   }
@@ -472,7 +472,8 @@ enum Mode: String, CaseIterable {
   func analyze() {
     let body = post.body
     #if VISUAL_TESTS
-    stats = Analysis(body)
+    stats = Analysis(body, custom: highlightStyle.customPhrases)
+    stats.filterTells(in: body, keeping: highlightStyle.keptPhrases, custom: highlightStyle.customPhrases)
     analyzed = body
     #else
     if analyzing?.utf8.elementsEqual(body.utf8) == true { return }
@@ -480,13 +481,14 @@ enum Mode: String, CaseIterable {
     analyzing = nil
     guard !analyzed.utf8.elementsEqual(body.utf8) else { return }
     analyzing = body
+    let custom = highlightStyle.customPhrases
     analysisTask = Task { [weak self] in
-      let result = await Task.detached(priority:.userInitiated) { Analysis(body) }.value
+      let result = await Task.detached(priority:.userInitiated) { Analysis(body, custom: custom) }.value
       guard let self, !Task.isCancelled else { return }
       analyzing = nil
       guard post.body.utf8.elementsEqual(body.utf8) else { return }
       var filtered = result
-      filtered.filterTells(in: body, keeping: highlightStyle.keptPhrases)
+      filtered.filterTells(in: body, keeping: highlightStyle.keptPhrases, custom: highlightStyle.customPhrases)
       stats = filtered
       analyzed = body
     }
