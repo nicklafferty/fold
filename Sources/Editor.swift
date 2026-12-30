@@ -102,7 +102,7 @@ final class WritingLayoutManager: NSLayoutManager {
 }
 
 // AppKit still interprets keys, including custom bindings, selection and input methods.
-final class WritingView: NSTextView {
+class WritingView: NSTextView {
   private var markScroll: Task<Void, Never>?
   private var markHalo: CAShapeLayer?
   private var markSelection: NSRange?
@@ -209,6 +209,22 @@ final class WritingView: NSTextView {
       self.savedInk = nil
     }
   }
+  override func didChangeText() {
+    super.didChangeText()
+    // AppKit can paint the new glyphs before updating its cached insertion rect.
+    if !hasMarkedText(), selectedRange().length == 0 {
+      updateInsertionPointStateAndRestartTimer(true)
+    }
+  }
+
+  override func setNeedsDisplay(_ rect: NSRect) {
+    // Include the 1.5 pt end gap and 1.5 pt stroke when blinking or erasing
+    // the caret. AppKit can invalidate as little as one point.
+    var dirty = rect
+    if !dirty.isEmpty { dirty.size.width += 3 }
+    super.setNeedsDisplay(dirty)
+  }
+
   // AppKit includes paragraph spacing in the insertion rect. Keep the ink
   // within the font's line and leave the text layout and hit testing alone.
   func writingCaret(in rect: NSRect) -> NSRect {
@@ -300,7 +316,26 @@ final class WritingView: NSTextView {
     super.mouseDown(with: event)
     guard event.clickCount == 1, selectedRange().length == 0,
       let owner = (delegate as? Manuscript.Delegate)?.owner, !owner.source,
-      !owner.model.reviewMarks.isEmpty else { return }
+      owner.model.editor === self else { return }
+    let m = owner.model, location = selectedRange().location
+    if owner.highlight, owner.style.shows(.tells), let custom = owner.style.customPhrases, !custom.isEmpty,
+       let hit = owner.stats.tells.first(where: { NSLocationInRange(location, $0.range) }),
+       owner.analyzed.utf8.elementsEqual(string.utf8) {
+      let phrase = VoiceCleanup.phrase((string as NSString).substring(with: hit.range))
+      if custom.contains(phrase) {
+        let popover = NSPopover()
+        popover.behavior = .transient
+        popover.contentViewController = NSHostingController(rootView: CutHint(store: m.store, site: m.site,
+          phrase: phrase, style: owner.style) { [weak popover, weak m] in
+            popover?.close()
+            m?.perform(.cleanup)
+          })
+        let point = convert(event.locationInWindow, from: nil)
+        popover.show(relativeTo: NSRect(origin: point, size: NSSize(width: 1, height: 6)), of: self, preferredEdge: .minY)
+        return
+      }
+    }
+    guard !m.reviewMarks.isEmpty else { return }
     owner.model.inspectMark(at:selectedRange().location)
   }
   override func resignFirstResponder() -> Bool {

@@ -306,7 +306,7 @@ struct EvalSetup: View {
           }
         }
       }
-      Toggle("Blind comparison",isOn:$blind).toggleStyle(.switch).controlSize(.small)
+      Toggle("Blind comparison",isOn:$blind).toggleStyle(FoldToggle(isSwitch: true)).controlSize(.small)
       if board {
         Text(blind ? "Picks with model names hidden" : "Picks with model names visible").font(.headline)
         ScrollView { Scorecard(scores:blind ? scores.blind : scores.named,look:look) }

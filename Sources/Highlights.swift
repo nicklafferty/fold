@@ -176,7 +176,7 @@ struct HighlightSettings: View {
                     style.hidden.insert(mark.rawValue)
                   }
                 })
-            ).labelsHidden().toggleStyle(.switch).controlSize(.small)
+            ).toggleStyle(FoldToggle(isSwitch: true, iconOnly: true)).controlSize(.small)
           }.frame(height: 40)
           if mark != .tells { Divider() }
         }
@@ -237,9 +237,7 @@ struct TellPreferences: View {
           }
         Button("Done") { dismiss() }.buttonStyle(.foldSecondary).keyboardShortcut(.cancelAction)
       }
-      Picker("Phrases", selection: $tab) {
-        ForEach(Tab.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-      }.pickerStyle(.segmented).labelsHidden().onChange(of: tab) { query = "" }
+      FoldSegments("Phrases", selection: $tab, values: Tab.allCases) { $0.rawValue }.onChange(of: tab) { query = "" }
       Group {
         switch tab {
         case .common: Text("Turn off a phrase to always keep it. Fold skips named sources like “Profound’s research shows” automatically.")
@@ -272,7 +270,7 @@ struct TellPreferences: View {
                 Text("In this post").font(.caption).foregroundStyle(look.subtle)
               }
               if tab != .kept {
-                Toggle("Flag “\(phrase)”", isOn: enabled(phrase)).labelsHidden().toggleStyle(.switch).controlSize(.small)
+                Toggle("Flag “\(phrase)”", isOn: enabled(phrase)).toggleStyle(FoldToggle(isSwitch: true, iconOnly: true)).controlSize(.small)
               }
               if tab != .common {
                 Button(tab == .kept ? "Check again" : "Remove") {

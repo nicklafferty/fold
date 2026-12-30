@@ -102,6 +102,7 @@ set('commands', 'Command palette', {
     quote('⌕  Search commands, titles or URLs…') +
     line('Ask AI about this post', '↵') +
     line('Remove AI writing') +
+    line('What Fold has learned') +
     line('Review &amp; Polish') +
     line('What would I cut?') +
     line('Social posts') +
@@ -113,6 +114,7 @@ set('commands', 'Command palette', {
     writing('{{&lt; tweet user="davidsenra" id=&quot;2137652617824305626&quot; &gt;}}'),
   Insert: writing('The prompt came from this interview.<br><br>{{&lt; tweet user="davidsenra" id=&quot;2137652617824305626&quot; &gt;}}') + line('Editing', '⌘Z to undo'),
 })
+export const embedReleasePalette = scenes.commands.replace(line('What Fold has learned'), '')
 set('new-post', 'New post', {
   Title:
     quote(post) +
@@ -353,6 +355,15 @@ set('push-count', 'Local changes', {
   'All sites': line('First blog', '2') + line('Second blog', '1'),
   'First blog':
     line(post, 'Local') + line('Survey design', 'Local') + line('Push', '2'),
+})
+set('resolve-conflict', 'Review GitHub changes', {
+  Compare: line('GitHub') + writing('<del>' + original + '</del>') +
+    line('Your draft') + writing('<ins>' + edit + '</ins>') +
+    '<button data-step="1">Keep my draft</button> <button data-step="2">Use GitHub version</button>',
+  Draft: writing(edit) + line('Ready for review', 'Create pull request ⌘↩') +
+    '<button data-step="0">Compare again</button>',
+  GitHub: writing(original) + quote('After confirmation, the post leaves this request. Your draft text stays in revision history.') +
+    '<button data-step="0">Compare again</button>',
 })
 set('merge-refresh', 'After a merge', {
   'Pull request': line(post, '#42') + line('View &amp; Merge on GitHub', '↗'),

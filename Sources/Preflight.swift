@@ -331,7 +331,7 @@ struct PublishReview: View {
                         look.subtle)
                     }
                   }.frame(maxWidth: .infinity, alignment: .leading)
-                }.toggleStyle(.checkbox).padding(12)
+                }.toggleStyle(FoldToggle()).padding(12)
                   .background(look.canvas, in: RoundedRectangle(cornerRadius: 8))
               }
             }
@@ -433,7 +433,7 @@ struct PolishSheet: View {
                   PublishCheck.allCases.filter { !checks.contains($0) }.map(\.rawValue), forKey: key
                 )
               })
-          ).toggleStyle(.checkbox)
+          ).toggleStyle(FoldToggle())
         }
       }
       Divider()

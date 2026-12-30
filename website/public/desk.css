@@ -48,12 +48,21 @@ body .lab .lead h1 {
   letter-spacing: -0.01em;
   border-radius: 10px;
 }
-#get, .handoff > summary.cta {
-  --accent: #7053b0;
+:is(.start, .pricing) .cta {
   background: var(--accent);
   color: white;
 }
-#get:hover, .handoff > summary.cta:hover {background: #593c97}
+:is(.start, .pricing) .cta:is(:hover, :focus-visible) {
+  filter: brightness(.87);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 26%, transparent),
+              0 4px 18px color-mix(in srgb, var(--accent) 34%, transparent),
+              0 0 44px 4px color-mix(in srgb, var(--accent) 44%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(.start, .pricing) .cta {
+    transition: box-shadow 240ms ease-out, background-color 180ms ease, filter 180ms ease;
+  }
+}
 #get {scroll-margin-top: 100px}
 .handoff {display: none; padding: 0; border: 0; width: 100%}
 .handoff summary::-webkit-details-marker {display: none}
@@ -769,15 +778,31 @@ body .lab .popup :is(p, small) {
   text-align: center;
 }
 .benefit-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   display: grid;
   grid-template-columns: repeat(2, 1fr);
   gap: 32px 6%;
 }
-.benefit-list > div {
+.benefit-list a {
+  align-self: start;
+  margin-top: auto;
+  color: var(--accent);
+  font-weight: 550;
+  font-size: 15px;
+}
+.benefit-list p {margin: 8px 0 14px}
+.benefit-list > li {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.5;
   border-top: 1px solid var(--edge);
   padding-top: 20px;
 }
 .benefit-list h3 {
+  line-height: 1.25;
+  text-wrap: balance;
   margin: 0;
   font-size: 21px;
   letter-spacing: -.035em;
@@ -805,6 +830,35 @@ body .lab .popup :is(p, small) {
 .cleanup-demo button {background: var(--focus); color: var(--page); padding: 10px 14px}
 .cleanup-demo button:hover {filter: brightness(.92)}
 .cleanup-demo button:disabled {opacity: .55; cursor: default}
+
+/* Let the next action stand out without animating the toolbar or moving text. */
+:is(#desk .edit-cue button, #desk .lesson-body button.primary,
+    .lab .popup button.solid, .cleanup-demo .sample-actions button):enabled {
+  position: relative;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--focus) 28%, transparent),
+                0 0 24px 2px color-mix(in srgb, var(--focus) 55%, transparent);
+    opacity: .65;
+  }
+  &:is(:hover, :focus-visible)::after {opacity: 1}
+  &:active::after {opacity: .2}
+  @media (prefers-reduced-motion: no-preference) {
+    &::after {transition: opacity 160ms ease}
+    &:not(:hover, :focus-visible, :active)::after {
+      animation: demo-glow 2.8s ease-in-out infinite;
+    }
+  }
+}
+@keyframes demo-glow {
+  0%, 100% {opacity: .25}
+  50% {opacity: 1}
+}
 .cleanup-demo mark.kept {background: transparent; color: inherit}
 .phrase-choices {padding: 12px 18px; border-top: 1px solid var(--edge-ui)}
 .phrase-choices label {display: flex; align-items: center; gap: 9px; padding: 7px 0; font: 14px/1.4 system-ui; cursor: pointer}
@@ -979,4 +1033,40 @@ body .lab .popup :is(p, small) {
   #desk .status output {width: 100%}
   #desk .edit-cue button {margin-left: 10px; padding-inline: 7px}
   #desk .sample-row:has(strong) {flex-wrap: wrap; gap: 2px}
+}
+
+#voice-demo {
+  max-width: 1090px;
+  margin: clamp(40px,8vw,106px) auto;
+  padding: 0 5%;
+  color: var(--text);
+}
+#voice-demo h2 { font-size: clamp(39px,5.4vw,68px); letter-spacing: -.05em; }
+#voice-demo p { color: var(--muted); max-width: 620px; }
+#voice-demo .voice-sheet {
+  display:grid;
+  grid-template-columns: 1fr 1.8fr;
+  background: var(--bg);
+  border: 1px solid var(--edge);
+  border-radius: 20px;
+  overflow:hidden;
+  margin-top: 26px;
+  box-shadow: 0 15px 36px #28164809;
+}
+#voice-demo .voice-options { background: var(--wash); padding: 24px 18px; }
+#voice-demo button { display:flex; align-items:center; text-align:left; color:var(--text); padding:12px; gap:10px; }
+#voice-demo [data-edit] { width:100%; margin-top:6px; }
+#voice-demo [data-edit]::before { content:''; border:1px solid var(--muted); border-radius:5px; flex:0 0 17px; height:17px; text-align:center; }
+#voice-demo [aria-pressed=true] { background:var(--bg); }
+#voice-demo [aria-pressed=true]::before { content:'✓'; color:white; background:var(--accent); border-color:var(--accent); }
+#voice-demo .voice-copy { padding: 26px clamp(18px,4vw,42px) 14px; display:flex; flex-direction:column; }
+#voice-demo blockquote { margin: 0 0 18px; font: clamp(24px,2.6vw,32px)/1.35 Georgia,serif; letter-spacing:-.025em; min-height:5.4em; }
+#voice-demo .voice-status { display:flex; align-items:center; justify-content:space-between; color:var(--muted); font-size:13px; margin-top:auto; }
+#voice-demo button:disabled { opacity:.46; cursor:default; }
+#voice-demo .voice-options strong { display:block; margin:0 12px 12px; font-size:13px; color:var(--accent); }
+@media(max-width:720px) {
+  #voice-demo .voice-sheet { grid-template-columns:1fr; }
+  #voice-demo .voice-options { padding:16px; }
+  #voice-demo .voice-options strong { margin-bottom:6px; }
+  #voice-demo [data-edit] { margin:0; padding:9px 12px; }
 }

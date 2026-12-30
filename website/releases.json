@@ -1,4 +1,11 @@
 [
+  ["1.0.1", "2026-12-30", "Compare your draft with GitHub before you push", [
+    "If a post changed on GitHub, Fold opens a comparison in the pull request window. Review highlighted words or a line-by-line Git diff, then keep your draft or use the GitHub version. Your title and notes stay in place while you review.",
+    "Press ⌘P to review posts and ⌘Return to create the pull request when signed in with GitHub CLI. Refresh a site with ⌘R or the circular arrow at the bottom of the sidebar.",
+    "Try a voice comparison during setup. Open Your voice profile in ⌘K to learn from up to five posts, edit the style notes and test them on a paragraph with Write like me.",
+    "Buttons, switches, checkboxes and selected tabs now match Paper, Studio or Midnight throughout Fold, including Settings. The Dock icon follows your theme between launches on writable installations.",
+    "Fixed a typing issue that could leave the caret one character behind."
+  ], "resolve-conflict", ["resolve-conflict", "batch-push", "merge-refresh", "build-voice-profile", "local-writing", "themes", "install-fold"]],
   ["0.9.9", "2026-12-30", "See what Fold has learned from your edits", [
     "Fold now spots single words and short phrases you cut or rewrite across connected sites. Patterns appear after two editing sessions, even if the edits happened before this update.",
     "Open Settings → Highlights → Manage phrases → What Fold has learned. Expand a row to see the source posts. Fold separates direct edits from words that disappeared with a larger passage.",

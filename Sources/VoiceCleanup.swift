@@ -403,7 +403,7 @@ struct VoiceCleanupSheet: View {
             held.remove(id)
             if use { manualSkips.remove(id) } else { manualSkips.insert(id) }
             message = ""
-          })).toggleStyle(.checkbox)
+          })).toggleStyle(FoldToggle())
         } else { Label("Your call", systemImage: "pencil") }
         if held.contains(id) { Text("Decider suggests keeping the original").foregroundStyle(look.subtle) }
         Spacer()

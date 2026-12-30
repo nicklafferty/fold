@@ -1,5 +1,10 @@
 [
   {
+    "flow" : "Personal voice",
+    "id" : "personal-voice",
+    "title" : "Your voice profile"
+  },
+  {
     "flow" : "Connect a repository",
     "id" : "setup-start",
     "title" : "Welcome to Fold"
@@ -63,6 +68,16 @@
     "flow" : "Connect a repository",
     "id" : "setup-evals-demo",
     "title" : "Compare three named models"
+  },
+  {
+    "flow" : "Connect a repository",
+    "id" : "setup-archive",
+    "title" : "Pick your own writing"
+  },
+  {
+    "flow" : "Connect a repository",
+    "id" : "setup-try-voice",
+    "title" : "Test your voice"
   },
   {
     "flow" : "Connect a repository",
@@ -758,6 +773,21 @@
     "flow" : "Configure writing",
     "id" : "settings-shortcuts",
     "title" : "Keyboard shortcuts"
+  },
+  {
+    "flow" : "Configure writing",
+    "id" : "voice-controls-paper",
+    "title" : "Voice settings in Paper"
+  },
+  {
+    "flow" : "Configure writing",
+    "id" : "voice-controls-studio",
+    "title" : "Voice settings in Studio"
+  },
+  {
+    "flow" : "Configure writing",
+    "id" : "voice-controls-midnight",
+    "title" : "Voice settings in Midnight"
   },
   {
     "flow" : "Configure writing",

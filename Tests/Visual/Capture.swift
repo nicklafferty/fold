@@ -78,7 +78,7 @@ import WebKit
     defaults.set(engine, forKey: "folio.link.engine")
     defaults.set(Provider.codex.rawValue, forKey: "provider")
     let content = AnyView(
-      view.buttonStyle(.foldSecondary).defaultAppStorage(defaults).environment(
+      view.foldControls(look).defaultAppStorage(defaults).environment(
         \.colorScheme, look == .midnight ? .dark : .light
       ).frame(width: CGFloat(w), height: CGFloat(h)).background(look.canvas))
     let host = NSHostingView(rootView: content)
@@ -338,6 +338,9 @@ import WebKit
       try await render("voice-results", "Sample scores", VoiceStudio(m: m, page: 2), 850, 606)
       return
     }
+    flow = "Personal voice"
+    try await render("personal-voice", "Your voice profile", PersonalVoice(model: m, look: .midnight,
+      session: VoiceSession(token: m.session, body: p.body, quote: nil, testing: false)), 710, 560)
     flow = "Connect a repository"
     let options = FolderOption.detect(
       list.map(\.path) + ["docs/setup.md", "content/reviews/desk.md"])
@@ -348,6 +351,7 @@ import WebKit
       ("practice", "Practice Command K", 1), ("search-posts", "Explore the command palette", 1),
       ("edit-shortcut", "Practice Command K on a selection", 1), ("editing", "Try an inline edit in Split", 1),
       ("eval-shortcut", "Practice Command E", 1), ("evals-demo", "Compare three named models", 1),
+      ("archive", "Pick your own writing", 1), ("try-voice", "Test your voice", 1),
       ("providers", "See connected providers", 1), ("tools", "Optional tools", 1), ("ready", "Confirm before opening the editor", 1),
       ("suggested", "Open the suggested folder", 1), ("none", "Deselect all folders", 1), ("samples", "Choose writing samples", 2),
       ("filter", "Filter sample posts", 2), ("profile", "Review a local voice profile", 3),
@@ -355,12 +359,12 @@ import WebKit
     ] {
       let view = Onboarding(
         m: m, step: step, address: ["start","example","parent-folder","plain-folder"].contains(key) ? "" : site.remote, site: site, options: options,
-        folders: key == "none" ? [] : ["content/blog/"], posts: list, samples: samples,
-        search: key == "filter" ? "reader" : "", summary: profile, use: true, audience: .personal,
+        folders: key == "none" ? [] : ["content/blog/"], posts: list, samples: key == "archive" ? [] : samples,
+        search: key == "filter" ? "reader" : "", summary: key == "archive" ? "" : profile, use: true, audience: .personal,
         problem: key == "invalid"
           ? "Repository unavailable. Check the address and your GitHub access." : key == "plain-folder" ? "This folder isn’t a Git project. Choose a folder you cloned from GitHub or paste its GitHub URL." : "",
         goals: progress, projects: key == "parent-folder" ? [site.repo] : [], started: key != "start", showFolders: key != "suggested",
-        stage: ["edit-shortcut": .editing, "eval-shortcut": .evals, "practice": .practice, "search-posts": .practice, "editing": .editing, "evals-demo": .evals, "providers": .providers, "tools": .tools, "ready": .ready][key] ?? .folders,
+        stage: ["edit-shortcut": .editing, "eval-shortcut": .evals, "practice": .practice, "search-posts": .practice, "editing": .editing, "evals-demo": .evals, "archive": .archive, "try-voice": .tryVoice, "providers": .providers, "tools": .tools, "ready": .ready][key] ?? .folders,
         index: list.map { ArticleHit($0, site: site) }, framework: "Hugo", counts: list.map { $0.body.split(whereSeparator: \.isWhitespace).count })
       try await render("setup-" + key, title, view, step < 2 ? 1080 : 812, step < 2 ? 650 : 572)
     }
@@ -823,6 +827,10 @@ import WebKit
         "settings-" + String(describing: tab), tab.rawValue, WritingSettings.fixture(m, tab, ""),
         812, 572)
 
+    }
+    for theme in Look.allCases {
+      try await render("voice-controls-" + theme.rawValue.lowercased(), "Voice settings in " + theme.rawValue,
+        WritingSettings.fixture(m, .site, ""), 812, 572, look: theme)
     }
     try await render("settings-tells", "Manage AI tells", TellPreferences(style: .constant(HighlightStyle()), look: .paper, current: ["research shows", "utilize"]), 510, 490, look: .paper)
     let directExample = PhraseLearning.Example(site: "Field notes", path: "notes.md", direct: true)

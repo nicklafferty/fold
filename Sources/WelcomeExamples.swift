@@ -23,7 +23,7 @@ struct WelcomeExamples: View {
         .foregroundStyle(look.subtle)
       if eval {
         Toggle("Blind comparison", isOn: $blind)
-          .toggleStyle(.switch).controlSize(.small).font(.body)
+          .toggleStyle(FoldToggle(isSwitch: true)).controlSize(.small).font(.body)
           .help("Hide the model names until you pick a rewrite.")
           .onChange(of: blind) {
             selected = nil

@@ -273,6 +273,8 @@ import Synchronization
     print("Voice cleanup passed. \(longPost.utf16.count) UTF-16 units, \(totalHits) hits in \(startScan.duration(to: .now))")
     try await SocialTests.run()
     try checkLicense()
+    try checkPushConflict()
+    try checkDockIcon()
     await checkProviderCatalog()
     checkComparisonSelection()
     try await LocalReviewTests.run()
@@ -282,6 +284,7 @@ import Synchronization
     try! checkUpdateRestart()
     checkStreamingReply()
     try await checkEditUndo()
+    try await checkCaretPaint()
     try await checkProfileCache()
     try checkNewPosts()
     try await checkFirstRun()
@@ -755,6 +758,69 @@ import Synchronization
 }
 
 extension Drafts {
+  @MainActor static func checkPushConflict() throws {
+    let m = Model()
+    m.store = Store(root: PreviewWorkspace.temporary())
+    defer { try? FileManager.default.removeItem(at: m.store.root) }
+    let path = "content/blog/review.md", old = Post(path, "Old")
+    let key = m.site.folder + "/" + path + ".json"
+    m.posts = [old]
+    m.dirty.insert(path)
+    try m.store.save(Draft(base: old.text, text: "Mine"), key)
+    m.open(old)
+    let item = try m.pushItems()[0]
+    let latest = Post(path, "New")
+    _ = try m.resolvePushConflict(item, latest: latest, keepDraft: true)
+    let retry = try m.pushItems()[0]
+    precondition(!retry.conflict && retry.draft.base == "New" && retry.post.text == "Mine")
+    precondition(m.selected?.text == "New" && m.draft.text == "Mine")
+    do {
+      _ = try m.resolvePushConflict(item, latest: latest, keepDraft: false)
+      fatalError("Stale comparison replaced draft")
+    } catch is Failure {}
+    _ = try m.resolvePushConflict(retry, latest: Post(path, "Newest"), keepDraft: false)
+    let history = try m.store.history()
+    precondition(history.contains { $0.before == "Mine" && $0.after == "Newest" })
+    precondition(m.dirty.isEmpty && m.draft.text == "Newest" && m.unpushed[m.site]?.isEmpty == true)
+    print("Push conflict resolution, stale comparison and recovery passed")
+  }
+
+  @MainActor static func checkDockIcon() throws {
+    let key = UUID().uuidString
+    let prefs = UserDefaults(suiteName: key)!
+    let app = FileManager.default.temporaryDirectory.appendingPathComponent(key + ".app")
+    try FileManager.default.createDirectory(at: app, withIntermediateDirectories: false)
+    defer {
+      prefs.removePersistentDomain(forName: key)
+      try? FileManager.default.removeItem(at: app)
+    }
+    let file = app.appendingPathComponent("Icon\r")
+    func iconData() -> Data? { try? Data(contentsOf: file.appendingPathComponent("..namedfork/rsrc")) }
+    func apply(_ theme: FoldIcon) {
+      let image = theme == .midnight ? nil : NSImage(cgImage: theme.image(128), size: .init(width: 128, height: 128))
+      theme.persist(image, at: app, defaults: prefs)
+    }
+    apply(.paper)
+    let paper = iconData()
+    precondition(paper != nil)
+    apply(.paper)
+    precondition(iconData() == paper)
+    apply(.studio)
+    precondition(iconData() != nil && iconData() != paper)
+    apply(.midnight)
+    precondition(!FileManager.default.fileExists(atPath: file.path))
+    apply(.studio)
+    try FileManager.default.removeItem(at: app)
+    try FileManager.default.createDirectory(at: app, withIntermediateDirectories: false)
+    apply(.studio)
+    precondition(iconData() != nil)
+    let custom = NSImage(cgImage: FoldIcon.paper.image(64), size: .init(width: 64, height: 64))
+    precondition(NSWorkspace.shared.setIcon(custom, forFile: app.path, options: []))
+    let manual = iconData()
+    apply(.midnight)
+    precondition(manual != nil && iconData() == manual)
+    print("Dock icon themes, relaunch, app replacement and manual icons passed")
+  }
   @MainActor static func checkArtwork() throws {
     let model = Model()
     model.store = Store(root: PreviewWorkspace.temporary())
@@ -1365,6 +1431,56 @@ extension Drafts {
     chat.receive("\nB", from: done)
     chat.finish(done)
     precondition(chat.turns[3].complete && chat.turns[3].answer == "A\n\nB" && chat.active == nil)
+  }
+
+  @MainActor static func checkCaretPaint() async throws {
+    final class TestWindow: NSWindow {
+      override var isKeyWindow: Bool { true }
+      override var canBecomeKey: Bool { true }
+    }
+    final class Probe: WritingView {
+      override var shouldDrawInsertionPoint: Bool { true }
+      var drawnX: CGFloat?
+      override func drawInsertionPoint(in rect: NSRect, color: NSColor, turnedOn flag: Bool) {
+        if flag, drawnX == nil { drawnX = rect.minX }
+        super.drawInsertionPoint(in: rect, color: color, turnedOn: flag)
+      }
+    }
+    let window = TestWindow(contentRect: NSMakeRect(-5000, 10, 680, 400),
+                            styleMask: .borderless, backing: .buffered, defer: false)
+    window.alphaValue = 0
+    let scroll = Probe.scrollableTextView()
+    let view = scroll.documentView as! Probe
+    view.textContainer?.replaceLayoutManager(WritingLayoutManager())
+    view.wantsLayer = true
+    view.isRichText = false
+    window.contentView = scroll
+    window.orderBack(nil)
+    defer { window.orderOut(nil) }
+    window.makeFirstResponder(view)
+    for look in Look.allCases {
+      view.font = look.font
+      view.string = "I write"
+      view.setSelectedRange(NSRange(location: 7, length: 0))
+      try await Task.sleep(for: .milliseconds(60))
+      for letter in " about Fold" {
+        view.drawnX = nil
+        let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+          timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+          context: nil, characters: String(letter), charactersIgnoringModifiers: String(letter),
+          isARepeat: false, keyCode: 0)!
+        view.keyDown(with: event)
+        // Observe the first automatic paint. A later blink can mask a stale frame.
+        for _ in 0..<50 where view.drawnX == nil {
+          try await Task.sleep(for: .milliseconds(5))
+        }
+        precondition(view.string.last == letter && view.selectedRange().location == view.string.utf16.count)
+        let screen = view.firstRect(forCharacterRange: view.selectedRange(), actualRange: nil)
+        let expected = view.convert(window.convertFromScreen(screen), from: nil).minX
+        precondition(abs((view.drawnX ?? -100) - expected) < 1.5, "Caret trailed the last letter in \(look) at \(letter): \(String(describing: view.drawnX)) vs \(expected)")
+      }
+    }
+    print("First-frame caret position passed in every theme")
   }
 
   @MainActor static func checkEditUndo() async throws {

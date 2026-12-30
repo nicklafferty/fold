@@ -205,9 +205,7 @@ struct ArtworkPanel: View {
       HStack {
         Text("Post images").font(.title2.bold())
         Spacer()
-        Picker("Image", selection: $kind) {
-          ForEach(ArtKind.allCases) { k in Text(k == .hero ? "Hero" : "Social / OG").tag(k) }
-        }.labelsHidden().pickerStyle(.segmented).fixedSize().disabled(result != nil)
+        FoldSegments("Image", selection: $kind, values: ArtKind.allCases) { $0 == .hero ? "Hero" : "Social / OG" }.fixedSize().disabled(result != nil)
       }
       ZStack {
         RoundedRectangle(cornerRadius: 10).fill(look.rail)

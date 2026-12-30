@@ -4,13 +4,16 @@ import WebKit
 enum DeskAction: String, CaseIterable {
   case chat = "Ask AI about this post"
   case cleanup = "Remove AI writing"
+  case learnedPhrases = "What Fold has learned"
   case polish = "Review & Polish"
   case reviewCut = "What would I cut?"
   case distribute = "Social posts"
+  case personalVoice = "Your voice profile"
   case scorecard = "Model scorecard"
   case theme = "Change theme"
   case split = "Open Split"
   case write = "Open Write"
+  case writeLikeMe = "Write like me"
   case newPost = "New post"
   case source = "Edit Markdown source"
   case preview = "Preview post"
@@ -47,6 +50,9 @@ enum DeskAction: String, CaseIterable {
     case .embedTweet: return "quote.bubble"
     case .embedVideo: return "play.rectangle"
     case .embedPodcast: return "headphones"
+    case .personalVoice: return "waveform"
+    case .writeLikeMe: return "pencil.and.outline"
+    case .learnedPhrases: return "text.magnifyingglass"
     case .cleanup: return "eraser"
     case .polish: return "wand.and.stars"
     case .distribute: return "paperplane"
@@ -75,10 +81,13 @@ enum DeskAction: String, CaseIterable {
   }
   var hint: String {
     switch self {
+    case .personalVoice: return "personal insights learn archive export writing style vocabulary"
+    case .writeLikeMe: return "blind voice test rewrite personalized"
     case .docs: return "help documentation guides manual"
     case .searchConsole: return "gsc traffic google analytics oauth"
     case .maintenance: return "health what to fix bulk find replace links scheduled dates"
     case .cleanup: return "tells clean up voice humanize strip clichés highlights slop"
+    case .learnedPhrases: return "learning learned habits patterns my phrases repeated words ai tells cuts"
     case .polish: return "and ai tells filler checker internal links publish"
     case .distribute: return "content flywheel share twitter x linkedin buffer schedule chart repurpose analytics"
     case .push: return "publish pull request"
@@ -205,6 +214,24 @@ extension Model {
       if action == .scorecard { chat.requestedEvalSheet = .scorecard }
       assistant = true
       chat.focus = UUID()
+    case .personalVoice, .writeLikeMe:
+      guard !busy, selected != nil else { return }
+      var target: Quote?
+      if action == .writeLikeMe, let editor, mode.writing || mode == .source {
+        var range = editor.selectedRange()
+        if range.length == 0 && range.location <= editor.string.utf16.count {
+          range = (editor.string as NSString).paragraphRange(for: range)
+        }
+        if range.length > 0, let quote = Quote.selected(range, in: editor.string, post: post, source: mode == .source) {
+          let trimmed = quote.text.trimmingCharacters(in: .whitespacesAndNewlines)
+          if !trimmed.isEmpty {
+            let local = (quote.text as NSString).range(of: trimmed, options: .literal)
+            target = Quote(text: trimmed, range: NSRange(location: quote.range.location + local.location, length: local.length))
+          }
+        }
+      }
+      voiceSession = VoiceSession(token: session, body: post.body, quote: target, testing: action == .writeLikeMe)
+    case .learnedPhrases: showingLearnedPhrases = true
     case .cleanup:
       guard selected != nil, !busy, cleanup == nil else { return }
       if !mode.writing { navigate(.write) }

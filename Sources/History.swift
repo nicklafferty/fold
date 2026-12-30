@@ -84,9 +84,7 @@ private struct RevisionDetail: View {
   var body: some View {
     VStack(spacing: 0) {
       HStack(spacing: 12) {
-        Picker("Comparison", selection: $mode) {
-          ForEach(History.Mode.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-        }.labelsHidden().pickerStyle(.segmented).fixedSize()
+        FoldSegments("Comparison", selection: $mode, values: History.Mode.allCases) { $0.rawValue }.fixedSize()
         Spacer()
         if let diff, mode != .saved {
           let count = mode == .words ? diff.blocks.count : diff.hunks.count
@@ -106,7 +104,7 @@ private struct RevisionDetail: View {
             .frame(maxWidth: .infinity, alignment: .leading).padding(22)
         }
       } else if let diff {
-        comparison(diff)
+        RevisionComparison(diff: diff, mode: mode, change: change, look: look)
       } else { ProgressView().frame(maxWidth: .infinity, maxHeight: .infinity) }
       Divider()
       HStack {
@@ -147,7 +145,19 @@ private struct RevisionDetail: View {
     m.showingHistory = false
   }
 
-  private func comparison(_ diff: RevisionDiff) -> some View {
+}
+
+struct RevisionComparison: View {
+  let diff: RevisionDiff
+  let mode: History.Mode
+  let change: Int
+  let look: Look
+  var beforeLabel = "Before"
+  var afterLabel = "After"
+  private var green: Color { look.tone(0x176840, 0x176840, 0x80DEB0) }
+  private var red: Color { look.tone(0xA3283C, 0xA3283C, 0xFFA09A) }
+
+  var body: some View {
     ScrollViewReader { proxy in
       ScrollView {
         LazyVStack(alignment: .leading, spacing: 0) {
@@ -157,10 +167,10 @@ private struct RevisionDetail: View {
               let block = diff.blocks[i]
               VStack(alignment: .leading, spacing: 14) {
                 if diff.lines[block.range].contains(where: { $0.old != nil }) {
-                  passage("Before", block.oldTokens, red)
+                  passage(beforeLabel, block.oldTokens, red)
                 }
                 if diff.lines[block.range].contains(where: { $0.new != nil }) {
-                  passage("After", block.newTokens, green)
+                  passage(afterLabel, block.newTokens, green)
                 }
               }.padding(.horizontal, 22).padding(.vertical, 16).id("change-\(i)")
               Divider()

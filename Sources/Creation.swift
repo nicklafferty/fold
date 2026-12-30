@@ -204,9 +204,7 @@ struct NewPost: View {
         axis: .vertical
       ).lineLimit(2...3).textFieldStyle(.plain).font(.system(size: 15))
       Divider()
-      Picker("Content type", selection: $seed.kind) {
-        ForEach(FormatKind.allCases, id: \.self) { Text($0.rawValue) }
-      }.pickerStyle(.segmented).frame(maxWidth: .infinity, alignment: .leading)
+      FoldSegments("Content type", selection: $seed.kind, values: FormatKind.allCases) { $0.rawValue }.frame(maxWidth: .infinity, alignment: .leading)
       if m.site.growth {
         Picker("Byline", selection: $seed.author) {
           Text("Nick Lafferty").tag("nick")

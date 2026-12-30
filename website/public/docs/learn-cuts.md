@@ -12,7 +12,7 @@ What Fold has learned shows words and phrases you repeatedly cut or rewrite. If 
 ## How it works
 
 1. Edit as usual. Fold counts words and phrases up to six words long across your connected sites. Saving a post five times in one editing session counts once.
-2. Open Settings → Highlights → Manage phrases → What Fold has learned. Expand a row to see which sites and posts contributed. A direct edit means you removed or replaced those words together. A larger cut means the words disappeared with other text.
+2. With no text selected, press ⌘K, type “learned” and press Return. You can also open Settings → Highlights → Manage phrases → What Fold has learned. Expand a row to see which sites and posts contributed. A direct edit means you removed or replaced those words together. A larger cut means the words disappeared with other text.
 3. Emerging patterns start at two sessions. Frequent cuts start at three. Both need at least one direct edit. Check Only in larger cuts for weaker clues. You might have cut the paragraph for a different reason.
 4. Press ⌘K and choose Remove AI writing for a suggestion while you review a draft. Choose See all when more matches are available.
 5. Choose Add to My phrases to flag the wording across all sites on this Mac. You decide how to rewrite each match. Remove the check in Manage phrases → My phrases.

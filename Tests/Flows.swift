@@ -12,6 +12,25 @@ import SwiftUI
       steps += 1
       print("  ✓", name)
     }
+    do {
+      let sample = String(repeating: "We interviewed forty marketers. How many build tools? Thirty seven people build tools. ", count: 6)
+      let post = Post("story.md", sample)
+      let hidden = Post("private.md", "---\ndraft: true\n---\n" + sample)
+      let archive = VoiceNotes.candidates([post, hidden, Post("draft/story.md", sample)])
+      try check("Profile excludes marked drafts", archive.map(\.path) == ["story.md"])
+      let guide = try VoiceNotes.profile(archive)
+      try check("Profile measures recurring words without attaching the article", guide.contains("marketers") && !guide.contains(sample))
+      let ranked = VoiceNotes.relevant("Be brief.\n\nExample:\nMoon\n\nExample:\nRecipes\n\nExample:\nMarketing", for: "Marketing recipes")
+      try check("Choose two relevant approved examples", ranked.contains("Marketing") && ranked.contains("Recipes") && ranked.contains("Be brief.") && !ranked.contains("Moon"))
+      let a = VoiceNotes.request("Hello", guide: guide)
+      let b = VoiceNotes.request("Hello", guide: "")
+      try check("Blind comparison isolates the guide", a.message == b.message && a.system.hasPrefix(b.system) && a.system.contains(guide) && !b.system.contains(guide))
+      var palette = CommandSearch()
+      palette.query = "blind voice test"
+      try check("Find the voice test", palette.current == .writeLikeMe)
+      palette.query = "voice profile"
+      try check("Find the voice profile", palette.current == .personalVoice)
+    }
     let original = "Title\nI like cats.\nEnd"
     let edited = "Title\nI like dogs.\nEnd\nNew"
     let comparison = RevisionDiff(before: original, after: edited)
@@ -448,7 +467,7 @@ import SwiftUI
     try check("Palette • save before opening another post",jumpModel.selected?.path == guide.path && savedJump?.text.hasSuffix(" Saved.") == true)
     try model.store.save(Draft(base:post.text,text:post.text),jumpModel.site.folder + "/" + post.path + ".json")
     var search = CommandSearch()
-    let firstActions = [DeskAction.chat, .cleanup, .polish, .reviewCut, .distribute].map(CommandSearch.Result.command)
+    let firstActions = [DeskAction.chat, .cleanup, .learnedPhrases, .polish, .reviewCut, .distribute].map(CommandSearch.Result.command)
     try check("Writing commands lead the palette", search.rows.starts(with: firstActions))
     for (query, action) in [("remove ai writing", DeskAction.cleanup), ("review and polish", .polish), ("model", .scorecard), ("console search", .searchConsole), ("docs", .docs)] {
       search.query = query
@@ -467,6 +486,24 @@ import SwiftUI
     try await Task.sleep(for:.milliseconds(40))
     input.doCommand(by:#selector(NSResponder.insertNewline(_:)))
     try check("Fast typing and Return select filtered command", search.query == DeskAction.scorecard.rawValue)
+    paletteWindow.contentView = nil
+    for term in ["learned", "learning", "my phrases", "habits", "patterns", "what fold has learned"] {
+      search.query = term
+      try check("Find learned phrases • " + term, search.current == .learnedPhrases)
+    }
+    let originalDraft = model.draft.text
+    let learnedHost = NSHostingView(rootView: CommandPalette(look: .midnight) { result in
+      if let result { model.perform(result) }
+    })
+    paletteWindow.contentView = learnedHost
+    learnedHost.layoutSubtreeIfNeeded()
+    guard let learnedInput = paletteWindow.firstResponder as? NSTextView else { throw Failure("Missing learned search focus") }
+    learnedInput.insertText("learned", replacementRange: learnedInput.selectedRange())
+    try await Task.sleep(for: .milliseconds(40))
+    learnedInput.doCommand(by: #selector(NSResponder.insertNewline(_:)))
+    try check("Open learned phrases directly without settings or draft changes",
+      model.showingLearnedPhrases && !model.showSettings && !model.canSwitchSite && model.draft.text == originalDraft)
+    model.showingLearnedPhrases = false
     paletteWindow.contentView = nil
     let handoff = PaletteHandoff()
     let field = NSTextField()
@@ -539,6 +576,18 @@ import SwiftUI
       let copy = Post(post.path, post.meta + source)
       model.edit(copy.text)
       editor.string = source
+      editor.setSelectedRange(NSRange(location: 0, length: 2))
+      model.perform(.writeLikeMe)
+      guard let voice = model.voiceSession else { throw Failure("Missing personalized edit") }
+      model.voiceSession = nil
+      try check("Voice uses the selected text", voice.quote?.text == "In")
+      model.edit(copy.text + "!")
+      try check("Reject a stale voice selection", !voice.apply("At", to: model))
+      model.edit(copy.text)
+      try check("Apply just the voice selection", voice.apply("At", to: model) && editor.string == "At" + source.dropFirst(2) && model.post.meta == post.meta)
+      editor.undoManager?.undo()
+      model.edit(copy.text)
+      try check("Undo a voice rewrite", editor.string == source)
       search.query = "ai tells"
       try check("AI tells command", search.current == .cleanup)
       model.perform(.cleanup)

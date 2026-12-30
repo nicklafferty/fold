@@ -70,7 +70,9 @@ import Foundation
       let stale = Git.Change(post: withImage, base: "stale", creating: false, images: [:])
       _ = try git.pushBatch([add, stale], title: "Block both")
       fatalError("Partial batch")
-    } catch { precondition(error.localizedDescription.contains("changed")) }
+    } catch let change as Git.UpstreamChange {
+      precondition(change.latest.path == path && change.latest.text == old)
+    }
     let after = try git.run(refs)
     precondition(prior == after)
     print("Atomic multi-post push, images and stale batch rejection passed")

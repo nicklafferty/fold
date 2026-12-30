@@ -672,10 +672,7 @@ struct WebsitePreview: View {
               .help("Preview X posts and YouTube videos")
               .sheet(isPresented: $showEmbeds) { EmbedViewer(items: embeds) }
           }
-          Picker("Width", selection: $mobile) {
-            Image(systemName: "desktopcomputer").tag(false)
-            Image(systemName: "iphone").tag(true)
-          }.labelsHidden().pickerStyle(.segmented).fixedSize()
+          FoldSegments("Width", selection: $mobile, values: [false, true], symbol: { $0 ? "iphone" : "desktopcomputer" }) { $0 ? "Mobile" : "Desktop" }.fixedSize()
           if !live && snapshot != nil { Button("Markdown") { showSite = false } }
           if supported {
             Button {

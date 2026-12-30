@@ -336,9 +336,7 @@ struct SocialSheet: View {
               Text(item.angle).font(.title2.bold())
               Spacer()
               if !item.locked {
-                Picker("Network", selection: binding.network) {
-                  ForEach(ShareNetwork.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-                }.labelsHidden().pickerStyle(.segmented).frame(width: 170)
+                FoldSegments("Network", selection: binding.network, values: ShareNetwork.allCases) { $0.rawValue }.frame(width: 170)
                   .onChange(of: item.network) { _, _ in binding.wrappedValue.channel = nil }
               }
             }
@@ -731,10 +729,7 @@ extension SocialSheet {
     return ScrollView {
       VStack(alignment: .leading, spacing: 18) {
         HStack {
-          Picker("Scope", selection: $wholeSite) {
-            Text("This article").tag(false)
-            Text("Entire site").tag(true)
-          }.labelsHidden().pickerStyle(.segmented).frame(width: 225)
+          FoldSegments("Scope", selection: $wholeSite, values: [false, true]) { $0 ? "Entire site" : "This article" }.frame(width: 225)
           Spacer()
           Picker("Network", selection: $filter) {
             Text("All networks").tag(ShareNetwork?.none)

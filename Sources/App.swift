@@ -173,8 +173,11 @@ struct Desk: View {
         if !m.site.offline { Button {
           m.load(m.site, refresh: true)
         } label: {
-          Image(systemName: "arrow.clockwise")
-        }.buttonStyle(.plain).actionPointer().help("Fetch from GitHub  ⌘R") }
+          ViewThatFits(in: .horizontal) {
+            Label("Refresh", systemImage: "arrow.clockwise").fixedSize()
+            Image(systemName: "arrow.clockwise").accessibilityLabel("Refresh from GitHub")
+          }
+        }.buttonStyle(.plain).actionPointer().help("Refresh from GitHub  ⌘R") }
       }.font(.system(size: 12)).foregroundStyle(muted).padding(.horizontal, 16).padding(.bottom, 13)
     }.padding(.top, 7).frame(width: libraryWidth).background(look.rail)
   }
@@ -507,6 +510,10 @@ struct Desk: View {
       .sheet(item: $m.artworkPanel) { kind in ArtworkPanel(m: m, initial: kind) }
       .sheet(isPresented: $m.showingHistory) { History(m: m) }
       .sheet(isPresented: $m.showingSocial) { SocialSheet(m: m, look: look) }
+      .sheet(isPresented: $m.showingLearnedPhrases) {
+        LearnedHistory(model: m, look: look, style: $m.highlightStyle)
+      }
+      .sheet(item: $m.voiceSession) { PersonalVoice(model: m, look: look, session: $0) }
       .sheet(item: $m.cleanup) { VoiceCleanupSheet(m: m, look: look, plan: $0) }
       .sheet(isPresented: $m.polishing) { PolishSheet(m: m, look: look) }
       .sheet(isPresented: $m.confirm) { PushSheet(m: m, look: look) }
@@ -583,6 +590,7 @@ struct Desk: View {
   }
   var body: some Scene {
     Window("Fold", id: "folio") {
+      Group {
       if !unlocked {
         ActivateFold(look: iconTheme, access: access) { access = $0 }
       } else {
@@ -599,6 +607,7 @@ struct Desk: View {
           Text("Fold will save your draft and restart.")
         }
         .task(priority: .background) {
+          #if !FOLD_PREVIEW
           guard let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String else { return }
           let releases = FoldUpdates(installed: version, defaults: .standard)
           update = releases.available
@@ -608,11 +617,7 @@ struct Desk: View {
             update = releases.available
             do { try await Task.sleep(for: .seconds(releases.delay())) } catch { return }
           }
-        }
-        .onChange(of: iconTheme, initial: true) { _, theme in
-          let icon = FoldIcon(rawValue: theme.rawValue) ?? .midnight
-          NSApp.applicationIconImage = icon == .midnight ? nil :
-            NSImage(cgImage: icon.image(1024), size: NSSize(width: 512, height: 512))
+          #endif
         }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
           model.checkForMerges()
@@ -632,7 +637,12 @@ struct Desk: View {
         }
         .onDisappear { model.save(true) }
       }
-    }.defaultSize(width: 1220, height: 830).commands {
+      }.foldControls(iconTheme)
+    }.defaultSize(width: 1220, height: 830)
+    .onChange(of: iconTheme, initial: true) { _, theme in
+      (FoldIcon(rawValue: theme.rawValue) ?? .midnight).applyToDock()
+    }
+    .commands {
       if unlocked { SiteCommands(m: model) }
       CommandGroup(after: .appInfo) {
         if case .trial(let end) = access {
@@ -683,8 +693,8 @@ struct Desk: View {
       CommandGroup(replacing: .saveItem) {
         Button("Refresh from GitHub") { model.load(model.site, refresh: true) }
           .keyboardShortcut("r").disabled(model.site.offline || model.site == .empty || !model.canSwitchSite)
-        Button("Build Voice Profile…") { model.setup(profile: true) }
-          .disabled(model.posts.isEmpty || !model.canSwitchSite)
+        Button("Your Voice Profile…") { model.perform(.personalVoice) }
+          .disabled(model.selected == nil || !model.canSwitchSite)
         Button("Save Revision") { model.save(true) }.disabled(!unlocked).keyboardShortcut("s")
       }
     }

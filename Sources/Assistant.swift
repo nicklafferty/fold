@@ -386,6 +386,10 @@ struct AssistantPanel: View {
                       .foregroundStyle(look.subtle).lineSpacing(3)
                     if chat.quotes.isEmpty {
                       Button("Refresh post…") { chat.startAudit() }.buttonStyle(.foldSecondary)
+                    } else if chat.rewrite, chat.quotes.count == 1, let q = chat.quotes.first, q.matches(m.post.body) {
+                      Button("Write like me…") {
+                        m.voiceSession = VoiceSession(token: m.session, body: m.post.body, quote: q, testing: true)
+                      }.buttonStyle(.foldSecondary)
                     }
                   }
                 }.padding(.top, 16)
@@ -777,9 +781,7 @@ struct PassagePicker: View {
   @Binding var scope: PassageContext
   var body: some View {
     VStack(alignment: .leading, spacing: 6) {
-      Picker("Article context", selection: $scope) {
-        ForEach(PassageContext.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-      }.pickerStyle(.segmented).labelsHidden()
+      FoldSegments("Article context", selection: $scope, values: PassageContext.allCases) { $0.rawValue }
       Text(scope.guidance).font(.caption).foregroundStyle(.secondary)
         .fixedSize(horizontal: false, vertical: true)
     }

@@ -4,7 +4,7 @@ struct PushItem: Identifiable {
   let post: Post
   var draft: Draft
   let images: [String: UUID]
-  let conflict: Bool
+  var conflict: Bool
   var id: String { post.path }
   var sent: Bool { draft.sent == draft.text && draft.review != nil }
 
@@ -22,7 +22,7 @@ extension Model {
       }
       let post = Post(original.path, saved.text)
       return PushItem(post: post, draft: saved, images: approvedArtwork(saved, post),
-        conflict: saved.base != original.text || (saved.isNew == true) != original.localOnly)
+        conflict: !saved.base.utf8.elementsEqual(original.text.utf8) || (saved.isNew == true) != original.localOnly)
     }
   }
 
@@ -139,6 +139,7 @@ struct PushSheet: View {
   @State private var issue = ""
   @State private var pending: URL?
   @State private var completed: URL?
+  @State private var comparing: (item: PushItem, latest: Post)?
   @State private var expanded: String?
   @State private var unsubmitted = Set<String>()
 
@@ -191,7 +192,7 @@ struct PushSheet: View {
   }
 
   func resume(_ url: URL) {
-    let group = items.filter { $0.sent && $0.draft.review == url.absoluteString }
+    let group = items.filter { !$0.conflict && $0.sent && $0.draft.review == url.absoluteString }
     checked = Set(group.map(\.id))
     pending = url
     customTitle = group.first?.draft.reviewTitle
@@ -201,7 +202,7 @@ struct PushSheet: View {
   func submit(web: Bool) {
     let selected = chosen, site = m.site, storage = m.store, retry = pending != nil
     let subject = title.trimmingCharacters(in: .whitespacesAndNewlines), message = notes
-    guard !working, !selected.isEmpty, !subject.isEmpty else { return }
+    guard !working, comparing == nil, !selected.contains(where: { $0.conflict }), !selected.isEmpty, !subject.isEmpty else { return }
     working = true
     m.busy = true
     issue = ""
@@ -227,15 +228,61 @@ struct PushSheet: View {
         completed = url
         m.status = "Pull request #" + url.lastPathComponent
         try m.remember(selected, url, title: subject, body: message)
+      } catch let change as Git.UpstreamChange {
+        let path = change.latest.path
+        guard let index = items.firstIndex(where: { $0.id == path }) else {
+          issue = change.localizedDescription
+          return
+        }
+        items[index].conflict = true
+        checked.remove(path)
+        comparing = (items[index], change.latest)
       } catch { issue = error.localizedDescription }
     }
+  }
+
+  func compare(_ item: PushItem) {
+    issue = ""
+    let git = Git(m.site)
+    working = true
+    m.busy = true
+    Task {
+      defer { working = false; m.busy = false }
+      do {
+        let latest = try await Task.detached {
+          try git.fetch()
+          return try git.reviewPost(item.id, at: git.ref)
+        }.value
+        comparing = (item, latest)
+      } catch { issue = error.localizedDescription }
+    }
+  }
+
+  func resolve(_ item: PushItem, latest: Post, keep: Bool) {
+    guard let index = items.firstIndex(where: { $0.id == item.id }) else { return }
+    do {
+      let next = try m.resolvePushConflict(item, latest: latest, keepDraft: keep)
+      issue = ""
+      comparing = nil
+      if next.text == next.base {
+        items.remove(at: index)
+        checked.remove(item.id)
+        expanded = nil
+        if items.isEmpty { dismiss() }
+      } else {
+        items[index].draft = next
+        items[index].conflict = false
+        checked.insert(item.id)
+        expanded = item.id
+      }
+    } catch { issue = error.localizedDescription }
   }
 
   var body: some View {
     VStack(alignment: .leading, spacing: 16) {
       HStack {
         Image(systemName: "arrow.triangle.pull").font(.title3).foregroundStyle(look.accent)
-        Text(completed == nil ? "New pull request" : "Pull request ready").font(.title3.bold())
+        Text(comparing != nil ? "Review GitHub changes" : completed == nil ? "New pull request" : "Pull request ready").font(.title3.bold())
         Spacer()
         if let login { Text("@" + login).foregroundStyle(look.subtle) }
       }
@@ -244,7 +291,14 @@ struct PushSheet: View {
         Image(systemName: "arrow.right")
         Text(m.site.branch).font(.system(.callout, design: .monospaced))
       }.foregroundStyle(look.subtle)
-      if let completed {
+      if let comparison = comparing {
+        PushComparison(item: comparison.item, latest: comparison.latest, look: look) {
+          self.comparing = nil
+          issue = ""
+        } choose: { keep in
+          resolve(comparison.item, latest: comparison.latest, keep: keep)
+        }
+      } else if let completed {
         Divider()
         Label("Pull request #\(completed.lastPathComponent) · \(chosen.count) " +
           (chosen.count == 1 ? "post" : "posts"), systemImage: "checkmark.circle.fill")
@@ -270,9 +324,17 @@ struct PushSheet: View {
           if pending != nil && login != nil {
             Button("Finish on GitHub") { submit(web: true) }.disabled(working)
           }
-          Button(login != nil ? "Create pull request" : checking ? "Checking GitHub…" :
-                  pending == nil ? "Push & open GitHub" : "Finish on GitHub") {
+          Button {
             submit(web: login == nil)
+          } label: {
+            if login != nil {
+              HStack(spacing: 10) {
+                Text("Create pull request")
+                Text("⌘↩").opacity(0.85).accessibilityHidden(true)
+              }
+            } else {
+              Text(checking ? "Checking GitHub…" : pending == nil ? "Push & open GitHub" : "Finish on GitHub")
+            }
           }.keyboardShortcut(login == nil ? .defaultAction : KeyboardShortcut(.return, modifiers: .command))
             .buttonStyle(.foldPrimary)
             .help(login == nil ? "Continue on GitHub" : "Create pull request (⌘Return)")
@@ -283,7 +345,7 @@ struct PushSheet: View {
       if !issue.isEmpty {
         Text(issue).foregroundStyle(.orange).font(.callout).lineLimit(4).textSelection(.enabled)
       }
-    }.padding(24).frame(width: 560).foregroundStyle(look.text).background(look.rail)
+    }.padding(24).frame(width: comparing == nil ? 560 : 740).foregroundStyle(look.text).background(look.rail)
       .interactiveDismissDisabled(working).task { await load() }
   }
 
@@ -320,20 +382,22 @@ struct PushSheet: View {
       HStack {
         Toggle("", isOn: Binding(get: { checked.contains(item.id) }, set: { value in
           if value { checked.insert(item.id) } else { checked.remove(item.id) }
-        })).labelsHidden().toggleStyle(.checkbox).disabled(item.conflict || pending != nil)
+        })).toggleStyle(FoldToggle(iconOnly: true)).disabled(item.conflict || pending != nil)
           .accessibilityLabel(item.post.title)
         Button {
           expanded = expanded == item.id ? nil : item.id
         } label: {
           VStack(alignment: .leading, spacing: 3) {
             Text(item.post.title).lineLimit(1).truncationMode(.tail)
-            Text(item.conflict ? "Changed upstream · Refresh before pushing" :
+            Text(item.conflict ? (item.draft.isNew == true ? "Path taken on GitHub. Choose a new path." : "Changed on GitHub") :
               item.id + (item.images.isEmpty ? "" : item.images.count == 1 ? " · 1 image" : " · \(item.images.count) images"))
               .font(.caption).foregroundStyle(item.conflict ? Color.orange : look.subtle)
               .lineLimit(1).truncationMode(.middle)
           }.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
         }.buttonStyle(.plain).help("Show changes for " + item.id)
-        if pending == nil, item.sent, let link = item.draft.review, let url = URL(string: link) {
+        if item.conflict, item.draft.isNew != true {
+          Button("Compare") { compare(item) }
+        } else if pending == nil, !item.conflict, item.sent, let link = item.draft.review, let url = URL(string: link) {
           if link.hasPrefix(m.site.remote + "/pull/") {
             Link("PR #" + url.lastPathComponent, destination: url)
           } else if link.hasPrefix(m.site.remote + "/compare/") {
@@ -357,5 +421,63 @@ struct PushSheet: View {
         DiffView(before: item.draft.base, after: item.post.text).frame(height: 128)
       }
     }.padding(9).background(look.canvas, in: RoundedRectangle(cornerRadius: 7))
+  }
+}
+
+private struct PushComparison: View {
+  let item: PushItem
+  let latest: Post
+  let look: Look
+  let back: () -> Void
+  let choose: (Bool) -> Void
+  @State private var mode = History.Mode.words
+  @State private var diff: RevisionDiff?
+  @State private var confirm = false
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 14) {
+      Text(item.id).font(.headline).lineLimit(1).truncationMode(.middle)
+      if latest.text == item.draft.text {
+        Text("Your draft already matches GitHub. You can leave this post out of the pull request.")
+        HStack {
+          Button("Back", action: back).keyboardShortcut(.cancelAction)
+          Spacer()
+          Button("Mark as up to date") { choose(false) }.buttonStyle(.foldPrimary)
+        }
+      } else {
+        HStack {
+          Text(mode == .git ? "− GitHub version     + Your draft" : "This post changed on GitHub. Which version do you want to keep?")
+          Spacer()
+          FoldSegments("View", selection: $mode, values: [History.Mode.words, .git]) { $0.rawValue }.fixedSize()
+        }
+        ZStack {
+          if let diff {
+            RevisionComparison(diff: diff, mode: mode, change: 0, look: look,
+              beforeLabel: "GitHub", afterLabel: "Your draft")
+          } else { ProgressView("Comparing versions…") }
+        }.frame(maxWidth: .infinity).frame(height: 300)
+          .background(look.canvas, in: RoundedRectangle(cornerRadius: 8))
+          .task {
+            let before = latest.text, after = item.draft.text
+            diff = await Task.detached(priority: .userInitiated) {
+              RevisionDiff(before: before, after: after)
+            }.value
+          }
+        Text("Your choice applies to the whole post. Nothing is pushed until you submit.")
+          .foregroundStyle(look.subtle).font(.callout)
+        HStack {
+          Button("Back", action: back).keyboardShortcut(.cancelAction)
+          Spacer()
+          Button("Use GitHub version") { confirm = true }.disabled(diff == nil)
+            .confirmationDialog("Replace this draft with the GitHub version?", isPresented: $confirm,
+              titleVisibility: .visible) {
+              Button("Replace draft", role: .destructive) { choose(false) }
+            } message: {
+              Text("The post will leave this pull request. Your previous text stays in revision history.")
+            }
+          Button("Keep my draft") { choose(true) }.buttonStyle(.foldPrimary).disabled(diff == nil)
+        }
+      }
+    }
   }
 }

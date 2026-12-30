@@ -6,7 +6,11 @@ struct Failure: LocalizedError {
 }
 
 let home = FileManager.default.homeDirectoryForCurrentUser
+#if FOLD_PREVIEW
+let library = home.appendingPathComponent("Library/Application Support/Fold Preview")
+#else
 let library = home.appendingPathComponent("Library/Application Support/Folio")
+#endif
 struct Post: Identifiable {
   let path: String
   var text: String
@@ -233,6 +237,20 @@ struct Git {
     let images: [String: Data]
   }
 
+  struct UpstreamChange: LocalizedError {
+    let latest: Post
+    var errorDescription: String? { "\(latest.path) changed on GitHub. Compare the two versions in Push." }
+  }
+
+  func reviewPost(_ path: String, at commit: String) throws -> Post {
+    guard site.contains(path) else { throw Failure("File outside this site.") }
+    let entry = try run(["ls-tree", commit, "--", ":(literal)" + path])
+    guard entry.hasPrefix("100644 blob ") else {
+      throw Failure("This file was moved, deleted or replaced on GitHub. Your draft is safe. Check its path before pushing.")
+    }
+    return Post(path, try run(["show", commit + ":" + path]))
+  }
+
   func pushBatch(_ changes: [Change], title: String) throws -> URL {
     guard !changes.isEmpty, Set(changes.map { $0.post.path }).count == changes.count,
       !title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -250,10 +268,11 @@ struct Git {
         guard base.isEmpty, site.contains(post.path), Post.safeNewPath(post.path),
           try run(["ls-tree", parent, "--", ":(literal)" + post.path]).isEmpty
         else {
-          throw Failure("\(post.path) already exists or is invalid. Refresh before pushing.")
+          throw Failure("\(post.path) already exists or is invalid. Choose a different path for the new post.")
         }
-      } else if try !run(["show", parent + ":" + post.path]).utf8.elementsEqual(base.utf8) {
-        throw Failure("\(post.path) changed on GitHub. Refresh and compare your draft before pushing.")
+      } else {
+        let latest = try reviewPost(post.path, at: parent)
+        guard latest.text.utf8.elementsEqual(base.utf8) else { throw UpstreamChange(latest: latest) }
       }
       let blob = try run(["hash-object", "-w", "--stdin"], input: post.text).trimmingCharacters(
         in: .newlines)

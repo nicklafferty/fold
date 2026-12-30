@@ -31,7 +31,7 @@ struct Onboarding: View {
   @State var started = false
   @State var showFolders = false
   var firstRun: Bool { m.sites.isEmpty && connecting }
-  enum Stage: Int { case folders = 2, practice, editing, evals, providers, tools, ready }
+  enum Stage: Int { case folders = 2, practice, editing, evals, providers, archive, tryVoice, tools, ready }
   @State var stage = Stage.folders
   @State private var revealed: Stage?
   @State var index = [ArticleHit]()
@@ -41,6 +41,7 @@ struct Onboarding: View {
   @AppStorage("fold.library.scanTells") private var scanTells = true
   @State var localSetup = false
   @State var jevSetup = false
+  @State var practiceText = VoicePair.original
   @State var profileReady = false
   @State var framework: String?
   @State var counts = [Int]()
@@ -79,7 +80,7 @@ struct Onboarding: View {
         if page == 0 {
           WelcomeRibbon(look: look).padding(.bottom, 40)
           headline("Welcome to Fold")
-          Text("A Markdown editor for Mac and GitHub.").foregroundStyle(look.subtle)
+          Text("Write in your voice. Teach Fold what to keep.").foregroundStyle(look.subtle)
         } else if page == 1 {
           headline("Where do you write?")
           Text("Choose a project you’ve cloned from GitHub.").foregroundStyle(look.subtle)
@@ -91,7 +92,14 @@ struct Onboarding: View {
             site = .notebook
             picked = nil
             profileReady = false
-            finish(skip: true)
+            summary = ""
+            posts = []
+            samples = []
+            index = []
+            counts = []
+            framework = nil
+            step = 1
+            stage = .practice
           }.buttonStyle(.plain).foregroundStyle(look.accent).padding(.top, 12)
         } else if lesson {
           ZStack {
@@ -110,15 +118,34 @@ struct Onboarding: View {
           headline("Your AI connections")
           ModelSetupPage(look: look, selected: $provider, catalog: m.catalog, onboarding: true)
             .font(.body).multilineTextAlignment(.leading).frame(width: 460).fixedSize(horizontal: false, vertical: true)
+        } else if stage == .archive {
+          headline("What sounds like you?")
+          if summary.isEmpty && !posts.isEmpty {
+            VoiceSampler(posts: posts, guide: $summary, selected: $samples)
+              .font(.body).multilineTextAlignment(.leading)
+          } else {
+            Text(posts.isEmpty ? "Write a style note, like “Use first person and keep my sentences short.” Or try the sample." : "Review your style notes. Your test sends these notes and the paragraph you choose.")
+            TextEditor(text: $summary).frame(height: 180).font(.body).multilineTextAlignment(.leading)
+            if !posts.isEmpty { Button("Choose again") { summary = ""; samples = [] } }
+          }
+        } else if stage == .tryVoice {
+          headline("Try your voice")
+          VoiceTryout(guide: summary, look: look, catalog: m.catalog, passage: $practiceText)
+            .font(.body).multilineTextAlignment(.leading)
         } else if stage == .tools {
           tools
         } else if stage == .ready {
+          if site.offline {
+            headline("Time to start writing")
+            Text("Your first draft, Get Started, stays on this Mac.").foregroundStyle(look.subtle)
+          } else {
           WritingChart(look: look, counts: Array(counts.prefix(24)))
             .padding(.bottom, 12)
           headline("Time to start writing")
           Text([framework, "\(posts.count) files", "\(counts.reduce(0,+).formatted()) words"].compactMap { $0 }.joined(separator: " · "))
             .foregroundStyle(look.accent)
           Text(site.slug).foregroundStyle(look.subtle).lineLimit(1)
+          }
         } else {
           Text(site.slug).foregroundStyle(look.accent).lineLimit(1).truncationMode(.middle)
           headline(framework.map { "Your site uses " + $0 } ?? "We found your Markdown files")
@@ -155,6 +182,9 @@ struct Onboarding: View {
         }
         Spacer()
         if working.isEmpty {
+          if lesson && waitingForShortcut {
+            Button("Skip practice") { revealed = nil; stage = .providers }.buttonStyle(.plain).foregroundStyle(look.subtle)
+          }
           if !waitingForShortcut && page != 1 {
             if stage == .practice {
               Button("Continue") { nextPage() }.buttonStyle(.foldPrimary)
@@ -237,13 +267,9 @@ struct Onboarding: View {
         Text("Scan for common AI tells").font(.headline)
         hint("Flag stock phrases in the sidebar. About \(seconds) \(seconds == 1 ? "second" : "seconds") on this Mac for \(posts.count) files. Runs in the background.")
       }.multilineTextAlignment(.leading).frame(maxWidth: .infinity, alignment: .leading)
-    }.toggleStyle(.switch).frame(width: 480)
+    }.toggleStyle(FoldToggle(isSwitch: true)).frame(width: 480)
     VStack(spacing: 18) {
       tool("Check edits with Perplexity Decider", "Check whether edits keep your meaning. Optional 5.8 GB download.", "Set up…") { localSetup = true }
-      Divider()
-      tool("Write in your voice", "Build a voice profile from posts you choose.", profileReady ? "Edit profile…" : "Set up…") {
-        prepare(posts)
-      }
       Divider()
       tool("Share with Buffer", "Turn an article into X and LinkedIn posts. Open Social posts with ⌘K.", bufferCount == 0 ? "Connect…" : "Connected ✓") {
         bufferSetup = true
@@ -270,6 +296,7 @@ struct Onboarding: View {
     }
   }
   var nextTitle: String {
+    if stage == .archive { return summary.isEmpty ? "Try a sample" : "Use this profile" }
     switch page {
     case 0: return "Get Started"
     case Stage.ready.rawValue: return "Open editor"
@@ -279,6 +306,11 @@ struct Onboarding: View {
   func nextPage() {
     guard !waitingForShortcut else { return }
     revealed = nil
+    if stage == .archive {
+      profileReady = !summary.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+      stage = .tryVoice
+      return
+    }
     switch page {
     case 0: started = true
     case Stage.ready.rawValue: finish(skip: !profileReady)
@@ -291,7 +323,9 @@ struct Onboarding: View {
     projects = []
     if revealed != nil { revealed = nil; return }
     switch stage {
-    case .ready, .tools, .providers, .evals, .editing, .practice:
+    case .practice where site.offline:
+      step = 0; stage = .folders; site = .empty
+    case .ready, .tools, .tryVoice, .archive, .providers, .evals, .editing, .practice:
       stage = Stage(rawValue: page - 1) ?? .folders
     case .folders:
       if step == 1 { step = 0; showFolders = false } else { started = false }
@@ -546,7 +580,7 @@ struct Onboarding: View {
       guard !loaded.isEmpty else { throw Failure("No posts found. Select a different folder.") }
       if voice { prepare(loaded) }
       else if firstRun {
-        if index.first?.site != current { picked = nil; profileReady = false }
+        if index.first?.site != current { picked = nil; profileReady = false; summary = ""; samples = [] }
         posts = loaded
         let stats = await Task.detached {
           (loaded.map { ArticleHit($0, site: current) },

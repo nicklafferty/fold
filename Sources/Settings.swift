@@ -219,15 +219,13 @@ struct WritingSettings: View {
               .accessibilityLabel("Guide for " + tab.label)
           }
         if tab.group.pages.count > 1 {
-          Picker(tab.group.rawValue, selection: $tab) {
-            ForEach(tab.group.pages, id: \.self) { page in Text(page.label).tag(page) }
-          }.labelsHidden().pickerStyle(.segmented)
+          FoldSegments(tab.group.rawValue, selection: $tab, values: tab.group.pages) { $0.label }
         }
         switch tab {
         case .prompt:
           Picker("System prompt", selection: $promptPage) {
             ForEach(PromptPage.allCases, id: \.self) { Text($0.rawValue).tag($0) }
-          }.foldMenu()
+          }.settingsMenu("System prompt", value: promptPage.rawValue)
           switch promptPage {
           case .general: hint("These instructions guide every chat across all sites.")
           case .audit: hint("What to check and ask before refreshing a post. Applies across all sites.")
@@ -257,7 +255,7 @@ struct WritingSettings: View {
               set: { value in draft.update(m.site) { $0.audience = value } })
           ) {
             ForEach(Audience.allCases, id: \.self) { Text($0.rawValue) }
-          }
+          }.settingsMenu("Audience", value: draft.rules(m.site).audience.rawValue)
           Text("Notes for this site (optional)").fontWeight(.medium)
           hint("For example, “My readers run small teams. Use examples they can try on their own.”")
           editor(
@@ -273,7 +271,7 @@ struct WritingSettings: View {
               set: { value in draft.update(m.site) { $0.useProfile = value } }))
           hint(
             "Describe how you sound on " + m.site.name
-              + ", or build a profile from past posts in the site menu. Fold shares only this description."
+              + ". To learn from past posts, press ⌘K and choose Your voice profile."
           )
           editor(
             Binding(
@@ -350,7 +348,7 @@ struct WritingSettings: View {
             Button("Show in editor") { m.highlights = true }
           }
           if tab == .highlights && m.highlightStyle != HighlightStyle() {
-            Button("Restore defaults") { m.highlightStyle = HighlightStyle() }.buttonStyle(.link)
+            Button("Restore defaults") { m.highlightStyle = HighlightStyle() }.buttonStyle(.foldSecondary)
           }
           if tab.group == .voice { Button("Preview AI request") { tab = .preview } }
           Spacer()
@@ -364,7 +362,7 @@ struct WritingSettings: View {
           }
         }
       }.padding(24).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    }.frame(width: 812, height: 572).foregroundStyle(look.text).background(look.canvas)
+    }.foldControls(look).frame(width: 812, height: 572).foregroundStyle(look.text).background(look.canvas)
       .onDisappear { checking?.cancel() }
       .onAppear { if tab == .preview { refresh() } }
       .onChange(of: tab) { previous, _ in
@@ -434,7 +432,7 @@ struct WritingSettings: View {
                 Text("Always").tag("Always")
                 Divider()
                 ForEach(WritingTask.allCases, id: \.self) { t in Text(t.rawValue).tag(t.rawValue) }
-              }.labelsHidden().frame(width: 100)
+              }.settingsMenu(file.name, value: draft.policy(file, m.site)).frame(width: 98, alignment: .leading)
               Group {
                 VStack(alignment: .leading, spacing: 3) {
                   Text(file.name).fontWeight(.medium)
@@ -612,5 +610,15 @@ struct WritingSettings: View {
       m.settings = draft
       dismiss()
     } catch { problem = error.localizedDescription }
+  }
+}
+
+private extension View {
+  func settingsMenu(_ title: String, value: String) -> some View {
+    Menu {
+      self.labelsHidden().pickerStyle(.inline)
+    } label: {
+      Text(value)
+    }.foldMenu().accessibilityLabel(title).accessibilityValue(value)
   }
 }

@@ -464,7 +464,7 @@ struct MaintenanceView: View {
                     state.approved.remove(edit.id)
                   }
                 })
-            ).labelsHidden()
+            ).toggleStyle(FoldToggle(iconOnly: true))
             Button(edit.source.title) { reviewIndex = i }.lineLimit(2).buttonStyle(.plain)
           }.padding(5).background(reviewIndex == i ? look.selection : .clear)
         }.frame(width: 260)
@@ -699,7 +699,7 @@ extension MaintenanceView {
                       set: { yes in
                         if yes { state.checked.insert(i) } else { state.checked.remove(i) }
                       })
-                  ).labelsHidden().padding(.top, 2)
+                  ).toggleStyle(FoldToggle(iconOnly: true)).padding(.top, 2)
                   if let hit = state.snippets[i] {
                     Button {
                       open(i)

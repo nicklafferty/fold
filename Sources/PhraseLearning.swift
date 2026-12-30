@@ -41,7 +41,7 @@ struct PhraseLearning {
   }
 
   // Count once per editing session, even across multiple save points.
-  func patterns(_ history: [Revision], sites: [Site], style: HighlightStyle) -> [Pattern] {
+  func patterns(_ history: [Revision], sites: [Site], style: HighlightStyle, includeApproved: Bool = false) -> [Pattern] {
     var evidence = [String: [UUID: Example]]()
     for site in sites {
       for edit in EditExample.grouped(history, site: site).reversed() where edit.author == nil {
@@ -76,8 +76,9 @@ struct PhraseLearning {
       }
     })
     return found.filter {
-      !redundant.contains($0.phrase) && style.customPhrases?.contains($0.phrase) != true
-        && style.keptPhrases?.contains($0.phrase) != true && !defaults.bool(forKey: key($0.phrase))
+      if style.keptPhrases?.contains($0.phrase) == true { return false }
+      if style.customPhrases?.contains($0.phrase) == true { return includeApproved }
+      return !redundant.contains($0.phrase) && !defaults.bool(forKey: key($0.phrase))
     }.sorted {
       if $0.count != $1.count { return $0.count > $1.count }
       if $0.direct != $1.direct { return $0.direct > $1.direct }

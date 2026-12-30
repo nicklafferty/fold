@@ -156,7 +156,7 @@ enum Mode: String, CaseIterable {
   @Published var maintenance: MaintenancePage?
   var canSwitchSite: Bool {
     maintenance == nil && !busy && !creating && !palette && !studio && !onboarding && !showSettings
-      && localReview == nil && artworkPanel == nil && !showingHistory && cleanup == nil && !polishing && !confirm && !discard && error == nil
+      && localReview == nil && artworkPanel == nil && !showingHistory && voiceSession == nil && !showingLearnedPhrases && cleanup == nil && !polishing && !confirm && !discard && error == nil
   }
 
   func switchLibrary(to target: Site?) {
@@ -202,6 +202,8 @@ enum Mode: String, CaseIterable {
   @Published var history: [Revision] = []
   @Published var showingHistory = false
   @Published var showingSocial = false
+  @Published var voiceSession: VoiceSession?
+  @Published var showingLearnedPhrases = false
   @Published var cleanup: VoiceCleanup?
   @Published var polishing = false
   @Published var confirm = false
@@ -576,6 +578,45 @@ enum Mode: String, CaseIterable {
       showingHistory = true
     } catch { self.error = error.localizedDescription }
   }
+  func resolvePushConflict(_ item: PushItem, latest: Post, keepDraft: Bool) throws -> Draft {
+    let path = item.id
+    guard latest.path == path, site.contains(path),
+      let index = posts.firstIndex(where: { $0.path == path }), !posts[index].localOnly,
+      let saved = try store.draft(site, path), saved.isNew != true,
+      saved.base.utf8.elementsEqual(item.draft.base.utf8),
+      saved.text.utf8.elementsEqual(item.draft.text.utf8),
+      selected?.path != path || draft.text.utf8.elementsEqual(saved.text.utf8)
+    else { throw Failure("Your draft changed. Reopen Push to compare the latest versions.") }
+
+    let changed = saved.text != latest.text
+    var next = Draft(base: latest.text, text: keepDraft && changed ? saved.text : latest.text)
+    if keepDraft && changed {
+      next.artwork = saved.artwork
+    } else if changed {
+      try store.appendRevision(Revision(time: Date(), site: site.name, path: path,
+        before: saved.text, after: latest.text, author: "Restore"))
+    }
+    try store.save(next, site.folder + "/" + path + ".json")
+    posts[index] = latest
+    savedDraftVersion &+= 1
+    pendingReviews[site]?.removeValue(forKey: path)
+    if next.text != next.base {
+      dirty.insert(path)
+      unpushed[site, default: []].insert(path)
+    } else {
+      dirty.remove(path)
+      unpushed[site]?.remove(path)
+    }
+    if selected?.path == path {
+      pending?.cancel()
+      checkpoint = next.text
+      draft = next
+      lastSavedText = next.text
+      open(latest)
+    }
+    return next
+  }
+
   func replace(with text: String) {
     guard let p = selected, save(true) else { return }
     if text != draft.text {
