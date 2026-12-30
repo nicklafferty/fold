@@ -216,6 +216,8 @@ for (const [category, groups] of Object.entries(categories)) {
   nav.push('</div></div>')
 }
 const themes = home.match(/<div class="themes"[\s\S]*?(?=<\/header>)/)[0]
+const trial = home.match(/<a class="cta" id="get"[^>]+>.*?<\/a>/)[0].replace('class="cta" id="get"', 'class="cta trial-download"')
+const email = home.match(/<a href="mailto:[^"]+">Email yourself ↗<\/a>/)[0]
 const markup = `<!doctype html>
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -223,10 +225,19 @@ const markup = `<!doctype html>
 <meta name="description" content="Get started with Fold for Mac. Search every feature, try examples and download plain Markdown guides.">
 <link rel="canonical" href="${url}/docs"><link rel="icon" href="/fold.png">
 <link rel="alternate" type="text/markdown" href="/fold-manual.md">
-${['style', 'preview-colors', 'previews', 'demos', 'practice', 'docs'].map((f) => '<link rel="stylesheet" href="/' + f + '.css?examples=1&v=' + version + '">').join('\n')}
-${['theme', 'demos', 'practice', 'docs'].map((f) => '<script defer src="/' + f + '.js?examples=1&v=' + version + '"></script>').join('\n')}
+${['style', 'preview-colors', 'previews', 'demos', 'practice', 'docs'].map((f) => '<link rel="stylesheet" href="/' + f + '.css?examples=2&v=' + version + '">').join('\n')}
+${['theme', 'demos', 'practice', 'docs'].map((f) => '<script defer src="/' + f + '.js?examples=2&v=' + version + '"></script>').join('\n')}
 </head><body class="manual">
-<header><a class="logo" href="/"><img src="/fold.png" width="36" height="36" alt="">Fold</a><a class="home" href="/docs">Docs</a>${themes}</header>
+<header><a class="logo" href="/"><img src="/fold.png" width="36" height="36" alt="">Fold</a><a class="home" href="/docs">Docs</a>${themes}
+${trial}
+<button class="cta trial-mobile" popovertarget="trial-link">Try free for 7 days</button>
+<div id="trial-link" popover>
+<strong>Try Fold on your Mac</strong>
+<p>Open this link on an Apple silicon Mac running macOS 26 or later.</p>
+<input readonly aria-label="Fold download page" value="https://writewithfold.com/#get">
+<button type="button">Copy link</button> ${email}
+<div role="status"></div>
+</div></header>
 <div class="layout">
 <aside><a href="#quick">Quick start</a><strong>Browse by topic</strong>${nav.join('')}<strong>For agents</strong><a href="/llms.txt">Guide index ↗</a><a href="/llms-full.txt">Full manual ↗</a></aside>
 <main>

@@ -1,4 +1,4 @@
-import AppKit
+import SwiftUI
 
 @MainActor struct FoldUpdates {
   let installed: String
@@ -23,12 +23,16 @@ import AppKit
     return elapsed < 0 ? 0 : max(0, 86400 - elapsed)
   }
 
-  func refresh(now: Date = Date(), fetch: () async throws -> String = FoldUpdates.fetch) async {
-    guard delay(at: now) == 0 else { return }
-    // Limit failed attempts too. Keep the last known release when offline.
+  @discardableResult
+  func refresh(now: Date = Date(), force: Bool = false,
+               fetch: () async throws -> String = FoldUpdates.fetch) async -> Bool {
+    guard force || delay(at: now) == 0 else { return false }
+    // Limit background attempts. A manual retry may supersede an in-flight daily check.
     defaults.set(now, forKey: checkedKey)
-    guard let version = try? await fetch(), Self.valid(version) else { return }
+    guard let version = try? await fetch(), Self.valid(version),
+      defaults.object(forKey: checkedKey) as? Date == now else { return false }
     defaults.set(version, forKey: latestKey)
+    return true
   }
 
   nonisolated private static func fetch() async throws -> String {
@@ -126,4 +130,70 @@ enum FoldInstaller {
     mv "$stage/Previous.app" "$app"
     open "$app"
     """#
+}
+
+struct UpdateCheckView: View {
+  let look: Look
+  @Binding var available: String?
+  let staged: String?
+  let installing: Bool
+  let install: () -> Void
+  @Environment(\.dismiss) private var dismiss
+  @State private var result: Bool?
+  @State private var attempt = 0
+  private let installed = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+
+  private var title: String {
+    if let staged { return "Fold \(staged) is ready to install" }
+    if installing { return "Downloading Fold…" }
+    guard let result else { return "Checking for updates…" }
+    guard result else { return "Couldn’t check for updates" }
+    if let available { return "Fold \(available) is available" }
+    return "Fold is up to date"
+  }
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 14) {
+      HStack {
+        Bookplate(color: look.accent)
+        Text(title).font(.title3.bold())
+        Spacer()
+        if result == nil && staged == nil || installing { ProgressView().controlSize(.small) }
+      }
+      if staged != nil {
+        Text("Choose Restart to Install from the Fold menu when you’re ready.")
+      } else if installing {
+        Text("Keep writing. Fold will ask before restarting.")
+      } else if result == false {
+        Text("Check your internet connection and try again.")
+      } else if result == true && available != nil {
+        Text("You’re running Fold \(installed). You can keep writing while the update downloads and restart later.")
+      } else if !installed.isEmpty {
+        Text("You’re running Fold \(installed).")
+      }
+      HStack {
+        Button("Close") { dismiss() }.keyboardShortcut(.cancelAction)
+        Spacer()
+        if staged == nil && !installing {
+          if result == false {
+            Button("Try again") { result = nil; attempt += 1 }.buttonStyle(.foldPrimary)
+          } else if result == true && available != nil {
+            Link("Release notes ↗", destination: URL(string: "https://writewithfold.com/changelog")!)
+            #if !FOLD_PREVIEW
+            Button("Download update") { dismiss(); install() }.buttonStyle(.foldPrimary)
+            #endif
+          }
+        }
+      }
+    }.padding(22).frame(width: 440).foregroundStyle(look.text).background(look.canvas)
+      .foldControls(look)
+      .task(id: attempt) {
+        guard staged == nil, !installing else { return }
+        guard FoldUpdates.valid(installed) else { result = false; return }
+        let releases = FoldUpdates(installed: installed, defaults: .standard)
+        let success = await releases.refresh(force: true)
+        if success { available = releases.available }
+        result = success
+      }
+  }
 }

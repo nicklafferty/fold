@@ -40,11 +40,21 @@ import SwiftUI
     try check("History • adjacent changes share Git context",
       comparison.hunks.count == 1 && comparison.blocks.count == 2 &&
       comparison.additions == 2 && comparison.deletions == 1)
+    let uneven = RevisionDiff(before: "One\nTwo\nSame\nThree", after: "A\nSame\nB\nC")
+    let paired = uneven.pairs(in: uneven.lines.indices)
+    try check("Split diff realigns after unequal replacements",
+      paired.count == 5 && paired[1].right == nil && paired[2].left?.text == "Same" &&
+      paired[2].right?.text == "Same" && paired[4].left == nil)
     let gap = String(repeating: "\nunchanged", count: 9)
     let apart = RevisionDiff(before: "A"+gap+"\nB", after: "C"+gap+"\nD")
     try check("History • split distant hunks", apart.hunks.count == 2)
     for (a,b) in [("","First"), ("Last",""), ("🍎\n\nx\nx","🍏\nx\n"), (original,edited), ("a","a")] {
-      let rows = RevisionDiff(before: a, after: b).lines
+      let split = RevisionDiff(before: a, after: b)
+      let rows = split.lines
+      let pairs = split.pairs(in: rows.indices)
+      try check("Split diff preserves both columns",
+        pairs.compactMap { $0.left?.text } == rows.filter { $0.old != nil }.map(\.text) &&
+        pairs.compactMap { $0.right?.text } == rows.filter { $0.new != nil }.map(\.text))
       try check("History • reconstruct both snapshots",
         rows.filter { $0.old != nil }.map(\.text).joined(separator:"\n") == a &&
         rows.filter { $0.new != nil }.map(\.text).joined(separator:"\n") == b)
@@ -469,10 +479,13 @@ import SwiftUI
     var search = CommandSearch()
     let firstActions = [DeskAction.chat, .cleanup, .learnedPhrases, .polish, .reviewCut, .distribute].map(CommandSearch.Result.command)
     try check("Writing commands lead the palette", search.rows.starts(with: firstActions))
-    for (query, action) in [("remove ai writing", DeskAction.cleanup), ("review and polish", .polish), ("model", .scorecard), ("console search", .searchConsole), ("docs", .docs)] {
+    for (query, action) in [("remove ai writing", DeskAction.cleanup), ("review and polish", .polish), ("model", .scorecard), ("console search", .searchConsole), ("docs", .docs), ("update", .checkUpdates), ("fold version", .checkUpdates)] {
       search.query = query
       try check("Filter palette by words " + query, search.rows == [.command(action)])
     }
+    model.perform(.checkUpdates)
+    try check("Update command opens the checker", model.showingUpdateCheck)
+    model.showingUpdateCheck = false
     search.query = ""
     try check("Clearing search restores writing commands", search.rows.starts(with: firstActions))
     let host = NSHostingView(rootView: CommandPalette(look: .midnight) { result in

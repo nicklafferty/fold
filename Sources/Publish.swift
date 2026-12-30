@@ -345,7 +345,7 @@ struct PushSheet: View {
       if !issue.isEmpty {
         Text(issue).foregroundStyle(.orange).font(.callout).lineLimit(4).textSelection(.enabled)
       }
-    }.padding(24).frame(width: comparing == nil ? 560 : 740).foregroundStyle(look.text).background(look.rail)
+    }.padding(24).frame(width: comparing == nil ? 560 : 880).foregroundStyle(look.text).background(look.rail)
       .interactiveDismissDisabled(working).task { await load() }
   }
 
@@ -418,7 +418,8 @@ struct PushSheet: View {
       }
       if expanded == item.id {
         ForEach(item.images.keys.sorted(), id: \.self) { path in Text(path).font(.caption) }
-        DiffView(before: item.draft.base, after: item.post.text).frame(height: 128)
+        DraftComparison(before: item.draft.base, after: item.post.text, look: look,
+          beforeLabel: item.draft.isNew == true ? "Original" : "GitHub").frame(height: 150)
       }
     }.padding(9).background(look.canvas, in: RoundedRectangle(cornerRadius: 7))
   }
@@ -446,7 +447,7 @@ private struct PushComparison: View {
         }
       } else {
         HStack {
-          Text(mode == .git ? "− GitHub version     + Your draft" : "This post changed on GitHub. Which version do you want to keep?")
+          Text("This post changed on GitHub. Which version do you want to keep?")
           Spacer()
           FoldSegments("View", selection: $mode, values: [History.Mode.words, .git]) { $0.rawValue }.fixedSize()
         }
@@ -455,7 +456,7 @@ private struct PushComparison: View {
             RevisionComparison(diff: diff, mode: mode, change: 0, look: look,
               beforeLabel: "GitHub", afterLabel: "Your draft")
           } else { ProgressView("Comparing versions…") }
-        }.frame(maxWidth: .infinity).frame(height: 300)
+        }.frame(maxWidth: .infinity).frame(height: 360)
           .background(look.canvas, in: RoundedRectangle(cornerRadius: 8))
           .task {
             let before = latest.text, after = item.draft.text

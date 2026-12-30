@@ -1393,7 +1393,17 @@ extension Drafts {
     await reopened.refresh(now: start.addingTimeInterval(259200)) { "0.7.8" }
     precondition(reopened.available == nil)
     precondition(reopened.delay(at: start) == 0)
-    print("Daily release cache, offline fallback and numeric version check passed")
+    let manual = start.addingTimeInterval(259201)
+    let success = await reopened.refresh(now: manual, force: true) { "1.0.1" }
+    precondition(success && reopened.available == "1.0.1")
+    let offline = await reopened.refresh(now: manual, force: true) { throw URLError(.notConnectedToInternet) }
+    precondition(!offline && reopened.available == "1.0.1")
+    let invalid = await reopened.refresh(now: manual, force: true) { "<html>" }
+    precondition(!invalid && reopened.available == "1.0.1")
+    let current = await reopened.refresh(now: manual, force: true) { "0.7.9" }
+    precondition(current && reopened.available == nil)
+    await reopened.refresh(now: manual) { fatalError("Automatic check ignored manual check") }
+    print("Manual and daily update checks, offline fallback and numeric version check passed")
   }
 
   @MainActor static func checkStreamingReply() {

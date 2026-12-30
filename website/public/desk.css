@@ -48,21 +48,6 @@ body .lab .lead h1 {
   letter-spacing: -0.01em;
   border-radius: 10px;
 }
-:is(.start, .pricing) .cta {
-  background: var(--accent);
-  color: white;
-}
-:is(.start, .pricing) .cta:is(:hover, :focus-visible) {
-  filter: brightness(.87);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 26%, transparent),
-              0 4px 18px color-mix(in srgb, var(--accent) 34%, transparent),
-              0 0 44px 4px color-mix(in srgb, var(--accent) 44%, transparent);
-}
-@media (prefers-reduced-motion: no-preference) {
-  :is(.start, .pricing) .cta {
-    transition: box-shadow 240ms ease-out, background-color 180ms ease, filter 180ms ease;
-  }
-}
 #get {scroll-margin-top: 100px}
 .handoff {display: none; padding: 0; border: 0; width: 100%}
 .handoff summary::-webkit-details-marker {display: none}
@@ -87,8 +72,8 @@ body .lab .lead h1 {
   #get:target {display: inline-flex}
   .start:has(#get:target) .handoff {display: none}
 }
-@media (max-width: 1050px) {
-  body > header nav a:last-child {display: none}
+@media (min-width: 375px) {
+  body > header nav a[href="/changelog"] {display: inline}
 }
 @media (max-width: 480px) {
   body > header nav a:first-child {display: none}

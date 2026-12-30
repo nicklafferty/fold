@@ -1,4 +1,9 @@
 [
+  ["1.0.3", "2026-12-30", "Review changes side by side and check for updates with ⌘K", [
+    "Read the original on the left and your draft on the right. Both columns scroll together in Changes, pull request previews and revision history. In Git diff, extra lines leave space on the opposite side so the next matching lines stay aligned.",
+    "If someone else edited your post on GitHub, compare their version with yours before you push. Choose which whole version to keep.",
+    "Press ⌘K with no text selected, type “update” and choose Check for updates. You can also use Fold → Check for Updates. Check anytime, download when you want and restart when you’re ready."
+  ], "split-review", ["changes", "batch-push", "resolve-conflict", "revision-history", "commands", "install-fold"]],
   ["1.0.1", "2026-12-30", "Compare your draft with GitHub before you push", [
     "If a post changed on GitHub, Fold opens a comparison in the pull request window. Review highlighted words or a line-by-line Git diff, then keep your draft or use the GitHub version. Your title and notes stay in place while you review.",
     "Press ⌘P to review posts and ⌘Return to create the pull request when signed in with GitHub CLI. Refresh a site with ⌘R or the circular arrow at the bottom of the sidebar.",

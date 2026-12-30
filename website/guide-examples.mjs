@@ -46,6 +46,8 @@ set('install-fold', 'Update Fold', {
     '<div class="restart-actions">' + updateAction(3, 'Later') + updateAction(4, 'Restart Now') + '</div>',
   Later: updateAction(2, '<span class="site-mark">●</span> On My Mac　⌄') + writing('Keep writing. Open the switcher again when you’re ready.'),
   Restarted: line('✓ Fold updated', 'Draft saved') + intro,
+  '⌘K': line('Search commands', 'update') + updateAction(6, 'Check for updates ↵'),
+  Available: line('A new version of Fold is available') + updateAction(2, 'Download update'),
 })
 set('local-writing', 'On My Mac', {
   'Get Started': draft,
@@ -155,13 +157,19 @@ set('undo', 'Accepted rewrite', {
   'Undo ⌘Z': writing(original),
   'Redo ⇧⌘Z': writing(edit),
 })
+const splitReview = (left = 'GitHub', right = 'Your draft') =>
+  '<div class="split-review">' +
+  writing('<strong>' + left + '</strong><br><del>Out of the</del> 40 marketers I surveyed, <del>a total of</del> 37 <del>said they</del> use AI to build tools.') +
+  writing('<strong>' + right + '</strong><br><ins>Of the</ins> 40 marketers I surveyed, 37 use AI to build tools.') +
+  '</div>'
 set('restore-revision', 'Revision history', {
-  Changes: diff,
+  Changes: splitReview('Before', 'After'),
   'Full text': writing(edit),
   'Before edit': writing(original),
 })
+scenes['revision-history'] = scenes['restore-revision']
 set('changes', 'Review changes', {
-  Changes: line(path) + diff,
+  Changes: line(path) + splitReview(),
   'GitHub version': writing(original),
 })
 set(
@@ -356,15 +364,18 @@ set('push-count', 'Local changes', {
   'First blog':
     line(post, 'Local') + line('Survey design', 'Local') + line('Push', '2'),
 })
-set('resolve-conflict', 'Review GitHub changes', {
-  Compare: line('GitHub') + writing('<del>' + original + '</del>') +
-    line('Your draft') + writing('<ins>' + edit + '</ins>') +
+const conflictReview = (comparison) => set('resolve-conflict', 'Review GitHub changes', {
+  Compare: comparison +
     '<button data-step="1">Keep my draft</button> <button data-step="2">Use GitHub version</button>',
   Draft: writing(edit) + line('Ready for review', 'Create pull request ⌘↩') +
     '<button data-step="0">Compare again</button>',
   GitHub: writing(original) + quote('After confirmation, the post leaves this request. Your draft text stays in revision history.') +
     '<button data-step="0">Compare again</button>',
 })
+conflictReview(line('GitHub') + writing('<del>' + original + '</del>') +
+  line('Your draft') + writing('<ins>' + edit + '</ins>'))
+export const originalConflict = scenes['resolve-conflict']
+conflictReview(splitReview())
 set('merge-refresh', 'After a merge', {
   'Pull request': line(post, '#42') + line('View &amp; Merge on GitHub', '↗'),
   'Refresh ⌘R': line(post, 'On main') + line('Local changes', '0'),

@@ -295,7 +295,8 @@ struct Desk: View {
             "GitHub changed since your draft began. Review all differences below. Keeping your draft replaces the GitHub version on a new branch."
           ).foregroundStyle(.red)
         }
-        DiffView(before: m.selected?.text ?? "", after: m.draft.text)
+        DraftComparison(before: m.selected?.text ?? "", after: m.draft.text, look: look,
+          beforeLabel: m.site.offline || m.selected?.localOnly == true ? "Original" : "GitHub")
         HStack {
           Button(m.selected?.localOnly == true ? "Delete local draft" : "Restore GitHub version") {
             m.discard = true
@@ -600,6 +601,10 @@ struct Desk: View {
           ActivateFold(look: iconTheme, access: access) { access = $0; showingLicense = false }
             .frame(width: 510, height: 500)
         }
+        .sheet(isPresented: $model.showingUpdateCheck) {
+          UpdateCheckView(look: iconTheme, available: $update, staged: staged?.version,
+            installing: installing, install: install)
+        }
         .alert("Restart to update Fold?", isPresented: $confirmRestart) {
           Button("Later", role: .cancel) {}
           Button("Restart Now", action: restart)
@@ -645,6 +650,10 @@ struct Desk: View {
     .commands {
       if unlocked { SiteCommands(m: model) }
       CommandGroup(after: .appInfo) {
+        if unlocked {
+          Button("Check for Updates…") { model.perform(.checkUpdates) }
+            .disabled(model.showingUpdateCheck || model.showSettings || model.onboarding)
+        }
         if case .trial(let end) = access {
           Button("Activate Fold… (Trial ends " + end.formatted(date: .abbreviated, time: .omitted) + ")") {
             showingLicense = true

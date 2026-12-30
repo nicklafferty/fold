@@ -46,6 +46,31 @@ struct RevisionDiff {
       newTokens = b.indices.map { Token(text: b[$0], changed: added.contains($0)) }
     }
   }
+  struct Pair {
+    let left, right: Line?
+  }
+
+  // Align each replacement independently so extra lines never shift later context.
+  func pairs(in range: Range<Int>) -> [Pair] {
+    var result = [Pair]()
+    var i = range.lowerBound
+    while i < range.upperBound {
+      if !lines[i].changed {
+        result.append(Pair(left: lines[i], right: lines[i]))
+        i += 1
+        continue
+      }
+      let start = i
+      while i < range.upperBound && lines[i].changed { i += 1 }
+      let old = lines[start..<i].filter { $0.old != nil }
+      let new = lines[start..<i].filter { $0.new != nil }
+      for n in 0..<max(old.count, new.count) {
+        result.append(Pair(left: n < old.count ? old[n] : nil, right: n < new.count ? new[n] : nil))
+      }
+    }
+    return result
+  }
+
   let lines: [Line]
   let blocks: [Block]
   let hunks: [Range<Int>]

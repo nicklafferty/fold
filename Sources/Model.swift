@@ -203,6 +203,7 @@ enum Mode: String, CaseIterable {
   @Published var showingHistory = false
   @Published var showingSocial = false
   @Published var voiceSession: VoiceSession?
+  @Published var showingUpdateCheck = false
   @Published var showingLearnedPhrases = false
   @Published var cleanup: VoiceCleanup?
   @Published var polishing = false

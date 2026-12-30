@@ -73,7 +73,7 @@ summary::marker{color:#7053b0}
 @media(max-width:860px){#faq{padding-inline:6%}}
 @media(max-width:480px){nav a:first-child{font-size:0}nav a:first-child:after{content:"Review";font-size:13px}}
 
-@media(max-width:570px){header:not(.loghead) nav{gap:12px;font-size:13px}header:not(.loghead) nav a:last-child{display:none}}
+@media(max-width:570px){header:not(.loghead) nav{gap:12px;font-size:13px}}
 @media(max-width:395px){header:not(.loghead) nav a:first-child{display:none}}
 
 .controls button{display:flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap;padding-inline:clamp(10px,1.35vw,20px)}
@@ -138,4 +138,20 @@ body[data-theme]:not([data-theme=midnight]) #tour:after{background:linear-gradie
 @media(max-width:370px){
   #tour:before,#tour:after{top:280px}
   body[data-theme=paper] h1,body[data-theme=studio] h1{font-size:11vw}
+}
+
+:is(.start, .pricing, .manual header) .cta {
+  background: var(--accent);
+  color: white;
+}
+:is(.start, .pricing, .manual header) .cta:is(:hover, :focus-visible) {
+  filter: brightness(.87);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 26%, transparent),
+              0 4px 18px color-mix(in srgb, var(--accent) 34%, transparent),
+              0 0 44px 4px color-mix(in srgb, var(--accent) 44%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  :is(.start, .pricing, .manual header) .cta {
+    transition: box-shadow 240ms ease-out, background-color 180ms ease, filter 180ms ease;
+  }
 }

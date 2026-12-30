@@ -151,3 +151,20 @@
   for (const target of document.querySelectorAll('.group,#manual,#quick'))
     observer.observe(target)
 })()
+
+const trialLink = document.querySelector('#trial-link')
+if (trialLink) {
+  const input = trialLink.querySelector('input')
+  const status = trialLink.querySelector('[role=status]')
+  trialLink.ontoggle = () => { status.textContent = '' }
+  trialLink.querySelector('button').onclick = async () => {
+    try {
+      await navigator.clipboard.writeText(input.value)
+      status.textContent = 'Link copied'
+    } catch {
+      input.focus()
+      input.select()
+      status.textContent = 'Copy this link to open on your Mac.'
+    }
+  }
+}

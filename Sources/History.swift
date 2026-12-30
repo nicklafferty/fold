@@ -147,6 +147,30 @@ private struct RevisionDetail: View {
 
 }
 
+struct DraftComparison: View {
+  let before, after: String
+  let look: Look
+  var beforeLabel = "GitHub"
+  @State private var diff: RevisionDiff?
+
+  var body: some View {
+    Group {
+      if let diff {
+        RevisionComparison(diff: diff, mode: .words, change: 0, look: look,
+          beforeLabel: beforeLabel, afterLabel: "Your draft")
+      } else {
+        ProgressView("Comparing versions…").frame(maxWidth: .infinity, maxHeight: .infinity)
+      }
+    }.task(id: [before, after]) {
+      diff = nil
+      let result = await Task.detached(priority: .userInitiated) { [before, after] in
+        RevisionDiff(before: before, after: after)
+      }.value
+      if !Task.isCancelled { diff = result }
+    }
+  }
+}
+
 struct RevisionComparison: View {
   let diff: RevisionDiff
   let mode: History.Mode
@@ -158,36 +182,46 @@ struct RevisionComparison: View {
   private var red: Color { look.tone(0xA3283C, 0xA3283C, 0xFFA09A) }
 
   var body: some View {
-    ScrollViewReader { proxy in
-      ScrollView {
-        LazyVStack(alignment: .leading, spacing: 0) {
-          if diff.blocks.isEmpty { Text("No text changes").padding() }
-          if mode == .words {
-            ForEach(diff.blocks.indices, id: \.self) { i in
-              let block = diff.blocks[i]
-              VStack(alignment: .leading, spacing: 14) {
-                if diff.lines[block.range].contains(where: { $0.old != nil }) {
-                  passage(beforeLabel, block.oldTokens, red)
+    VStack(spacing: 0) {
+      HStack(spacing: 0) {
+        Text(beforeLabel).foregroundStyle(red).padding(.leading, 14)
+          .frame(maxWidth: .infinity, alignment: .leading)
+        Text(afterLabel).foregroundStyle(green).padding(.leading, 14)
+          .frame(maxWidth: .infinity, alignment: .leading)
+      }.font(.system(size: 12, weight: .semibold)).frame(height: 34)
+      Divider()
+      ScrollViewReader { proxy in
+        ScrollView {
+          LazyVStack(spacing: 0) {
+            if diff.blocks.isEmpty { Text("No text changes").foregroundStyle(look.subtle).padding() }
+            if mode == .words {
+              ForEach(diff.blocks.indices, id: \.self) { i in
+                let block = diff.blocks[i]
+                let lines = diff.lines[block.range]
+                HStack(alignment: .top, spacing: 0) {
+                  passage(beforeLabel, lines.contains { $0.old != nil } ? block.oldTokens : [], red)
+                  passage(afterLabel, lines.contains { $0.new != nil } ? block.newTokens : [], green)
+                }.id("change-\(i)")
+                Divider()
+              }
+            } else {
+              ForEach(diff.hunks.indices, id: \.self) { i in
+                let pairs = diff.pairs(in: diff.hunks[i])
+                Color.clear.frame(height: 1).id("change-\(i)")
+                ForEach(pairs.indices, id: \.self) { n in
+                  HStack(alignment: .top, spacing: 0) {
+                    gitLine(pairs[n].left, left: true)
+                    gitLine(pairs[n].right, left: false)
+                  }
                 }
-                if diff.lines[block.range].contains(where: { $0.new != nil }) {
-                  passage(afterLabel, block.newTokens, green)
-                }
-              }.padding(.horizontal, 22).padding(.vertical, 16).id("change-\(i)")
-              Divider()
+                Divider().padding(.vertical, 8)
+              }.font(.system(size: 12, design: .monospaced))
             }
-          } else {
-            ForEach(diff.hunks.indices, id: \.self) { i in
-              let range = diff.hunks[i]
-              let old = diff.lines[range].compactMap(\.old)
-              let new = diff.lines[range].compactMap(\.new)
-              Text("@@ -\(old.first ?? 0),\(old.count) +\(new.first ?? 0),\(new.count) @@")
-                .foregroundStyle(look.accent).padding(.horizontal, 14).padding(.vertical, 8)
-                .frame(maxWidth: .infinity, alignment: .leading).background(look.accent.opacity(0.08)).id("change-\(i)")
-              ForEach(range, id: \.self) { n in gitLine(diff.lines[n]) }
-            }.font(.system(size: 12, design: .monospaced))
-          }
-        }.textSelection(.enabled)
-      }.id(mode).onChange(of: change) { proxy.scrollTo("change-\(change)", anchor: .top) }
+          }.textSelection(.enabled)
+        }.id(mode).onChange(of: change) { proxy.scrollTo("change-\(change)", anchor: .top) }
+      }
+    }.overlay {
+      if !diff.blocks.isEmpty { Rectangle().fill(look.subtle.opacity(0.2)).frame(width: 1).allowsHitTesting(false) }
     }
   }
 
@@ -201,20 +235,25 @@ struct RevisionComparison: View {
       }
       text.append(part)
     }
-    return VStack(alignment: .leading, spacing: 6) {
-      Text(title).font(.system(size: 12, weight: .semibold)).foregroundStyle(color)
-      Text(text.characters.isEmpty ? AttributedString("Blank line") : text)
-        .font(.system(size: 15)).lineSpacing(5).fixedSize(horizontal: false, vertical: true)
-    }.frame(maxWidth: .infinity, alignment: .leading)
+    let empty = tokens.isEmpty ? "No text" : "Blank line"
+    let content = text.characters.isEmpty ? AttributedString(empty) : text
+    return Text(content)
+      .font(.system(size: 15)).lineSpacing(5).foregroundStyle(text.characters.isEmpty ? look.subtle : look.text)
+      .fixedSize(horizontal: false, vertical: true).padding(14)
+      .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+      .accessibilityLabel(Text("\(title), \(content)"))
   }
 
-  private func gitLine(_ line: RevisionDiff.Line) -> some View {
-    let tint = line.old == nil ? green : red
-    return HStack(alignment: .top, spacing: 8) {
-      Text(line.old.map(String.init) ?? "").frame(width: 34, alignment: .trailing).foregroundStyle(look.subtle)
-      Text(line.new.map(String.init) ?? "").frame(width: 34, alignment: .trailing).foregroundStyle(look.subtle)
-      Text(line.changed ? (line.old == nil ? "+" : "-") : " ").foregroundStyle(tint)
-      Text(verbatim: line.text).lineSpacing(3).frame(maxWidth: .infinity, alignment: .leading)
-    }.padding(.vertical, 4).padding(.trailing, 12).background(line.changed ? tint.opacity(0.12) : .clear)
+  private func gitLine(_ line: RevisionDiff.Line?, left: Bool) -> some View {
+    let tint = left ? red : green
+    let number = left ? line?.old : line?.new
+    let changed = line?.changed == true
+    return HStack(alignment: .top, spacing: 6) {
+      Text(number.map(String.init) ?? "").frame(width: 38, alignment: .trailing).foregroundStyle(look.subtle)
+      Text(changed ? (left ? "−" : "+") : " ").foregroundStyle(tint)
+      Text(verbatim: line?.text ?? "").lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+    }.padding(.vertical, 4).padding(.trailing, 8)
+      .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+      .background(changed ? tint.opacity(0.12) : .clear)
   }
 }

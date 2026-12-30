@@ -41,9 +41,11 @@ enum DeskAction: String, CaseIterable {
   case maintenance = "Site maintenance"
   case docs = "Open Fold docs"
   case searchConsole = "Google Search Console"
+  case checkUpdates = "Check for updates"
   case settings = "Writing settings"
   var symbol: String {
     switch self {
+    case .checkUpdates: return "arrow.triangle.2.circlepath"
     case .docs: return "book"
     case .searchConsole: return "chart.line.uptrend.xyaxis"
     case .maintenance: return "heart.text.square"
@@ -83,6 +85,7 @@ enum DeskAction: String, CaseIterable {
     switch self {
     case .personalVoice: return "personal insights learn archive export writing style vocabulary"
     case .writeLikeMe: return "blind voice test rewrite personalized"
+    case .checkUpdates: return "fold version upgrade latest release"
     case .docs: return "help documentation guides manual"
     case .searchConsole: return "gsc traffic google analytics oauth"
     case .maintenance: return "health what to fix bulk find replace links scheduled dates"
@@ -205,6 +208,7 @@ extension Model {
   func perform(_ action: DeskAction) {
     switch action {
     case .distribute: if selected != nil && !busy && save(true) { showingSocial = true }
+    case .checkUpdates: showingUpdateCheck = true
     case .docs: NSWorkspace.shared.open(FoldHelp.url())
     case .searchConsole: if !busy && save(true) { maintenance = .google }
     case .maintenance: if !busy && save(true) { maintenance = .health }
