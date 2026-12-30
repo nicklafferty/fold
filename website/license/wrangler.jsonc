@@ -7,7 +7,7 @@
   "send_email": [
     {
       "name": "EMAIL",
-      "allowed_sender_addresses": ["license@mail.writewithfold.com"],
+      "allowed_sender_addresses": ["nick@mail.writewithfold.com"],
     },
   ],
   "d1_databases": [
