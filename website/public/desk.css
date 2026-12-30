@@ -214,6 +214,9 @@ body .lab .lead h1 {
   box-shadow: inset 0 -2px var(--focus);
 }
 .pages {
+  position: relative;
+  --draft-inset: 32px clamp(20px, 5vw, 96px);
+  --draft-type: 16px/1.8 var(--writing);
   display: flex;
   height: clamp(340px, 45vh, 610px);
 }
@@ -222,10 +225,10 @@ body .lab .lead h1 {
   flex: 1;
   min-width: 0;
   margin: 0;
-  padding: 32px clamp(20px, 5vw, 96px);
+  padding: var(--draft-inset);
   border: none;
   color: var(--ink);
-  font: 16px/1.8 var(--writing);
+  font: var(--draft-type);
   resize: none;
   outline: none;
   overflow: auto;
@@ -405,9 +408,9 @@ body .lab .popup :is(p, small) {
     border-left: none;
     border-top: 1px solid var(--edge-ui);
   }
-  #desk #source {
-    font-size: 15px;
-    padding: 20px;
+  .pages {
+    --draft-inset: 20px;
+    --draft-type: 15px/1.8 var(--writing);
   }
   .tools kbd {
     display: none;
@@ -760,4 +763,74 @@ body .lab .popup :is(p, small) {
 @media (max-width: 700px) {
   .benefit-list {grid-template-columns: 1fr; gap: 24px}
   .benefits h2, #faq h2 {text-align: left}
+}
+
+.live-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-right: 6px;
+  color: var(--accent);
+  font-weight: 600;
+}
+.live-label::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.edit-cue {
+  position: absolute;
+  inset: 0;
+  padding: var(--draft-inset);
+  font: var(--draft-type);
+  pointer-events: none;
+  white-space: nowrap;
+}
+.edit-cue > span {
+  color: transparent;
+  user-select: none;
+  background: color-mix(in srgb, var(--focus) 14%, transparent);
+  border-radius: 3px;
+}
+.edit-cue > span::after {
+  content: '';
+  display: inline-block;
+  vertical-align: text-bottom;
+  height: 1.15em;
+  width: 2px;
+  margin-left: 2px;
+  background: var(--focus);
+}
+#desk .edit-cue button {
+  position: relative;
+  pointer-events: auto;
+  background: var(--focus);
+  color: var(--page);
+  margin-left: 14px;
+  padding: 5px 10px;
+  font: 650 12px/1.4 system-ui;
+  vertical-align: middle;
+}
+.edit-cue button::before {
+  content: '';
+  position: absolute;
+  top: calc(50% - 4px);
+  left: -4px;
+  width: 8px;
+  height: 8px;
+  background: inherit;
+  transform: rotate(45deg);
+}
+#desk .edit-cue button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .edit-cue > span::after {animation: blink-cue 1.1s steps(2, jump-none) 4}
+  @keyframes blink-cue {50% {opacity: 0}}
+}
+@media (max-width: 400px) {
+  .edit-cue button span {display: none}
 }

@@ -1012,7 +1012,38 @@
       act(id)
     }
   })
+  function inviteEdit() {
+    if (state.id !== 0 || src.value !== examples[0]) return
+    const heading = src.value.split('\n', 1)[0]
+    const cue = el('div', null, 'edit-cue')
+    const mirror = el('span', heading)
+    mirror.setAttribute('aria-hidden', 'true')
+    const edit = button('Edit', () => {
+      src.focus()
+      src.setSelectionRange(2, heading.length)
+    })
+    edit.setAttribute('aria-label', 'Edit the sample title')
+    edit.append(el('span', ' this title'))
+    cue.append(mirror, edit)
+    $('.pages', desk).prepend(cue)
+
+    const controller = new AbortController()
+    const dismiss = () => {
+      cue.remove()
+      controller.abort()
+    }
+    const { signal } = controller
+    for (const event of ['focusin', 'click']) {
+      desk.addEventListener(event, (e) => {
+        if (!cue.contains(e.target)) dismiss()
+      }, { signal })
+    }
+    modal.addEventListener('focusin', dismiss, { signal })
+    src.addEventListener('scroll', dismiss, { signal })
+    window.addEventListener('storage', dismiss, { signal })
+  }
   open(state.id)
+  inviteEdit()
   $('.tools [data-do=write]').classList.add('active')
   const sync = () => ($('.site img').src = $('.logo img').src)
   sync()
