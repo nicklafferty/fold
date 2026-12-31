@@ -1063,7 +1063,7 @@ body .lab .popup :is(p, small) {
 .key-browser {background:var(--rail);padding:12px;min-width:0}
 .key-browser input {width:100%;font:inherit;padding:9px 12px;background:var(--page);color:var(--ink);border:1px solid var(--edge-ui);border-radius:8px}
 .key-browser input::placeholder {color:var(--secondary)}
-.key-list {overflow:auto;height:330px;margin-top:8px;scrollbar-color:var(--picked) transparent}
+.key-list {overflow:auto;height:386px;margin-top:8px;scrollbar-color:var(--picked) transparent}
 .key-list h3 {font:600 12px system-ui;letter-spacing:.05em;text-transform:uppercase;color:var(--secondary);margin:14px 9px 6px}
 #shortcuts button {display:flex;align-items:center;justify-content:space-between;gap:10px;font:500 14px system-ui;background:transparent;border:0;color:var(--ink);border-radius:8px;cursor:pointer;text-align:left;padding:8px 10px}
 #shortcuts .key-list button {width:100%}
@@ -1075,19 +1075,80 @@ body .lab .popup :is(p, small) {
 .key-demo header {padding:0;gap:10px;justify-content:space-between;font-size:19px}
 .key-cap {color:var(--focus)}
 .key-tip {min-height:3em;color:var(--secondary)!important;margin:8px 0 16px}
-.key-sample {background:var(--rail);padding:22px;border-radius:10px;font:17px/1.55 var(--writing);min-height:168px;margin-bottom:16px}
-.key-sample small {display:block;color:var(--secondary);font:550 13px system-ui;margin-bottom:14px}
+.key-sample {background:var(--page);border:1px solid var(--edge-ui);border-radius:10px;margin-bottom:16px;overflow:hidden;container-type:inline-size;color:var(--ink);font:14px/1.5 system-ui}
+.key-sample small {display:block;color:var(--secondary);font:550 13px system-ui;margin-bottom:12px}
 .key-sample mark {background:var(--picked);color:var(--focus);padding:2px 3px;border-radius:4px}
 .key-sample i {border-right:2px solid var(--focus)}
-.key-sample .halves {display:grid;grid-template-columns:1fr 1fr;font-size:15px}
-.halves>div {padding-right:12px}
-.halves>div+div {padding:0 0 0 14px;border-left:1px solid var(--edge-ui);font-family:Georgia,serif}
+.key-sample svg {flex:none}
+#shortcuts .key-sample button {font-size:13px;min-height:30px;justify-content:start;gap:7px;padding:5px 8px;border-radius:6px}
+#shortcuts .key-sample button:hover {background:var(--picked);color:var(--focus)}
+#shortcuts .key-sample button:active {opacity:.75}
+.km-bar,.km-tabs,.km-palette>div:first-child {display:flex;align-items:center;gap:4px;background:var(--rail);padding:6px 9px;border-bottom:1px solid var(--edge-ui)}
+.km-bar button:nth-child(4),.km-tabs button:last-child,.km-results button span {margin-left:auto}
+.km-body {display:flex;height:226px}
+.km-pane {position:relative;flex:1;min-width:0;overflow:auto;padding:20px;font:16px/1.6 var(--writing)}
+.km-pane:has(.km-tabs,.km-split,.km-article,.km-prefs) {padding:0}
+.km-pane:has(.km-overlay) {overflow:hidden}
+.km-article {padding:24px 7%;font-size:15px}
+.km-article strong,.km-split strong {display:block;font:680 20px/1.2 system-ui;letter-spacing:-.03em;margin-bottom:14px}
+.km-article div {margin-top:10px}
+.km-side {flex:0 0 36%;background:var(--rail);border-right:1px solid var(--edge-ui);padding:6px;overflow:auto}
+.km-side strong {display:flex;gap:6px;align-items:center;color:var(--secondary);font-size:12px;margin:9px}
+#shortcuts .km-side button,#shortcuts .km-results button {width:100%}
+.km-side svg,.km-results svg {color:var(--focus)}
+.km-overlay {position:absolute;inset:0;display:grid;place-items:center;background:color-mix(in srgb,var(--rail) 62%,transparent);font:14px system-ui}
+.km-palette {width:min(90%,385px);border-radius:12px;background:var(--page);box-shadow:0 8px 26px #0003,0 0 0 1px var(--edge-ui);overflow:hidden}
+.km-palette>div:first-child {padding-left:15px;color:var(--focus)}
+.km-palette input {font:inherit;background:transparent;color:var(--ink);border:none;min-width:0;flex:1;padding:5px}
+.km-palette input::placeholder {color:var(--secondary)}
+.km-results {padding:6px;max-height:152px;overflow:auto}
+.km-results button span {color:var(--secondary);font-size:12px}
+.km-prefs {font:14px system-ui;padding:14px 20px}
+.km-prefs strong {display:block;margin-bottom:6px}
+#shortcuts .km-prefs button {justify-content:space-between;width:100%;padding:6px 0}
+.km-prefs button span+span {width:31px;height:18px;background:var(--secondary);border-radius:10px;padding:3px}
+.km-prefs button span+span:before {content:'';display:block;width:12px;height:12px;background:var(--page);border-radius:50%}
+.km-prefs [aria-checked=true] span+span {background:var(--focus)}
+.km-prefs [aria-checked=true] span+span:before {transform:translateX(13px)}
+.km-prefs>div {border-top:1px solid var(--edge-ui);padding-top:9px;margin-top:7px;font:13px/1.5 var(--writing)}
+.km-prefs:has(button:nth-of-type(1)[aria-checked=true]) div span:nth-child(3),
+.km-prefs:has(button:nth-of-type(2)[aria-checked=true]) div span:first-child,
+.km-prefs:has(button:nth-of-type(3)[aria-checked=true]) div span:nth-child(2) {background:color-mix(in srgb,var(--focus) 22%,transparent);text-decoration:underline var(--focus);text-underline-offset:3px}
+.km-split {display:grid;grid-template-columns:1fr 1fr;height:100%;font-size:15px}
+.km-split>div {padding:18px}
+.km-split>div+div {border-left:1px solid var(--edge-ui);font:18px/1.5 Georgia,serif;background:var(--rail)}
+.km-split>div+div strong {font:700 23px Georgia,serif}
+.km-split small {color:var(--focus);margin-bottom:20px}
+@container(max-width:420px){
+  .km-split>div {padding:14px 10px}
+  .km-split,.km-article {font-size:13px}
+  .km-split>div+div {font-size:16px}
+  .km-split strong,.km-split>div+div strong,.km-article strong {font-size:17px}
+  .km-side {flex-basis:41%;padding:4px}
+  .km-side button svg,.km-tabs button:not(:last-child) svg {display:none}
+  #shortcuts .key-sample button {font-size:12px;padding:5px}
+  .km-article {padding:16px 10px}
+  .km-prefs {padding:10px 12px}
+  .km-palette input {font-size:16px}
+}
 @media(max-width:740px){
   #shortcuts {margin:50px auto}
   .key-workspace {grid-template-columns:1fr}
-  .key-demo {grid-row:1}
+  .key-demo {grid-row:1;padding:12px}
   .key-list {height:198px}
-  .key-sample {min-height:138px;font-size:15px;padding:14px}
-  .key-sample .halves {font-size:13px}
   .key-demo header {font-size:16px}
+  .key-tip {font-size:14px;margin:6px 0 10px}
+}
+.km-sheet {font:15px/1.75 system-ui}
+.km-sheet small {color:var(--focus);font-size:16px;font-weight:600;border-bottom:1px solid var(--edge-ui);padding-bottom:10px}
+.km-tabs span {padding:4px 10px;font:550 12px system-ui}
+.km-tabs span+span {color:var(--focus);background:var(--picked);border-radius:6px}
+.km-pane:has(.km-tabs) .km-overlay {top:38px}
+.km-overlay {backdrop-filter:blur(3px)}
+#shortcuts .km-split:has(button)>div {display:flex;flex-direction:column;font:14px/1.4 var(--writing)}
+#shortcuts .km-split button {margin-top:auto;align-self:start;background:var(--focus);color:var(--page)}
+#shortcuts .km-split button:hover {filter:brightness(1.12)}
+@media(prefers-reduced-motion:no-preference){
+  .km-prefs button span+span:before {transition:transform .16s ease-out}
+  .km-prefs button span+span,.km-prefs div span {transition:background-color .18s}
 }
