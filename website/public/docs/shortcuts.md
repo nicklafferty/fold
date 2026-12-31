@@ -7,7 +7,7 @@ source: Shortcuts.swift
 
 ## What it is
 
-The searchable shortcut list groups Fold commands, site switches and Mac editing keys.
+[Try each shortcut in the browser](https://writewithfold.com/#shortcuts). The searchable shortcut list groups Fold commands, site switches and Mac editing keys.
 
 ## How it works
 

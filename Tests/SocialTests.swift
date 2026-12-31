@@ -7,7 +7,7 @@ enum SocialTests {
     let store = Store(root: root)
     let site = Site.all[0]
     let post = Post(
-      "blog/example.md",
+      "content/blog/example.md",
       """
       ---
       title: A survey
@@ -26,7 +26,21 @@ enum SocialTests {
     let context = SocialPlan.scaffold(
       Post("test.md", "I surveyed 40 people in engineering.\n37 of them built their own tools."))
     precondition(context[0].copy.contains("40 people") && context[0].copy.contains("37 of them"))
+    for i in 0..<5 {
+      let theta = (CGFloat(i) + 0.5) * 2 * CGFloat.pi / 5
+      let point = CGPoint(x: 42 + sin(theta) * 32, y: 42 - cos(theta) * 32)
+      precondition(SocialWheel.segment(point) == i)
+    }
+    precondition(SocialWheel.segment(CGPoint(x: 42, y: 42)) == nil)
     var plan = try SocialPlan.load(store, site, post)
+    precondition(plan.canCheckAutomatically(site, post))
+    var custom = plan
+    custom.link = "https://example.com/post"
+    precondition(!custom.canCheckAutomatically(site, post))
+    custom.checkedLink = custom.link
+    precondition(custom.canCheckAutomatically(site, post))
+    custom.link = "https://example.com/another-post"
+    precondition(!custom.canCheckAutomatically(site, post))
     plan.items = SocialPlan.scaffold(post)
     precondition(plan.items.count == 4 && plan.items[0].copy.contains("40"))
     precondition(!plan.items.contains(where: { $0.copy.contains("internal") }))
@@ -59,6 +73,82 @@ enum SocialTests {
     let isolated = try SocialPlan.load(store, Site.all[1], post)
     precondition(
       !changed.live && !changed.reviewed && changed.items == plan.items && isolated.items.isEmpty)
+    try SocialPlan.markReviewed(store, site, post)
+    let reviewed = try SocialPlan.load(store, site, post)
+    precondition(reviewed.reviewed && reviewed.items == plan.items)
+    precondition(SocialPlan.matchesPage("<h1>A <em>survey</em></h1>", title: post.title))
+    precondition(!SocialPlan.matchesPage("<title>Page not found</title>", title: post.title))
+    precondition(
+      SocialPlan.matchesPage(
+        "<title>Building a social habit | Blog</title>", title: "Building a social habit"))
+    var verified = changed
+    verified.publication(true, unchanged: false)
+    precondition(verified.live && !verified.reviewed)
+    verified.publication(true, unchanged: true)
+    precondition(verified.reviewed)
+    verified.publication(false, unchanged: true)
+    precondition(!verified.live && !verified.reviewed)
+    verified.manualReview = false
+    verified.publication(true, unchanged: true)
+    precondition(!verified.reviewed)
+    verified.manualLive = true
+    verified.publication(false, unchanged: true)
+    precondition(verified.live)
+    for network in ShareNetwork.allCases {
+      let bytes = try network.prepareGraphic(png)
+      let photo = NSBitmapImageRep(data: bytes)!
+      precondition(photo.pixelsWide == (network == .x ? 1600 : 1200))
+      precondition(photo.pixelsHigh == (network == .x ? 900 : 627))
+    }
+    plan.goal = "Invite readers to submit examples"
+    let prompt = plan.request(item, post: post, instruction: "Keep the numbers")
+    precondition(
+      prompt.contains(post.body) && prompt.contains(plan.objective)
+        && !prompt.contains("private: internal"))
+    let entries = [
+      ["angle": "Observation", "copy": "Lead"],
+      ["angle": "Backstory", "copy": "Why"],
+      ["angle": "Method", "copy": "First\n---\nSecond\n---\nThird"],
+      ["angle": "Discussion", "copy": "Question"],
+    ]
+    for count in [3, 4] {
+      let json = String(
+        decoding: try JSONEncoder().encode(Array(entries.prefix(count))), as: UTF8.self)
+      let week = try SocialPlan.story(json, post: post, count: count)
+      precondition(week.count == count && week[2].isThread && !week[2].attach)
+      precondition(week[2].messages(plan.link) == ["First", "Second", "Third\n\n" + plan.link])
+      precondition((try? SocialPlan.story(json, post: post, count: count == 3 ? 4 : 3)) == nil)
+    }
+    var thread = ShareDraft(
+      network: .x, angle: "Tips", copy: "First\n---\nSecond", date: Date(), thread: true,
+      channel: channel)
+    let threadClient = BufferClient(key: "fixture") { request in
+      let body = try JSONSerialization.jsonObject(with: request.httpBody!) as! Object
+      let input = (body["variables"] as! Object)["input"] as! Object
+      let meta = (input["metadata"] as! Object)["twitter"] as! Object
+      let parts = meta["thread"] as! [[String: String]]
+      precondition(input["text"] as? String == "First" && parts.count == 2)
+      precondition(
+        parts.first?["text"] == "First"
+          && parts.last?["text"] == "Second\n\nhttps://example.com/post")
+      let data = try JSONSerialization.data(withJSONObject: [
+        "data": ["createPost": ["post": ["id": "thread", "status": "scheduled"]]]
+      ])
+      return (
+        data,
+        HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+      )
+    }
+    _ = try await threadClient.publish(thread, plan: plan, now: true, png: nil)
+    thread.copy += String(repeating: "a", count: 275)
+    precondition(thread.problem(plan) != nil)
+    thread.copy = "One post"
+    precondition(thread.problem(plan) != nil)
+    plan.picks = [SocialPick(angle: "Opening", model: "A", compared: ["A", "B", "C"], blind: true)]
+    plan.graphicStyle = "Deep blue"
+    try store.save(plan, SocialPlan.file(site, post))
+    let savedPlan = try SocialPlan.load(store, site, post)
+    precondition(savedPlan.picks == plan.picks && savedPlan.graphicStyle == plan.graphicStyle)
     var calls = 0
     let client = BufferClient(key: "test") { req in
       calls += 1

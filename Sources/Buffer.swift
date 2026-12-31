@@ -191,14 +191,19 @@ struct BufferClient {
     -> BufferReceipt
   {
     if let issue = item.problem(plan) { throw Failure(issue) }
-    guard let channel = item.channel, item.attach == (png != nil) else {
-      throw Failure("Check channel and chart.")
+    guard let channel = item.channel, (item.attach || item.graphic != nil) == (png != nil) else {
+      throw Failure("Check the channel and attached image.")
     }
     var args: Object = [
       "channelId": channel.id, "schedulingType": "automatic",
       "mode": now ? "shareNow" : (nextSlot ? "addToQueue" : "customScheduled"),
       "text": item.message(plan.link),
     ]
+    if item.isThread {
+      let posts = item.messages(plan.link)
+      args["text"] = posts[0]
+      args["metadata"] = ["twitter": ["thread": posts.map { ["text": $0] }]]
+    }
     if !now && !nextSlot {
       guard item.date > Date() else { throw Failure("Choose a future date.") }
       args["dueAt"] = ISO8601DateFormatter().string(from: item.date)
@@ -207,6 +212,9 @@ struct BufferClient {
       var image: Object = ["id": try await upload(channel, png: png, imageURL: item.imageURL)]
       if item.attach, let chart = SocialChart.parse(item.chart) {
         image["metadata"] = ["altText": chart.description]
+      }
+      if item.graphic != nil, let alt = item.alt, !alt.isEmpty {
+        image["metadata"] = ["altText": alt]
       }
       args["assets"] = [["image": image]]
     }

@@ -6,20 +6,21 @@
 <title>Fold | A Markdown editor for Mac and GitHub</title>
 <meta name="description" content="Write Markdown on your Mac, preview your site, and send several posts in one GitHub pull request. Teach Fold your voice with edits you approve.">
 <link rel="canonical" href="https://writewithfold.com/">
-<meta property="og:image" content="https://writewithfold.com/fold-editor.png?v=106&retina=1&focus=1">
+<meta property="og:image" content="https://writewithfold.com/fold-editor.png?v=110&retina=1&focus=1">
 <link rel="icon" href="/fold.png">
-<link rel="stylesheet" href="/style.css?v=106&tour=css2">
-<script defer src="/theme.js?v=106"></script>
-<script defer src="/site.js?v=106&desk=5"></script>
-<link rel="stylesheet" href="/preview-colors.css?v=106&desk=5">
-<link rel="stylesheet" href="/previews.css?v=106">
-<link rel="stylesheet" href="/demos.css?v=106&logos=1">
-<script defer src="/demos.js?v=106&docs=1&desk=2"></script>
-<link rel="stylesheet" href="/practice.css?v=106">
-<script defer src="/practice.js?v=106"></script>
-<link rel="stylesheet" href="/desk.css?v=106&desk=12">
-<script defer src="/marked.min.js?v=106"></script>
-<script defer src="/desk.js?v=106&desk=4"></script>
+<link rel="stylesheet" href="/style.css?v=110&tour=css2">
+<script defer src="/theme.js?v=110"></script>
+<script defer src="/site.js?v=110&desk=5"></script>
+<link rel="stylesheet" href="/preview-colors.css?v=110&desk=5">
+<link rel="stylesheet" href="/previews.css?v=110">
+<link rel="stylesheet" href="/demos.css?v=110&logos=1">
+<script defer src="/demos.js?v=110&docs=1&desk=2"></script>
+<link rel="stylesheet" href="/practice.css?v=110">
+<script defer src="/practice.js?v=110"></script>
+<link rel="stylesheet" href="/desk.css?v=110&desk=12">
+<script defer src="/marked.min.js?v=110"></script>
+<script defer src="/desk.js?v=110&desk=4"></script>
+<script defer src="/shortcuts.js?v=110"></script>
 </head>
 <body>
 <header><a class="logo" href="/"><img src="/fold.png" alt="" width="36" height="36">Fold</a>
@@ -78,7 +79,7 @@
     <div class="change add"><span>+</span><div><ins>Of the</ins> 40 marketers I surveyed, 37 use AI to build tools, automations, or agents.</div></div>
     <div class="bar"><span class="muted">Suggested edit</span><span class="accent">Refine</span> Reject <span class="primary">Accept</span></div>
   </div>
-  <div class="fold-ui" data-example="social" hidden><!-- social --><div class="fold-ui practice"><div class="practice-head"><strong>Social posts</strong><div role="group" aria-label="Social posts"><button type="button" aria-pressed="true">Drafts</button><button type="button" aria-pressed="false">Queue</button><button type="button" aria-pressed="false">Sent</button><button type="button" aria-pressed="false">Insights</button></div></div><div aria-live="polite"><div class="sample-body"><div class="sample-row"><strong>◕ 4/5 · Share on social</strong><span>X · Sample draft</span></div><label>Edit the finding<textarea rows="3" data-social-copy>37 of the 40 marketers I surveyed built tools with AI. What did you build?</textarea></label><button data-step="1">Try a sample queue</button></div><div class="sample-body" hidden><strong>Next available · X</strong><p data-social-result></p><button data-step="2">Simulate publishing</button></div><div class="sample-body" hidden><strong>● 5/5 · Shared</strong><p data-social-result></p><button data-step="3">See sample results</button></div><div class="sample-body" hidden><div class="sample-row"><span>Sample impressions</span><span>1,820</span></div><div class="sample-row"><span>Clicks</span><span>22</span></div><div class="sample-row"><span>Comments</span><span>3</span></div><button data-step="0">Edit draft again</button></div></div></div><!-- /social -->
+  <div class="fold-ui" data-example="social" hidden><!-- social --><div class="fold-ui practice"><div class="practice-head"><strong>Social posts</strong><div role="group" aria-label="Social posts"><button type="button" aria-pressed="true">Plan</button><button type="button" aria-pressed="false">Compare</button><button type="button" aria-pressed="false">Draft</button><button type="button" aria-pressed="false">Graphic</button><button type="button" aria-pressed="false">Queue</button><button type="button" aria-pressed="false">Insights</button></div></div><div aria-live="polite"><div class="sample-body"><div class="sample-row"><span>◕ 3/5 · Draft social posts</span><span>Article live</span></div><strong>How marketers use AI</strong><div class="sample-row"><span>Day 1 · X</span><span>Lead with the result</span></div><div class="sample-row"><span>Day 2 · LinkedIn</span><span>Tell the story</span></div><div class="sample-row"><span>Day 4 · X thread</span><span>Teach the process</span></div><div class="sample-row"><span>Day 7 · LinkedIn</span><span>Invite replies</span></div><button data-step="1">Compare three drafts</button></div><div class="sample-body" hidden><strong>Pick an opening for X</strong><div class="sample-row"><span>37 of the 40 marketers I surveyed build tools with AI.</span><button data-opening data-step="2">Pick A</button></div><div class="sample-row"><span>I asked 40 marketers what they build with AI. Only three said nothing.</span><button data-opening data-step="2">Pick B</button></div><div class="sample-row"><span>Who builds tools with AI? In my survey, 37 out of 40 marketers do.</span><button data-opening data-step="2">Pick C</button></div></div><div class="sample-body" hidden><label>Edit the post<textarea rows="3" data-social-copy>37 of the 40 marketers I surveyed build tools with AI.</textarea></label><button data-step="3">Try a sample graphic</button></div><div class="sample-body" hidden><div data-art-card><small>Marketing survey</small><strong>37 of 40</strong>marketers build tools with AI</div><div class="sample-row"><button data-art-style>Change style</button><span>X · 1600 × 900</span></div><button data-step="4">Preview in queue</button></div><div class="sample-body" hidden><strong>Next available · X</strong><p data-social-result></p><button data-step="5">See sample results</button></div><div class="sample-body" hidden><div class="sample-row"><span>Sample impressions</span><span>1,820</span></div><div class="sample-row"><span>Clicks</span><span>22</span></div><div class="sample-row"><span>Comments</span><span>3</span></div><button data-step="0">Back to the plan</button></div></div></div><!-- /social -->
   </div>
   <div class="fold-ui" data-example="refresh" hidden>
     <!-- refresh --><div class="fold-ui practice"><div class="practice-head"><strong>Refresh post</strong><div role="group" aria-label="Refresh post"><button type="button" aria-pressed="true">Audit</button><button type="button" aria-pressed="false">Review</button><button type="button" aria-pressed="false">Draft</button></div></div><div aria-live="polite"><div class="sample-body"><div class="refresh-pair"><div><strong>Update first</strong><p>“Most marketers” hides the most interesting part of your survey. Give readers the count and the sample size.</p></div><div><label>How many of the 40 marketers built tools with AI?<input data-count type="number" min="0" max="40" required value="37"></label></div></div><button data-step="1">Prepare edits</button></div><div class="sample-body" hidden><div class="refresh-pair"><div><strong>Original</strong><p>Most marketers I surveyed use AI to build tools.</p></div><label>Suggested<textarea data-wording rows="4" required></textarea></label></div><div class="sample-row"><button data-original data-step="2">Keep original</button><button data-step="2">Save &amp; accept</button></div></div><div class="sample-body" hidden><strong>How marketers use AI</strong><div class="sample-page" data-result></div><button data-step="0">Try again</button></div></div></div><!-- /refresh -->
@@ -189,7 +190,7 @@
 <p>Press <kbd>⌘P</kbd> to compare your draft with GitHub side by side, choose the posts to include and send them in one pull request.</p>
 <a href="/docs#batch-push">Push to GitHub <span aria-hidden="true">↗</span></a></li>
 <li><h3>You hit publish and forget to share it.</h3>
-<p>Turn the article into drafts for X and LinkedIn. Schedule them through Buffer and track results alongside the original post.</p>
+<p>Give Fold a goal. Turn your article into a week of X and LinkedIn drafts, compare three openings and make a graphic to match. Schedule through Buffer and see which posts brought readers back.</p>
 <a href="/docs#social-posts">Create social posts <span aria-hidden="true">↗</span></a></li>
 </ul>
 </section>
@@ -229,6 +230,16 @@
 <p>Try Fold for Mac free for 7 days. No card required. If you like it, a one-time payment of $29 USD gets you a perpetual license with all future updates included.</p></div>
 <a class="cta purchase" href="https://license.writewithfold.com/">Buy Fold · $29</a>
 </section>
+<section id="shortcuts" aria-labelledby="keys-title">
+<h2 id="keys-title">Find your <em>shortcut.</em></h2>
+<p>Click a shortcut to see what it does in Fold. Your draft stays untouched.</p>
+<div class="fold-ui key-workspace">
+<div class="key-browser"><input type="search" aria-label="Search shortcuts" placeholder="Search actions or keys…" autocomplete="off"><div class="key-list"></div></div>
+<div class="key-demo">
+<div aria-live="polite"><header><strong class="key-name"></strong><span class="key-cap"></span></header><div class="key-tip"></div></div>
+<div class="key-sample"></div>
+<button class="key-replay">↻ Replay shortcut</button>
+</div></div></section>
 <section id="faq" class="review-notes" aria-labelledby="faq-title">
 <h2 id="faq-title">Frequently asked <em>questions.</em></h2>
 <details><summary>Lost your license or moving to a new Mac?</summary><p><a href="https://license.writewithfold.com/recover">Email me my license</a>. Use the address you paid with. Download Fold on your new Mac and paste the same code to activate it.</p></details>
@@ -237,11 +248,11 @@
 <details><summary>How do I check for updates?</summary><p>Choose Fold → Check for Updates, or press <kbd>⌘K</kbd> with no text selected and type “update”. Choose Download update to watch the progress, then Restart Now or Later in the same window. Fold checks daily. If Restart Now stalls in 1.0.4 or 1.0.5, save your work, quit Fold and replace the app with the latest download. <a href="/docs#install-fold">Update Fold ↗</a></p></details>
 <details><summary>What if someone edits my post on GitHub?</summary><p>Fold pauses the push and shows GitHub on the left and your draft on the right. Compare the words or lines that changed, then keep your draft or use the GitHub version. Press <kbd>⌘R</kbd> in the editor to refresh your site at any time. <a href="/docs#resolve-conflict">See an example ↗</a></p></details>
 <details><summary>Where does the browser editor save my writing?</summary><p>Fold saves drafts in this browser when local storage is available. Use Export to keep a Markdown file on your device. The demos use sample responses and never send your writing to AI or publish it to GitHub.</p></details>
-<details><summary>Can I schedule posts on X and LinkedIn?</summary><p>Yes. Open <a href="/docs#social-posts">Social posts</a> in ⌘K to turn one article into a week of drafts. Connect Buffer to schedule each post and compare results in Insights. You can draft and copy without an account.</p></details>
+<details><summary>Can I schedule posts on X and LinkedIn?</summary><p>Yes. Open <a href="/docs#social-posts">Social posts</a> in ⌘K to plan three or four posts, including an X thread. Connect Buffer to schedule each post and compare results in Insights. You can draft and copy without an account.</p></details>
 <details><summary>Do I need an AI account to remove AI writing?</summary><p>No. Fold checks recent edits across your connected sites on your Mac. Open <strong>Settings → Highlights → Manage phrases → What Fold has learned</strong> to review the words you cut and choose which ones to flag. You can also ask the optional Decider model to double-check that an edit preserves your meaning. <a href="/docs#ai-tells">See how to remove AI tells</a>.</p></details>
-<details><summary>Which AI models can I use?</summary><p>Fold supports Claude through Claude Code, OpenAI models through Codex and Gemini through Antigravity. Your plan and installed tools determine which models appear. <a href="/docs#supported-models">See model options</a>.</p></details>
-<details><summary>How much of my draft does AI see?</summary><p>By default, inline edits and comparisons send your selection, up to 500 characters on either side and a nearby heading when available. You can choose Selection or Full post in chat. <a href="/docs#rewrite-post">Refresh post</a> uses the full draft.</p></details>
+<details><summary>Which AI models can I use?</summary><p>Fold supports Claude through Claude Code, OpenAI models through Codex and Gemini through Antigravity. Codex can also generate social graphics from your article and style instructions. Your plan and installed tools determine which models appear. <a href="/docs#supported-models">See model options</a>.</p></details>
+<details><summary>How much of my draft does AI see?</summary><p>Social generation sends your article and writing guidance to your chosen provider. Graphic generation sends your article and social draft to Codex. By default, inline edits and comparisons send your selection, up to 500 characters on either side and a nearby heading when available. You can choose Selection or Full post in chat. <a href="/docs#rewrite-post">Refresh post</a> uses the full draft.</p></details>
 </section>
 </main>
-<footer><a href="/docs">Help center ↗</a><span>Made by <a href="https://nicklafferty.com/">Nick Lafferty</a></span><a href="/changelog">Fold 1.0.6 changelog →</a></footer>
+<footer><a href="/docs">Help center ↗</a><span>Made by <a href="https://nicklafferty.com/">Nick Lafferty</a></span><a href="/changelog">Fold 1.1.0 changelog →</a></footer>
 </body></html>

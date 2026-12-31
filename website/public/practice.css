@@ -151,3 +151,8 @@
 .split-review del { color: var(--minus) }
 .split-review ins { color: var(--plus) }
 .split-review :is(del, ins) { background: color-mix(in srgb, currentColor 12%, transparent) }
+[data-art-card] {background:var(--focus);color:var(--rail);aspect-ratio:16/9;width:min(100%,360px);margin:auto;display:grid;place-content:center;text-align:center;border-radius:8px}
+[data-art-card] strong {font:600 clamp(26px,4vw,42px) system-ui;letter-spacing:-.05em}
+[data-art-card].inverse {background:var(--rail);color:var(--focus)}
+[data-art-card].inverse strong {font-family:Georgia,serif;font-style:italic}
+.sample-row [data-opening] {flex:none}

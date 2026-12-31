@@ -1,4 +1,4 @@
-import scenes, {sidebarUpdate, originalConflict, embedReleasePalette, originalCuts, manualUpdate, oneClick, onboarding} from './guide-examples.mjs'
+import scenes, {originalSocial, sidebarUpdate, originalConflict, embedReleasePalette, originalCuts, manualUpdate, oneClick, onboarding} from './guide-examples.mjs'
 import {checkPreviews} from './previews.mjs'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
@@ -21,6 +21,7 @@ checkPreviews(!mode)
 const captures = []
 function gallery(v, shots) {
   if (v.localeCompare('0.6.4','en',{numeric:true}) < 0 || shots === 'no-ui') return ''
+  if (shots === 'social-posts' && v.localeCompare('1.1.0','en',{numeric:true}) < 0) return originalSocial
   if (shots === 'resolve-conflict') return originalConflict
   if (shots === 'split-review') return scenes['resolve-conflict']
   if (shots === 'updates') return manualUpdate

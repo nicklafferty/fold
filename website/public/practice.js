@@ -16,6 +16,14 @@ for (const scene of document.querySelectorAll('.practice')) {
   if (social) {
     const sync = () => scene.querySelectorAll('[data-social-result]').forEach(p => p.textContent = social.value)
     social.addEventListener('input', sync)
+    for (const button of scene.querySelectorAll('[data-opening]')) {
+      button.addEventListener('click', () => {
+        social.value = button.previousElementSibling.textContent
+        sync()
+      })
+    }
+    const style = scene.querySelector('[data-art-style]')
+    if (style) style.onclick = () => scene.querySelector('[data-art-card]').classList.toggle('inverse')
     sync()
   }
   const count = scene.querySelector('[data-count]')

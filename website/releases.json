@@ -1,4 +1,10 @@
 [
+  ["1.1.0", "2026-12-31", "Turn an article into a week of social posts", [
+    "Hover over the flywheel to see what comes next. Click a step to open it. Fold tracks completed reviews and checks the public page when it knows the address. You can still mark either step yourself.",
+    "Give Fold a goal and draft three or four posts for X and LinkedIn, including a three-part thread. Generate one version in your voice or compare three. Review your picks in the article’s model history.",
+    "Generate an article graphic with Codex, customize the style and preview the crop. Export a PNG or attach it to a single post. You confirm each Buffer submission.",
+    "Split now opens with equal space for writing and preview. Drag the divider to adjust it."
+  ], "social-posts", ["social-posts", "model-scorecard", "split", "shortcuts"]],
   ["1.0.6", "2026-12-30", "Restart Now closes the update window first", [
     "Fixed a problem where macOS could cancel the restart because the update window was still open. Fold now waits for that window to close before saving your draft and restarting.",
     "If another dialog blocks the restart, close it and try again. Fold keeps the verified download ready while the app stays open.",

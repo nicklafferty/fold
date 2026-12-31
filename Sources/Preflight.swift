@@ -373,6 +373,10 @@ struct PolishSheet: View {
     engine = next
     generation += 1
   }
+  private func markReviewed() {
+    do { try SocialPlan.markReviewed(m.store, m.site, m.post) }
+    catch { m.error = "Couldn’t save the review status for Social posts." }
+  }
   private var key: String { "fold.polish.disabled." + m.site.slug }
   private var port: Int? { Decider.port(m.site) }
 
@@ -460,7 +464,12 @@ struct PolishSheet: View {
         Text(engine.rawValue).foregroundStyle(look.subtle)
         Spacer()
         let actionable = (results ?? []).filter { $0.advice == nil }
-        Button(actionable.isEmpty ? "Close" : "Cancel") { dismiss() }.keyboardShortcut(
+        Button(actionable.isEmpty ? "Close" : "Cancel") {
+          if actionable.isEmpty && results != nil && issue.isEmpty && !checks.isEmpty {
+            markReviewed()
+          }
+          dismiss()
+        }.keyboardShortcut(
           .cancelAction)
         if !actionable.isEmpty && issue.isEmpty {
           Button(accepted.isEmpty ? "Skip all" : "Apply \(accepted.count) to drafts") {
@@ -473,6 +482,7 @@ struct PolishSheet: View {
                 issue = "Review finished, but Fold couldn’t save your feedback."
                 return
               }
+              markReviewed()
               dismiss()
             } catch {
               issue = error.localizedDescription

@@ -5,6 +5,34 @@ let ink = Color(white: 0.098)
 let paper = Color(white: 0.98)
 let muted = Color(white: 0.39)
 
+// HSplitView gives a newly inserted pane its minimum width. Center the
+// native divider once per opening, leaving subsequent drags to AppKit.
+struct CenterPreviewDivider: NSViewRepresentable {
+  final class Anchor: NSView {
+    private var centered = false
+
+    override func viewDidMoveToWindow() {
+      super.viewDidMoveToWindow()
+      guard window != nil, !centered else { return }
+      DispatchQueue.main.async { [weak self] in
+        guard let self, self.window != nil, !self.centered else { return }
+        var parent = self.superview
+        while let view = parent {
+          if let split = view as? NSSplitView, split.isVertical, split.arrangedSubviews.count == 2 {
+            split.layoutSubtreeIfNeeded()
+            self.centered = true
+            split.setPosition((split.bounds.width - split.dividerThickness) / 2, ofDividerAt: 0)
+            return
+          }
+          parent = view.superview
+        }
+      }
+    }
+  }
+  func makeNSView(context: Context) -> Anchor { Anchor() }
+  func updateNSView(_ view: Anchor, context: Context) {}
+}
+
 struct DiffView: View {
   let lines: [String]
   init(before: String, after: String) {
@@ -341,6 +369,7 @@ struct Desk: View {
           WebsitePreview(site: m.site, post: p, look: look, model: m, live: true).id(
             m.session
           ).frame(minWidth: 280, maxWidth: .infinity)
+            .background(CenterPreviewDivider())
         }
       }
     }
@@ -510,7 +539,12 @@ struct Desk: View {
       .sheet(item: $m.localReview) { kind in LocalReviewSheet(m: m, kind: kind) }
       .sheet(item: $m.artworkPanel) { kind in ArtworkPanel(m: m, initial: kind) }
       .sheet(isPresented: $m.showingHistory) { History(m: m) }
-      .sheet(isPresented: $m.showingSocial) { SocialSheet(m: m, look: look) }
+      .sheet(isPresented: $m.showingSocial, onDismiss: {
+        if let action = m.afterSocial {
+          m.afterSocial = nil
+          m.perform(action)
+        }
+      }) { SocialSheet(m: m, look: look) }
       .sheet(isPresented: $m.showingLearnedPhrases) {
         LearnedHistory(model: m, look: look, style: $m.highlightStyle)
       }

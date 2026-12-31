@@ -61,7 +61,21 @@ struct SocialSheet: View {
   @State private var channels: [BufferChannel] = []
   @State private var connecting = false
   @State private var proposal = ""
-  @State private var prompt = ""
+  @State private var composing: ShareDraft?
+  @State private var comparing = false
+  @State private var planning = false
+  @State private var graphic = false
+  @State private var previewImage: NSImage?
+  @State private var network = ShareNetwork.x
+  @State private var weeklyCount = 4
+  @State private var checking = false
+  @State private var pageNote = ""
+  @State private var hovered: Int?
+  @State private var highlightSend = false
+  @FocusState private var focusURL: Bool
+  @State private var history = false
+  @State private var planJob: UUID?
+  @State private var checkTask: Task<Void, Never>?
   @State private var confirm = false
   @State private var deleting = false
   @State private var immediate = false
@@ -86,7 +100,14 @@ struct SocialSheet: View {
         if !busy.isEmpty {
           ProgressView().controlSize(.small)
           Text(busy)
-          if let job { Button("Stop") { job.stop() } }
+          if let job {
+            Button("Stop") {
+              job.stop()
+              planJob = nil
+              self.job = nil
+              busy = ""
+            }
+          }
         } else {
           Button(channels.isEmpty ? "Connect Buffer" : "Buffer · \(channels.count) channels") {
             connecting = true
@@ -102,7 +123,9 @@ struct SocialSheet: View {
           VStack(spacing: 0) {
             sections
             Divider()
-            if section == .insights {
+            if planning {
+              planner
+            } else if section == .insights {
               insights
             } else if plan.items.indices.contains(selected), plan.items[selected].section == section
             {
@@ -122,13 +145,7 @@ struct SocialSheet: View {
                 systemImage: "calendar",
                 description: Text("Choose a draft to schedule or publish through Buffer."))
             } else {
-              ContentUnavailableView(
-                "Plan your first week", systemImage: "calendar",
-                description: Text(
-                  "Create four editable drafts for X and LinkedIn from this article. You choose what goes out and when."
-                ))
-              Button("Create four drafts") { scaffold() }.buttonStyle(.foldPrimary).padding(
-                .bottom, 100)
+              planner
             }
           }.frame(maxWidth: .infinity, maxHeight: .infinity)
         }.disabled(!busy.isEmpty)
@@ -144,7 +161,7 @@ struct SocialSheet: View {
         look == .midnight ? .dark : .light
       )
       .interactiveDismissDisabled(!busy.isEmpty)
-       .sheet(isPresented: $connecting) {
+      .sheet(isPresented: $connecting) {
         BufferSetup(look: look) { found in
           for i in plan.items.indices
           where !plan.items[i].locked && !found.contains(where: { $0 == plan.items[i].channel }) {
@@ -152,6 +169,52 @@ struct SocialSheet: View {
           }
           channels = found
         }
+      }
+      .sheet(item: $composing) { draft in
+        SocialComposer(
+          m: m, post: post, site: site, plan: plan, item: draft,
+          compare: comparing, look: look,
+          use: { text, vote in
+            var result = draft
+            result.copy = text
+            if let i = plan.items.firstIndex(where: { $0.id == draft.id }) {
+              guard !plan.items[i].locked else { return }
+              plan.items[i] = result
+              selected = i
+            } else {
+              selected = plan.items.count
+              plan.items.append(result)
+            }
+            plan.picks = Array(((plan.picks ?? []) + [vote]).suffix(100))
+            section = .drafts
+            planning = false
+          }, catalog: m.catalog)
+      }
+      .sheet(isPresented: $history) {
+        VStack(alignment: .leading, spacing: 14) {
+          HStack {
+            Text("Model history").font(.title2.bold())
+            Spacer()
+            Button("Done") { history = false }
+          }
+          Text(post.title).foregroundStyle(look.subtle)
+          ScrollView {
+            ForEach((plan.picks ?? []).reversed()) { pick in
+              VStack(alignment: .leading, spacing: 5) {
+                Text(pick.angle).bold()
+                Text(pick.model).foregroundStyle(look.accent)
+                if pick.compared.count > 1 {
+                  Text(
+                    (pick.blind ? "Blind · " : "Named · ") + pick.compared.joined(separator: ", "))
+                }
+                Text(pick.date.formatted()).font(.caption).foregroundStyle(look.subtle)
+                Divider()
+              }.frame(maxWidth: .infinity, alignment: .leading)
+            }
+          }
+        }.padding(20).frame(width: 480, height: 410).background(look.canvas).foregroundStyle(
+          look.text
+        ).foldControls(look)
       }
       .onAppear {
         guard !ready else { return }
@@ -161,14 +224,23 @@ struct SocialSheet: View {
           images = SocialPlan.images(post.body)
           if section != .insights { show(plan.items.first?.section ?? .drafts) }
           ready = true
+          if !site.offline, plan.canCheckAutomatically(site, post),
+            LinkPlan.field("draft", post)?.lowercased() != "true", m.draft.isNew != true,
+            plan.manualLive == nil
+          {
+            checkPage()
+          }
         } catch { issue = "Couldn’t read the saved plan. Existing data was left untouched." }
       }
       .onChange(of: plan) { _, _ in _ = persist() }
-      .onDisappear { if ready { _ = persist() } }
+      .onDisappear {
+        checkTask?.cancel()
+        job?.stop()
+        if ready { _ = persist() }
+      }
       .onChange(of: selected) { _, _ in
         timing = "Custom time"
         proposal = ""
-        prompt = ""
         issue = ""
       }
   }
@@ -186,9 +258,11 @@ struct SocialSheet: View {
   private func scaffold() {
     section = .drafts
     selected = plan.items.count
-    plan.items += SocialPlan.scaffold(post)
+    plan.items += SocialPlan.scaffold(post).prefix(weeklyCount)
+    planning = false
   }
   private func add(_ network: ShareNetwork) {
+    planning = false
     section = .drafts
     selected = plan.items.count
     plan.items.append(
@@ -198,22 +272,28 @@ struct SocialSheet: View {
   private var sidebar: some View {
     VStack(alignment: .leading, spacing: 12) {
       let stages = plan.stages(written: !post.body.isEmpty)
-      HStack(spacing: 16) {
-        SocialWheel(stages: stages, look: look)
-          .frame(width: 74, height: 74)
+      let next = stages.firstIndex(of: false) ?? 4
+      HStack(spacing: 14) {
+        SocialWheel(stages: stages, look: look, hovered: $hovered, open: openStage)
+          .frame(width: SocialWheel.diameter, height: SocialWheel.diameter)
         VStack(alignment: .leading, spacing: 4) {
-          Text("Flywheel").font(.headline)
-          Text(
-            stages.allSatisfy { $0 }
-              ? "Shared"
-              : [
-                "Write your post", "Review your post", "Publish the article", "Draft a social post",
-                "Share on social",
-              ][stages.firstIndex(of: false) ?? 4]
-          ).foregroundStyle(look.subtle).fixedSize(horizontal: false, vertical: true)
+          Text(hovered == nil ? "Next step" : "Step \((hovered ?? 0)+1)").font(.caption)
+            .foregroundStyle(look.subtle)
+          Button(stageName(hovered ?? next)) { openStage(hovered ?? next) }
+            .buttonStyle(.plain).foregroundStyle(look.accent).font(.headline)
+            .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
         }
-      }.padding(.vertical, 6)
-      Toggle("Reviewed", isOn: $plan.reviewed)
+      }
+      Toggle(
+        "Reviewed",
+        isOn: Binding(
+          get: { plan.reviewed },
+          set: {
+            plan.reviewed = $0
+            plan.manualReview = $0
+            plan.inferredReview = nil
+          })
+      ).toggleStyle(FoldToggle())
       if let reviewURL {
         Link("Open pull request ↗", destination: reviewURL)
       } else if !site.offline && m.changed {
@@ -222,10 +302,47 @@ struct SocialSheet: View {
           DispatchQueue.main.async { m.perform(.push) }
         }
       }
-      TextField("Public article URL", text: $plan.link).onChange(of: plan.link) { _, _ in
-        plan.live = false
+      HStack {
+        TextField(
+          "Public article URL",
+          text: Binding(
+            get: { plan.link },
+            set: { link in
+              guard link != plan.link else { return }
+              checkTask?.cancel()
+              plan.manualLive = nil
+              plan.checkedLink = nil
+              plan.publication(false, unchanged: false)
+              plan.link = link
+              pageNote = ""
+              checking = false
+            })
+        ).focused($focusURL).onSubmit { checkPage() }
+        Button {
+          checkPage()
+        } label: {
+          Image(systemName: "arrow.clockwise")
+        }
+        .disabled(checking || SocialPlan.web(plan.link) == nil)
+        .help("Check this URL for the article title").accessibilityLabel("Check article URL")
       }
-      Toggle("Article is live", isOn: $plan.live)
+      Toggle(
+        "Article is live",
+        isOn: Binding(
+          get: { plan.live },
+          set: { live in
+            checkTask?.cancel()
+            checking = false
+            plan.manualLive = nil
+            plan.publication(live, unchanged: !m.changed)
+            plan.manualLive = live
+            pageNote = "Set manually"
+          })
+      ).toggleStyle(FoldToggle())
+      if checking || !pageNote.isEmpty {
+        Text(checking ? "Checking the public page…" : pageNote)
+          .font(.caption).foregroundStyle(look.subtle).fixedSize(horizontal: false, vertical: true)
+      }
       Divider()
       HStack {
         Text("Posts").font(.headline)
@@ -244,6 +361,8 @@ struct SocialSheet: View {
           ForEach(visible, id: \.self) { i in
             let item = plan.items[i]
             Button {
+              planning = false
+              highlightSend = false
               selected = i
               section = item.section
             } label: {
@@ -266,16 +385,25 @@ struct SocialSheet: View {
                     .foregroundStyle(look.subtle)
                 }
               }.padding(.horizontal, 10).padding(.vertical, 7).background(
-                selected == i ? look.selection : Color.clear, in: RoundedRectangle(cornerRadius: 8)
+                !planning && selected == i ? look.selection : Color.clear,
+                in: RoundedRectangle(cornerRadius: 8)
               ).contentShape(Rectangle())
             }.buttonStyle(.plain)
           }
         }
       }
       Divider()
-      if !plan.items.isEmpty {
-        Button("Plan a week") { scaffold() }
-          .help("Add four local drafts for X and LinkedIn")
+      HStack {
+        if !plan.items.isEmpty {
+          Button(planning ? "Back to drafts" : "Plan a week") {
+            let open = !planning
+            show(.drafts)
+            planning = open
+          }
+        }
+        if plan.picks?.isEmpty == false {
+          Button("History") { history = true }.help("Model history for this article")
+        }
       }
     }.padding(14)
   }
@@ -287,11 +415,12 @@ struct SocialSheet: View {
       }
   }
   private func show(_ tab: SocialSection) {
+    planning = false
+    highlightSend = false
     timing = "Custom time"
     section = tab
     selected = visible.first ?? 0
     proposal = ""
-    prompt = ""
     issue = ""
   }
   private var sections: some View {
@@ -314,7 +443,9 @@ struct SocialSheet: View {
         }
       }
       Spacer()
-      if section == .drafts {
+      if section == .drafts && !planning && plan.items.indices.contains(selected)
+        && !plan.items[selected].locked
+      {
         Button {
           preview.toggle()
         } label: {
@@ -336,8 +467,14 @@ struct SocialSheet: View {
               Text(item.angle).font(.title2.bold())
               Spacer()
               if !item.locked {
-                FoldSegments("Network", selection: binding.network, values: ShareNetwork.allCases) { $0.rawValue }.frame(width: 170)
-                  .onChange(of: item.network) { _, _ in binding.wrappedValue.channel = nil }
+                FoldSegments("Network", selection: binding.network, values: ShareNetwork.allCases) {
+                  $0.rawValue
+                }.frame(width: 170)
+                  .disabled(item.graphic != nil || item.isThread)
+                  .onChange(of: item.network) { _, _ in
+                    binding.wrappedValue.channel = nil
+                    proposal = ""
+                  }
               }
             }
             if item.locked {
@@ -377,7 +514,10 @@ struct SocialSheet: View {
                   }
                 }.fixedSize().disabled(sourceLines.isEmpty)
                 Spacer()
-                Text("~\(item.count(plan.link)) / \(item.network.limit)").monospacedDigit()
+                Text(
+                  (item.isThread ? "Longest " : "")
+                    + "~\(item.count(plan.link)) / \(item.network.limit)"
+                ).monospacedDigit()
                   .foregroundStyle(item.count(plan.link) > item.network.limit ? .red : look.subtle)
               }
               TextEditor(text: binding.copy).font(.system(size: 16)).scrollContentBackground(
@@ -386,14 +526,25 @@ struct SocialSheet: View {
               .frame(height: 116).padding(10)
               .background(look.rail, in: RoundedRectangle(cornerRadius: 8)).accessibilityLabel(
                 "Social post text")
-              Toggle("Include article link", isOn: binding.includeLink)
               HStack {
-                TextField("Try a different angle, tone or opening", text: $prompt)
-                Button("Suggest with \(provider.rawValue)") { suggest(item) }
+                Toggle("Include article link", isOn: binding.includeLink).toggleStyle(FoldToggle())
+                if item.network == .x {
+                  Toggle(
+                    "X thread",
+                    isOn: Binding(
+                      get: { item.isThread },
+                      set: {
+                        binding.wrappedValue.thread = $0
+                      })
+                  ).toggleStyle(FoldToggle())
+                }
               }
-              Text(
-                "Sends this article, your social draft and writing guidance to \(provider.rawValue)."
-              ).font(.caption).foregroundStyle(look.subtle)
+              if item.isThread {
+                Text("Separate posts with --- on its own line. The link goes on the last post.")
+                  .font(.caption)
+              }
+              goal
+              generation(item)
               if !proposal.isEmpty {
                 Text(proposal).textSelection(.enabled)
                 HStack {
@@ -406,6 +557,18 @@ struct SocialSheet: View {
               }
               Divider()
               media(binding)
+                .sheet(isPresented: $graphic) {
+                  SocialArtwork(
+                    post: post, draft: item, look: look, store: store,
+                    style: Binding(
+                      get: { plan.graphicStyle ?? "" }, set: { plan.graphicStyle = $0 })
+                  ) { id, alt in
+                    binding.wrappedValue.graphic = id
+                    binding.wrappedValue.alt = alt
+                    binding.wrappedValue.attach = false
+                    binding.wrappedValue.imageURL = ""
+                  }
+                }
             }
           }.padding(18).frame(maxWidth: .infinity, alignment: .leading)
         }.frame(maxWidth: .infinity)
@@ -455,7 +618,10 @@ struct SocialSheet: View {
               : "Times in \(TimeZone.current.identifier). Drafts stay on this Mac until you confirm."
           ).font(.caption).foregroundStyle(look.subtle)
         }.padding(.horizontal, 24).padding(.vertical, 14)
+          .background(highlightSend ? look.selection : Color.clear)
       }
+    }.task(id: item.graphic) {
+      previewImage = item.graphic.flatMap { NSImage(contentsOf: store.socialImage($0)) }
     }.alert(
       immediate
         ? "Publish now on \(item.network.rawValue)?" : "Schedule on \(item.network.rawValue)?",
@@ -467,7 +633,9 @@ struct SocialSheet: View {
       Text(
         (item.channel?.label ?? "") + " · "
           + (immediate ? "Now" : nextSlot ? "Next available Buffer slot" : item.date.formatted())
-          + (item.attach ? " · Chart attached" : item.imageURL.isEmpty ? "" : " · Image attached")
+          + (item.attach
+            ? " · Chart attached"
+            : item.imageURL.isEmpty && item.graphic == nil ? "" : " · Image attached")
           + "\n\n" + item.message(plan.link))
     }
   }
@@ -479,15 +647,30 @@ struct SocialSheet: View {
     let i = selected
     selected = max(0, i - 1)
     proposal = ""
-    prompt = ""
     plan.items.remove(at: i)
     show(.drafts)
   }
   private func media(_ binding: Binding<ShareDraft>) -> some View {
     let item = binding.wrappedValue
     return VStack(alignment: .leading, spacing: 10) {
-      Toggle("Attach a bar chart", isOn: binding.attach)
-      if item.attach {
+      if !item.isThread || item.graphic != nil {
+        HStack {
+          Button(item.graphic == nil ? "Generate graphic…" : "View graphic…") { graphic = true }
+          if item.graphic != nil {
+            Button("Detach") {
+              binding.wrappedValue.graphic = nil
+              binding.wrappedValue.alt = nil
+            }
+          }
+          Text(item.network.dimensions).font(.caption).foregroundStyle(look.subtle)
+        }
+      }
+      if item.graphic == nil && (!item.isThread || item.attach || !item.imageURL.isEmpty) {
+        Toggle("Attach a bar chart", isOn: binding.attach).toggleStyle(FoldToggle())
+      }
+      if item.graphic != nil {
+        Text("Graphic attached. Detach to switch networks.").font(.caption)
+      } else if item.attach {
         Text("Enter a title, then 2 to 6 lines like Research | 48%. Use the same unit throughout.")
           .font(.callout).foregroundStyle(look.subtle)
         TextEditor(text: binding.chart).font(.body.monospaced()).frame(height: 94)
@@ -506,7 +689,7 @@ struct SocialSheet: View {
             }
           }
         }
-      } else {
+      } else if !item.isThread || !item.imageURL.isEmpty {
         HStack {
           TextField("Optional public image URL", text: binding.imageURL)
           if !images.isEmpty {
@@ -561,38 +744,191 @@ struct SocialSheet: View {
       }
     }
   }
-  private func suggest(_ item: ShareDraft) {
+  private var goal: some View {
+    TextField(
+      "Goal · \(SocialPlan.defaultGoal)",
+      text: Binding(
+        get: { plan.goal ?? "" }, set: { plan.goal = $0 })
+    )
+    .accessibilityLabel("Goal for this article")
+  }
+  private func generation(_ draft: ShareDraft) -> some View {
+    VStack(alignment: .leading, spacing: 8) {
+      Button("Generate post in my style") {
+        comparing = false
+        composing = draft
+      }.buttonStyle(.foldPrimary)
+      Button("Generate 3 posts in my style") {
+        comparing = true
+        composing = draft
+      }
+      Text("Choose one draft or compare three versions. You decide what to keep.")
+        .font(.caption).foregroundStyle(look.subtle)
+    }
+  }
+  private var planner: some View {
+    let draft = ShareDraft(
+      network: network, angle: "Lead with the strongest detail", copy: "",
+      date: Date().addingTimeInterval(86400))
+    return ScrollView {
+      VStack(alignment: .leading, spacing: 14) {
+        Text("What should readers do next?").font(.title.bold())
+        goal
+        FoldSegments("Network", selection: $network, values: ShareNetwork.allCases) { $0.rawValue }
+          .frame(width: 190)
+        generation(draft)
+        Divider()
+        HStack {
+          Text("Plan the first week").font(.title2.bold())
+          Spacer()
+          FoldSegments("Number of posts", selection: $weeklyCount, values: [3, 4]) { "\($0) posts" }
+            .frame(width: 165)
+        }
+        ForEach(0..<weeklyCount, id: \.self) { i in
+          HStack {
+            Text(["Day 1 · X", "Day 2 · LinkedIn", "Day 4 · X", "Day 7 · LinkedIn"][i])
+              .foregroundStyle(look.accent).frame(width: 135, alignment: .leading)
+            Text(
+              [
+                "Lead with the result and why it matters.",
+                "Tell the story behind one hard decision.",
+                "Teach the process in a three-part thread.",
+                "Address an objection and invite replies.",
+              ][i])
+          }
+        }
+        HStack {
+          Button("Draft week with \(provider.rawValue)") { generateWeek() }
+          Button("Use local excerpts") { scaffold() }
+        }
+        Text(
+          "AI uses this article and your writing guidance. Local excerpts use a chart or takeaway in place of the thread. Both add editable drafts. Nothing is scheduled."
+        ).font(.caption).foregroundStyle(look.subtle)
+      }.padding(28).frame(maxWidth: .infinity, alignment: .leading)
+    }
+  }
+  private func generateWeek() {
     let engine = provider
-    let followup =
-      item.previous.map { "Use a distinct angle. Avoid repeating this earlier post: " + $0 } ?? ""
-    let request = """
-      Write one \(item.network.rawValue) post. \(item.angle). \(prompt)
-      Stay within \(item.network == .x ? 245:1200) characters. Use only facts and first-person experiences supported by the supplied article. No invented numbers, URLs, em dashes, hashtags or preamble. Return only the post text. Fold handles the link separately.
-      \(followup)
-      Draft: \(item.copy)
-      Chart: \(item.attach ? item.chart : "")
-      Article: \(post.title)
-      \(post.body)
-      """
-    let job = StreamJob()
-    self.job = job
+    let count = weeklyCount
+    let article = post
+    let request = SocialPlan.storyRequest(article, goal: plan.objective, count: count)
+    let task = StreamJob()
+    let id = UUID()
+    job = task
+    planJob = id
     issue = ""
-    busy = "Writing a suggestion…"
+    busy = "Planning your week…"
     Task {
       defer {
-        busy = ""
-        self.job = nil
+        if planJob == id {
+          busy = ""
+          job = nil
+          planJob = nil
+        }
       }
       do {
-        let guides = try m.settings.plan(site, task: .social, request: item.angle + " " + prompt)
+        let guides = try m.settings.plan(site, task: .social, request: plan.objective)
         let system = m.settings.instructions(site, .social, guides)
-        proposal = try await Task.detached {
-          var result = ""
-          try job.run(engine, request, system: system, choice: .saved(engine)) { result += $0 }
-          return result.trimmingCharacters(in: .whitespacesAndNewlines)
+        let choice = EngineChoice.saved(engine)
+        let drafts = try await Task.detached {
+          var response = ""
+          try task.run(engine, request, system: system, choice: choice) { response += $0 }
+          return try SocialPlan.story(response, post: article, count: count)
         }.value
-        if proposal.isEmpty { issue = "No suggestion returned." }
-      } catch { issue = error.localizedDescription }
+        guard planJob == id else { return }
+        selected = plan.items.count
+        plan.items += drafts
+        plan.picks = Array(
+          ((plan.picks ?? []) + [
+            SocialPick(
+              angle: "Week · \(count) posts",
+              model: EvalModel(provider: engine, choice: choice).label, compared: [], blind: false)
+          ]).suffix(100))
+        planning = false
+        section = .drafts
+      } catch { if planJob == id { issue = error.localizedDescription } }
+    }
+  }
+  private func checkPage() {
+    guard let url = SocialPlan.web(plan.link) else {
+      pageNote = "Enter a public HTTPS address."
+      return
+    }
+    checkTask?.cancel()
+    checking = true
+    checkTask = Task {
+      defer { if !Task.isCancelled { checking = false } }
+      do {
+        let live = try await SocialPlan.checkPage(url, title: post.title)
+        guard !Task.isCancelled else { return }
+        plan.manualLive = nil
+        plan.checkedLink = plan.link
+        plan.publication(live, unchanged: !m.changed)
+        pageNote =
+          live
+          ? (m.changed ? "Live page found. Your local edits may differ." : "Public title verified.")
+          : "Page not found."
+      } catch {
+        if !Task.isCancelled {
+          pageNote = "Couldn’t verify this page. Check the URL or mark it manually."
+        }
+      }
+    }
+  }
+  private func stageName(_ index: Int) -> String {
+    switch index {
+    case 0: return "Open article"
+    case 1: return "Review & Polish"
+    case 2:
+      if plan.live { return "View live article" }
+      if reviewURL != nil { return "Open pull request" }
+      return m.changed && !site.offline ? "Review & publish" : "Check article URL"
+    case 3: return "Draft social posts"
+    default:
+      if plan.items.contains(where: { $0.section == .sent }) { return "View insights" }
+      if plan.items.contains(where: { $0.section == .queue }) { return "View queue" }
+      if plan.items.contains(where: { $0.section == .attention }) { return "Check delivery" }
+      return "Share on social"
+    }
+  }
+  private func openStage(_ index: Int) {
+    switch index {
+    case 0, 1:
+      m.afterSocial = index == 0 ? .write : .polish
+      dismiss()
+    case 2:
+      if plan.live, let url = SocialPlan.web(plan.link) {
+        NSWorkspace.shared.open(url)
+      } else if let reviewURL {
+        NSWorkspace.shared.open(reviewURL)
+      } else if m.changed && !site.offline {
+        m.afterSocial = .push
+        dismiss()
+      } else {
+        focusURL = true
+        checkPage()
+      }
+    case 3:
+      show(.drafts)
+      planning = true
+    default:
+      if let tab = [SocialSection.sent, .queue, .attention].first(where: { tab in
+        plan.items.contains { $0.section == tab }
+      }) {
+        show(tab == .sent ? .insights : tab)
+      } else {
+        if section != .drafts || planning { show(.drafts) }
+        if visible.isEmpty {
+          planning = true
+        } else if !plan.live {
+          focusURL = true
+          pageNote = "Confirm the article is live first."
+        } else if channels.isEmpty {
+          connecting = true
+        } else {
+          highlightSend = true
+        }
+      }
     }
   }
   private func submit(_ item: ShareDraft) {
@@ -618,7 +954,9 @@ struct SocialSheet: View {
       do {
         let client = BufferClient(key: try BufferKey.load())
         var png: Data?
-        if item.attach, let chart = SocialChart.parse(item.chart) {
+        if let id = item.graphic {
+          png = try Data(contentsOf: store.socialImage(id))
+        } else if item.attach, let chart = SocialChart.parse(item.chart) {
           png = try SocialGraphic(chart: chart, look: look).png()
         }
         let saved = try await client.publish(
@@ -662,28 +1000,46 @@ struct SocialSheet: View {
 }
 
 struct SocialWheel: View {
+  static let diameter: CGFloat = 84
+  static func segment(_ point: CGPoint) -> Int? {
+    let radius = diameter / 2
+    let dx = point.x - radius
+    let dy = point.y - radius
+    guard (radius - 20...radius).contains(hypot(dx, dy)) else { return nil }
+    let turns = atan2(dx, -dy) / (2 * CGFloat.pi)
+    return Int((turns < 0 ? turns + 1 : turns) * 5) % 5
+  }
   let stages: [Bool]
   let look: Look
+  @Binding var hovered: Int?
+  let open: (Int) -> Void
   var body: some View {
-    let names = ["Written", "Reviewed", "Published", "Repurposed", "Shared"]
+    let names = ["Write", "Review", "Publish", "Draft social posts", "Share"]
     let count = stages.filter { $0 }.count
+    let next = stages.firstIndex(of: false) ?? 4
     ZStack {
       ForEach(stages.indices, id: \.self) { i in
-        Circle().inset(by: 6).trim(from: Double(i) / 5 + 0.012, to: Double(i + 1) / 5 - 0.012)
-          .stroke(
-            stages[i] ? look.accent : look.subtle.opacity(0.21),
-            style: StrokeStyle(lineWidth: 11, lineCap: .butt)
+        let arc = Circle().inset(by: 10).trim(
+          from: Double(i) / 5 + 0.012, to: Double(i + 1) / 5 - 0.012)
+        Button {
+          open(i)
+        } label: {
+          arc.stroke(
+            stages[i] || hovered == i ? look.accent : look.subtle.opacity(i == next ? 0.48 : 0.21),
+            lineWidth: hovered == i ? 15 : 11
           )
-          .rotationEffect(.degrees(-90))
+          .contentShape(arc.stroke(style: StrokeStyle(lineWidth: 20)))
+        }.buttonStyle(.plain).rotationEffect(.degrees(-90))
+          .accessibilityLabel(names[i]).accessibilityValue(stages[i] ? "Complete" : "Pending")
       }
-      Text("\(count)/5").font(.headline.monospacedDigit())
-    }.animation(.easeInOut(duration: 0.25), value: stages)
-      .accessibilityElement(children: .ignore).accessibilityLabel("Article progress")
-      .accessibilityValue(
-        "\(count) of 5. "
-          + names.indices.filter { stages[$0] }.map { names[$0] }.joined(separator: ", ")
-      )
-      .help(names.indices.map { (stages[$0] ? "✓ " : "○ ") + names[$0] }.joined(separator: "\n"))
+      Button("\(count)/5") { open(next) }.buttonStyle(.plain).font(.headline.monospacedDigit())
+        .accessibilityLabel("\(count) of 5 complete. Open next step")
+    }.onContinuousHover { phase in
+      switch phase {
+      case .active(let point): hovered = Self.segment(point)
+      case .ended: hovered = nil
+      }
+    }.animation(.easeInOut(duration: 0.18), value: hovered)
   }
 }
 
@@ -691,7 +1047,17 @@ extension SocialSheet {
   private func postPreview(_ item: ShareDraft) -> some View {
     ScrollView {
       VStack(alignment: .leading, spacing: 16) {
-        Text("Post preview").font(.headline)
+        HStack {
+          Text("Post preview").font(.headline)
+          Spacer()
+          if !item.isThread {
+            Button {
+              graphic = true
+            } label: {
+              Label(item.graphic == nil ? "Graphic…" : "View…", systemImage: "photo.badge.plus")
+            }.help("Generate or export an article graphic")
+          }
+        }
         VStack(alignment: .leading, spacing: 12) {
           HStack {
             Text(item.network == .x ? "𝕏" : "in").font(.headline).foregroundStyle(.white)
@@ -706,8 +1072,18 @@ extension SocialSheet {
               ).font(.caption).foregroundStyle(look.subtle)
             }
           }
-          Text(verbatim: item.copy.isEmpty ? "Start writing to preview your post." : item.copy)
-            .lineSpacing(3).textSelection(.enabled)
+          ForEach(Array(item.parts.enumerated()), id: \.offset) { i, text in
+            if item.isThread {
+              if i > 0 { Divider() }
+              Text("Post \(i+1) of \(item.parts.count)").font(.caption).foregroundStyle(look.subtle)
+            }
+            Text(verbatim: text.isEmpty ? "Start writing to preview your post." : text)
+              .lineSpacing(3).textSelection(.enabled)
+          }
+          if item.graphic != nil, let image = previewImage {
+            Image(nsImage: image).resizable().scaledToFit().accessibilityLabel(
+              item.alt ?? "Article graphic")
+          }
           if item.includeLink && !plan.link.isEmpty {
             Text(verbatim: plan.link).foregroundStyle(look.accent).textSelection(.enabled)
           }
@@ -729,7 +1105,9 @@ extension SocialSheet {
     return ScrollView {
       VStack(alignment: .leading, spacing: 18) {
         HStack {
-          FoldSegments("Scope", selection: $wholeSite, values: [false, true]) { $0 ? "Entire site" : "This article" }.frame(width: 225)
+          FoldSegments("Scope", selection: $wholeSite, values: [false, true]) {
+            $0 ? "Entire site" : "This article"
+          }.frame(width: 225)
           Spacer()
           Picker("Network", selection: $filter) {
             Text("All networks").tag(ShareNetwork?.none)

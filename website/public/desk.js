@@ -138,7 +138,7 @@
       'Inline edits',
       'Refine a sentence, compare the wording and accept or reject it.',
     ],
-    social: ['Social posts', 'Edit a sample post, simulate its Buffer queue and explore Insights. Nothing is sent.'],
+    social: ['Social posts', 'Plan a week, pick a draft and style a sample graphic. Nothing is sent.'],
     refresh: [
       'Refresh post',
       'Answer the audit question and edit the proposed wording.',

@@ -454,6 +454,15 @@ set('social-posts', 'Social posts', {
   Sent: '<strong>● 5/5 · Shared</strong><p data-social-result></p><button data-step="3">See sample results</button>',
   Insights: line('Sample impressions', '1,820') + line('Clicks', '22') + line('Comments', '3') + '<button data-step="0">Edit draft again</button>',
 })
+export const originalSocial = scenes['social-posts']
+set('social-posts', 'Social posts', {
+  Plan: line('◕ 3/5 · Draft social posts','Article live') + '<strong>How marketers use AI</strong>' + line('Day 1 · X','Lead with the result') + line('Day 2 · LinkedIn','Tell the story') + line('Day 4 · X thread','Teach the process') + line('Day 7 · LinkedIn','Invite replies') + '<button data-step="1">Compare three drafts</button>',
+  Compare: '<strong>Pick an opening for X</strong>' + ['37 of the 40 marketers I surveyed build tools with AI.', 'I asked 40 marketers what they build with AI. Only three said nothing.', 'Who builds tools with AI? In my survey, 37 out of 40 marketers do.'].map((s,i)=>'<div class="sample-row"><span>'+s+'</span><button data-opening data-step="2">Pick '+ 'ABC'[i]+'</button></div>').join(''),
+  Draft: '<label>Edit the post<textarea rows="3" data-social-copy>37 of the 40 marketers I surveyed build tools with AI.</textarea></label><button data-step="3">Try a sample graphic</button>',
+  Graphic: '<div data-art-card><small>Marketing survey</small><strong>37 of 40</strong>marketers build tools with AI</div><div class="sample-row"><button data-art-style>Change style</button><span>X · 1600 × 900</span></div><button data-step="4">Preview in queue</button>',
+  Queue: '<strong>Next available · X</strong><p data-social-result></p><button data-step="5">See sample results</button>',
+  Insights: line('Sample impressions', '1,820') + line('Clicks', '22') + line('Comments', '3') + '<button data-step="0">Back to the plan</button>',
+})
 set('editor-tabs', 'Open drafts', {
   'AI survey': writing('37 of the 40 marketers I surveyed build tools with AI.') + '<button data-step="1">Open methods in a new tab</button>',
   Methods: writing('I asked 40 marketers what they built last month.') + '<button data-step="0">Back to AI survey</button>',

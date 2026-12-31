@@ -201,6 +201,7 @@ enum Mode: String, CaseIterable {
   @Published var analyzed = ""
   @Published var history: [Revision] = []
   @Published var showingHistory = false
+  var afterSocial: DeskAction?
   @Published var showingSocial = false
   @Published var voiceSession: VoiceSession?
   @Published var showingUpdateCheck = false

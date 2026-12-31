@@ -76,6 +76,9 @@ struct ShareDraft: Identifiable, Codable, Equatable {
   var angle: String
   var copy: String
   var date: Date
+  var thread: Bool?
+  var graphic: UUID?
+  var alt: String?
   var includeLink = true
   var channel: BufferChannel?
   var chart = ""
@@ -90,18 +93,38 @@ struct ShareDraft: Identifiable, Codable, Equatable {
     copy.trimmingCharacters(in: .whitespacesAndNewlines)
       + (includeLink && !link.isEmpty ? "\n\n" + link : "")
   }
+  var isThread: Bool { network == .x && thread == true }
+  var parts: [String] {
+    guard isThread else { return [copy] }
+    return copy.replacingOccurrences(of: "\r\n", with: "\n").components(separatedBy: "\n---\n").map
+    { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+  }
+  func messages(_ link: String) -> [String] {
+    var texts = parts
+    if includeLink && !link.isEmpty { texts[texts.count - 1] += "\n\n" + link }
+    return texts
+  }
   func count(_ link: String) -> Int {
-    let text = message(link)
-    if network == .linkedin { return text.count }
-    return text.replacingOccurrences(
-      of: #"https?://\S+"#, with: String(repeating: "x", count: 23), options: .regularExpression
-    ).count
+    if network == .linkedin { return message(link).count }
+    return messages(link).map {
+      $0.replacingOccurrences(
+        of: #"https?://\S+"#, with: String(repeating: "x", count: 23), options: .regularExpression
+      ).count
+    }.max() ?? 0
   }
   func problem(_ plan: SocialPlan) -> String? {
     if locked { return "Check this post in Buffer before sending again." }
     if !plan.live { return "Confirm the article is live first." }
     if includeLink && SocialPlan.web(plan.link) == nil { return "Enter the public article URL." }
     if copy.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return "Write a post first." }
+    if isThread {
+      if parts.count < 2 || parts.contains("") {
+        return "Separate at least two posts with --- on its own line."
+      }
+      if attach || graphic != nil || !imageURL.isEmpty {
+        return "Remove media before scheduling a text thread."
+      }
+    }
     if count(plan.link) > network.limit { return "Shorten the post before scheduling." }
     if attach && SocialChart.parse(chart) == nil { return "Check the chart data." }
     if !attach && !imageURL.isEmpty && SocialPlan.web(imageURL) == nil {
@@ -117,6 +140,13 @@ struct SocialPlan: Codable, Equatable {
   var source: String
   var reviewed = false
   var live = false
+  var goal: String?
+  var graphicStyle: String?
+  var picks: [SocialPick]?
+  var checkedLink: String?
+  var manualLive: Bool?
+  var manualReview: Bool?
+  var inferredReview: Bool?
   var items: [ShareDraft] = []
   var totals: String {
     let metrics = items.compactMap { $0.receipt?.metrics }
@@ -148,6 +178,9 @@ struct SocialPlan: Codable, Equatable {
       plan.source = hash
       plan.reviewed = false
       plan.live = false
+      plan.manualLive = nil
+      plan.manualReview = nil
+      plan.inferredReview = nil
     }
     return plan
   }
